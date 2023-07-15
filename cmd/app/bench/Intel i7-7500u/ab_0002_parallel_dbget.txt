@@ -9,35 +9,35 @@ Server Software:
 Server Hostname:        127.0.0.1
 Server Port:            3000
 
-Document Path:          /app/system/entities/AssetClass/3113ad70-7114-1112-59a3-937ddd036b6d/json?[use_cache]=true
+Document Path:          /app/system/entities/AssetClass/3113ad70-7114-1112-59a3-937ddd036b6d/json?[use_cache1]=true
 Document Length:        Variable
 
 Concurrency Level:      2
-Time taken for tests:   7.016 seconds
+Time taken for tests:   239.474 seconds
 Complete requests:      100000
 Failed requests:        0
 Keep-Alive requests:    100000
 Total transferred:      56000000 bytes
 HTML transferred:       36500000 bytes
-Requests per second:    14253.45 [#/sec] (mean)
-Time per request:       0.140 [ms] (mean)
-Time per request:       0.070 [ms] (mean, across all concurrent requests)
-Transfer rate:          7794.86 [Kbytes/sec] received
+Requests per second:    417.58 [#/sec] (mean)
+Time per request:       4.789 [ms] (mean)
+Time per request:       2.395 [ms] (mean, across all concurrent requests)
+Transfer rate:          228.36 [Kbytes/sec] received
 
 Connection Times (ms)
               min  mean[+/-sd] median   max
-Connect:        0    0   0.0      0       0
-Processing:     0    0   1.1      0      12
-Waiting:        0    0   1.0      0      12
-Total:          0    0   1.1      0      12
+Connect:        0    0   0.0      0       4
+Processing:     0    5   8.2      4    1095
+Waiting:        0    5   8.2      4    1095
+Total:          0    5   8.2      4    1095
 
 Percentage of the requests served within a certain time (ms)
-  50%      0
-  66%      0
-  75%      0
-  80%      0
-  90%      0
-  95%      0
-  98%      1
-  99%     10
- 100%     12 (longest request)
+  50%      4
+  66%      4
+  75%      5
+  80%      5
+  90%      6
+  95%      7
+  98%      9
+  99%     13
+ 100%   1095 (longest request)

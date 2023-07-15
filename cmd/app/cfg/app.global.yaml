@@ -294,7 +294,7 @@ metrics:
     metrics_namespace: com
     metrics_subsystem: go_app
     collect_db_count_vec: true
-    collect_db_duration_vec: false
+    collect_db_duration_vec: true
     collect_http_requests_count_vec: true
     collect_http_error_requests_count_vec: true
     collect_http_requests_duration_vec: true
