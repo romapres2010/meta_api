@@ -130,6 +130,77 @@ http_service:
             params: ""                                  # Параметры сервиса с виде {id:[0-9]+}
             method: "POST"                               # HTTP метод: GET, POST, ...
             handler_name: "WpHandlerFactorial"               # Имя функции обработчика
+        CrudSelectHandler:               # Сервис отвечает за извлечение из БД - несколько строк
+            enabled: true                              # Признак включен ли сервис
+            application: "app"                         # Приложение к которому относится сервис
+            module: "system"                            # Модуль к которому относится сервис
+            service: "entity_select"                               # Имя сервиса
+            version: "v1.0.0"                           # Версия сервиса
+            full_path: "/app/system/entities"                # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
+            params: "{entity}/{format}" # Параметры сервиса с виде {id:[0-9]+}
+            method: "GET"                               # HTTP метод: GET, POST, ...
+            handler_name: "CrudSelectHandler"  # Имя функции обработчика
+        CrudXlsHandler:               # Сервис отвечает за извлечение из БД в xls
+            enabled: true                              # Признак включен ли сервис
+            application: "app"                         # Приложение к которому относится сервис
+            module: "system"                            # Модуль к которому относится сервис
+            service: "entity_select_xls"                               # Имя сервиса
+            version: "v1.0.0"                           # Версия сервиса
+            full_path: "/app/system/xls"                # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
+            params: "{entity}" # Параметры сервиса с виде {id:[0-9]+}
+            method: "POST"                               # HTTP метод: GET, POST, ...
+            handler_name: "CrudXlsHandler"  # Имя функции обработчика
+        CrudGetHandler:               # Сервис отвечает за извлечение из БД - одна строка
+            enabled: true                               # Признак включен ли сервис
+            application: "app"                         # Приложение к которому относится сервис
+            module: "system"                            # Модуль к которому относится сервис
+            service: "entity_get"                           # Имя сервиса
+            version: "v1.0.0"                           # Версия сервиса
+            full_path: "/app/system/entities"                # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
+            #            params: "{entity}/{id:[0-9]+}/{format}" # Параметры сервиса с виде {id:[0-9]+}
+            params: "{entity}/{id}/{format}" # Параметры сервиса с виде {id:[0-9]+}
+            method: "GET"                               # HTTP метод: GET, POST, ...
+            handler_name: "CrudGetHandler"  # Имя функции обработчика
+        CrudCreateHandler:               # Сервис отвечает за создание строки в БД
+            enabled: true                               # Признак включен ли сервис
+            application: "app"                         # Приложение к которому относится сервис
+            module: "system"                            # Модуль к которому относится сервис
+            service: "entity_create"                        # Имя сервиса
+            version: "v1.0.0"                           # Версия сервиса
+            full_path: "/app/system/entities"                # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
+            params: "{entity}/{format}"          # Параметры сервиса с виде {id:[0-9]+}
+            method: "POST"                              # HTTP метод: GET, POST, ...
+            handler_name: "CrudCreateHandler"             # Имя функции обработчика
+        CrudGetEntityMetaHandler:               # Сервис отвечает за извлечение мата данные entity
+            enabled: true                               # Признак включен ли сервис
+            application: "app"                         # Приложение к которому относится сервис
+            module: "system"                            # Модуль к которому относится сервис
+            service: "entity_meta_get"                           # Имя сервиса
+            version: "v1.0.0"                           # Версия сервиса
+            full_path: "/app/system/entity_meta"                # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
+            params: "{entity}/{format}" # Параметры сервиса с виде {id:[0-9]+}
+            method: "GET"                               # HTTP метод: GET, POST, ...
+            handler_name: "CrudGetEntityMetaHandler"  # Имя функции обработчика
+        CrudCreateEntityMetaHandler:               # Сервис отвечает за создание метаданные entity
+            enabled: true                               # Признак включен ли сервис
+            application: "app"                         # Приложение к которому относится сервис
+            module: "system"                            # Модуль к которому относится сервис
+            service: "entity_meta_create"                           # Имя сервиса
+            version: "v1.0.0"                           # Версия сервиса
+            full_path: "/app/system/entity_meta"                # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
+            params: "{format}" # Параметры сервиса с виде {id:[0-9]+}
+            method: "POST"                               # HTTP метод: GET, POST, ...
+            handler_name: "CrudCreateEntityMetaHandler"  # Имя функции обработчика
+        CrudUpdateEntityMetaHandler:               # Сервис отвечает за обновление метаданные entity
+            enabled: true                               # Признак включен ли сервис
+            application: "app"                         # Приложение к которому относится сервис
+            module: "system"                            # Модуль к которому относится сервис
+            service: "entity_meta_update"               # Имя сервиса
+            version: "v1.0.0"                           # Версия сервиса
+            full_path: "/app/system/entity_meta"       # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
+            params: "{entity}/{format}" # Параметры сервиса с виде {id:[0-9]+}
+            method: "PUT"                               # HTTP метод: GET, POST, ...
+            handler_name: "CrudUpdateEntityMetaHandler"  # Имя функции обработчика
 
 
 # конфигурация сервиса логирования HTTP трафика (опциональный сервис)
@@ -147,6 +218,66 @@ http_logger:
         max_backups: 10                     # максимальное количество архивных логов
         local_time: true                    # использовать локальное время в имени архивных лог файлов
         compress: false                     # сжимать архивные лог файлы в zip архив
+
+# конфигурация сервиса БД для CRUD
+crud_db_service:
+    query_option:
+        delimiter: "[]"               # [] разделить для определения спец параметров
+        name_format: "[name_format]"  # [name_format] формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
+        db_order: "[db_order]"        # [db_order] последовательность сортировки строк в ответе
+        db_where: "[db_where]"        # [db_where] фраза where для встраивания в запрос
+        db_limit: "[db_limit]"        # [db_limit] ограничение на выборку данных в запросе
+        db_offset: "[db_offset]"      # [db_offset] сдвиг строки, с которой начать выводить данные в запросе
+    storage:
+        Utce:
+            name: Utce                  # имя подключения
+            host: srvk01.borlas.ru      # host БД
+            port: "5432"                # порт листенера БД
+            dbname: postgres 	        # имя БД
+            ssl_mode: disable           # режим SSL
+            user: msutoir               # пользователь для подключения к БД
+            pass: msutoir               # пароль пользователя
+            conn_max_lifetime: 1000ms   # время жизни подключения в миллисекундах
+            max_open_conns: 16          # максимальное количество открытых подключений
+            max_idle_conns: 8           # максимальное количество простаивающих подключений
+            driver_name: pgx            # имя драйвера "postgres" | "pgx" | "godror"
+        Msutoir:
+            name: Msutoir               # имя подключения
+            host: srvk01.borlas.ru      # host БД
+            port: "5432"                # порт листенера БД
+            dbname: msutoir 	        # имя БД
+            ssl_mode: disable           # режим SSL
+            user: msutoir               # пользователь для подключения к БД
+            pass: msutoir               # пароль пользователя
+            conn_max_lifetime: 1000ms   # время жизни подключения в миллисекундах
+            max_open_conns: 16          # максимальное количество открытых подключений
+            max_idle_conns: 8           # максимальное количество простаивающих подключений
+            driver_name: pgx            # имя драйвера "postgres" | "pgx" | "godror"
+
+crud_cache:
+    num_counters: 10000000      # number of keys to track frequency of (10M)
+    max_cost: 1000000000        # maximum cost of cache (1GB)
+    buffer_items: 64            # number of keys per Get buffer
+    metrics: false              # whether cache statistics are kept
+    ignore_internal_cost: false # cost of internally storing the value should be ignored
+
+crud_service:
+    populate_cahe_on_start: false    # наполнить cache при старте из БД
+    query_option:
+        delimiter: "[]"                             # [] разделить для определения спец параметров
+        tx: "[tx]"                                  # [tx] идентификатор внешней транзакции
+        fields: "[fields]"                          # [fields] фильтрация список полей в ответе
+        skip_cache: "[skip_cache]"                  # [skip_cache] принудительно считать из внешнего источника
+        use_cache: "[use_cache]"                    # [use_cache] принудительно использовать кеширование - имеет приоритет над skip_cache
+        embed_error: "[embed_error]"                # [embed_error] встраивать отдельные типы некритичных ошибок в текст ответа
+        cascade_up: "[cascade_up]"                  # [cascade_up] сколько уровней вверх по FK
+        cascade_down: "[cascade_down]"              # [cascade_down] сколько уровней вниз по FK
+        name_format: "[name_format]"                # [name_format] формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
+        out_format: "[out_format]"                  # [out_format] формат вывода результата 'json', 'yaml', 'xml', 'xsl'
+        ignore_extra_field: "[ignore_extra_field]"  # [ignore_extra_field] идентификатор внешней транзакции
+        db_order: "[db_order]"                      # [db_order] последовательность сортировки строк в ответе
+        validate: "[validate]"                      # [validate] проверка данных
+        multi_row: "[multi_row]"                    # [multi_row] признак многострочной обработки
 
 # конфигурация сервиса обработчиков
 worker_pool_service:

@@ -1,90 +1,92 @@
 package meta
 
 import (
-    "fmt"
-    "reflect"
-    "sync"
-    "time"
+	"fmt"
+	"reflect"
+	"sync"
+	"time"
 
-    "encoding/xml"
-    "github.com/google/uuid"
-    _err "github.com/romapres2010/meta_api/pkg/common/error"
+	"encoding/xml"
+	"github.com/google/uuid"
+	"gopkg.in/guregu/null.v4"
+
+	_err "github.com/romapres2010/meta_api/pkg/common/error"
 )
 
 const (
-    FIELD_TYPE_COMPOSITION      = "COMPOSITION"
-    FIELD_TYPE_ASSOCIATION      = "ASSOCIATION"
-    FIELD_TYPE_XML_NAME         = "XMLName"
-    FIELD_TYPE_INTERNAL_ERROR   = "*_err.Errors"
-    FIELD_TYPE_CACHE_INVALID    = "bool"
-    FIELD_TYPE_VALIDATION_VALID = "bool"
-    FIELD_TYPE_RWMUTEX          = "sync.RWMutex"
+	FIELD_TYPE_COMPOSITION      = "COMPOSITION"
+	FIELD_TYPE_ASSOCIATION      = "ASSOCIATION"
+	FIELD_TYPE_XML_NAME         = "XMLName"
+	FIELD_TYPE_INTERNAL_ERROR   = "*_err.Errors"
+	FIELD_TYPE_CACHE_INVALID    = "bool"
+	FIELD_TYPE_VALIDATION_VALID = "bool"
+	FIELD_TYPE_RWMUTEX          = "sync.RWMutex"
 )
 
 //const FIELD_TYPE_INTERNAL_EXTERNAL_ID = "string"
 
 var reflectTypeMap = map[string]reflect.Type{
-    "bool":                    reflect.TypeOf((*bool)(nil)).Elem(),
-    "int":                     reflect.TypeOf((*int)(nil)).Elem(),
-    "int8":                    reflect.TypeOf((*int8)(nil)).Elem(),
-    "int16":                   reflect.TypeOf((*int16)(nil)).Elem(),
-    "int32":                   reflect.TypeOf((*int32)(nil)).Elem(),
-    "int64":                   reflect.TypeOf((*int64)(nil)).Elem(),
-    "uint":                    reflect.TypeOf((*uint)(nil)).Elem(),
-    "uint8":                   reflect.TypeOf((*uint8)(nil)).Elem(),
-    "uint16":                  reflect.TypeOf((*uint16)(nil)).Elem(),
-    "uint32":                  reflect.TypeOf((*uint32)(nil)).Elem(),
-    "uint64":                  reflect.TypeOf((*uint64)(nil)).Elem(),
-    "uintptr":                 reflect.TypeOf((*uintptr)(nil)).Elem(),
-    "float32":                 reflect.TypeOf((*float32)(nil)).Elem(),
-    "float64":                 reflect.TypeOf((*float64)(nil)).Elem(),
-    "complex64":               reflect.TypeOf((*complex64)(nil)).Elem(),
-    "complex128":              reflect.TypeOf((*complex128)(nil)).Elem(),
-    "string":                  reflect.TypeOf((*string)(nil)).Elem(),
-    "*string":                 reflect.TypeOf((*string)(nil)),
-    "null.String":             reflect.TypeOf((*null.String)(nil)).Elem(),
-    "null.Int":                reflect.TypeOf((*null.Int)(nil)).Elem(),
-    "null.Float":              reflect.TypeOf((*null.Float)(nil)).Elem(),
-    "null.Time":               reflect.TypeOf((*null.Time)(nil)).Elem(),
-    "time.Time":               reflect.TypeOf((*time.Time)(nil)).Elem(),
-    "[]interface{}":           reflect.TypeOf([]interface{}{}).Elem(),
-    "interface{}":             reflect.TypeOf((*interface{})(nil)).Elem(),
-    FIELD_TYPE_COMPOSITION:    reflect.TypeOf((*interface{})(nil)),
-    FIELD_TYPE_ASSOCIATION:    reflect.TypeOf((*interface{})(nil)),
-    FIELD_TYPE_XML_NAME:       reflect.TypeOf(xml.Name{}),
-    FIELD_TYPE_INTERNAL_ERROR: reflect.TypeOf((*_err.Errors)(nil)),
-    FIELD_TYPE_RWMUTEX:        reflect.TypeOf(sync.RWMutex{}),
-    "UIID":                    reflect.TypeOf((*uuid.UUID)(nil)).Elem(),
-    "*UIID":                   reflect.TypeOf((*uuid.UUID)(nil)),
+	"bool":                    reflect.TypeOf((*bool)(nil)).Elem(),
+	"int":                     reflect.TypeOf((*int)(nil)).Elem(),
+	"int8":                    reflect.TypeOf((*int8)(nil)).Elem(),
+	"int16":                   reflect.TypeOf((*int16)(nil)).Elem(),
+	"int32":                   reflect.TypeOf((*int32)(nil)).Elem(),
+	"int64":                   reflect.TypeOf((*int64)(nil)).Elem(),
+	"uint":                    reflect.TypeOf((*uint)(nil)).Elem(),
+	"uint8":                   reflect.TypeOf((*uint8)(nil)).Elem(),
+	"uint16":                  reflect.TypeOf((*uint16)(nil)).Elem(),
+	"uint32":                  reflect.TypeOf((*uint32)(nil)).Elem(),
+	"uint64":                  reflect.TypeOf((*uint64)(nil)).Elem(),
+	"uintptr":                 reflect.TypeOf((*uintptr)(nil)).Elem(),
+	"float32":                 reflect.TypeOf((*float32)(nil)).Elem(),
+	"float64":                 reflect.TypeOf((*float64)(nil)).Elem(),
+	"complex64":               reflect.TypeOf((*complex64)(nil)).Elem(),
+	"complex128":              reflect.TypeOf((*complex128)(nil)).Elem(),
+	"string":                  reflect.TypeOf((*string)(nil)).Elem(),
+	"*string":                 reflect.TypeOf((*string)(nil)),
+	"null.String":             reflect.TypeOf((*null.String)(nil)).Elem(),
+	"null.Int":                reflect.TypeOf((*null.Int)(nil)).Elem(),
+	"null.Float":              reflect.TypeOf((*null.Float)(nil)).Elem(),
+	"null.Time":               reflect.TypeOf((*null.Time)(nil)).Elem(),
+	"time.Time":               reflect.TypeOf((*time.Time)(nil)).Elem(),
+	"[]interface{}":           reflect.TypeOf([]interface{}{}).Elem(),
+	"interface{}":             reflect.TypeOf((*interface{})(nil)).Elem(),
+	FIELD_TYPE_COMPOSITION:    reflect.TypeOf((*interface{})(nil)),
+	FIELD_TYPE_ASSOCIATION:    reflect.TypeOf((*interface{})(nil)),
+	FIELD_TYPE_XML_NAME:       reflect.TypeOf(xml.Name{}),
+	FIELD_TYPE_INTERNAL_ERROR: reflect.TypeOf((*_err.Errors)(nil)),
+	FIELD_TYPE_RWMUTEX:        reflect.TypeOf(sync.RWMutex{}),
+	"UIID":                    reflect.TypeOf((*uuid.UUID)(nil)).Elem(),
+	"*UIID":                   reflect.TypeOf((*uuid.UUID)(nil)),
 }
 
 func (field *Field) getReflectType() (reflect.Type, error) {
-    if field != nil && field.entity != nil {
-        if field.Status != STATUS_ENABLED {
-            return nil, nil
-        }
+	if field != nil && field.entity != nil {
+		if field.Status != STATUS_ENABLED {
+			return nil, nil
+		}
 
-        if field.InternalType == "" {
-            return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' - empty 'type'", field.entity.Name, field.Name))
-        }
+		if field.InternalType == "" {
+			return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' - empty 'type'", field.entity.Name, field.Name))
+		}
 
-        reflectType, ok := reflectTypeMap[field.InternalType]
+		reflectType, ok := reflectTypeMap[field.InternalType]
 
-        if !ok {
-            // DEPRECATED
-            // поля ссылочного типа определяем через KeyType
-            switch field.KeyType {
-            case FIELD_KEY_TYPE_FK1M:
-                reflectType, ok = reflectTypeMap[FIELD_TYPE_COMPOSITION]
-            case FIELD_KEY_TYPE_FKM1:
-                reflectType, ok = reflectTypeMap[FIELD_TYPE_ASSOCIATION]
-            default:
-                return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' - has usupperted 'internal_type'='%s'", field.entity.Name, field.Name, field.InternalType))
-            }
-            // DEPRECATED
+		if !ok {
+			// DEPRECATED
+			// поля ссылочного типа определяем через KeyType
+			switch field.KeyType {
+			case FIELD_KEY_TYPE_FK1M:
+				reflectType, ok = reflectTypeMap[FIELD_TYPE_COMPOSITION]
+			case FIELD_KEY_TYPE_FKM1:
+				reflectType, ok = reflectTypeMap[FIELD_TYPE_ASSOCIATION]
+			default:
+				return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' - has usupperted 'internal_type'='%s'", field.entity.Name, field.Name, field.InternalType))
+			}
+			// DEPRECATED
 
-        }
-        return reflectType, nil
-    }
-    return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if field != nil && field.Entity != nil {}", []interface{}{field}).PrintfError()
+		}
+		return reflectType, nil
+	}
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if field != nil && field.Entity != nil {}", []interface{}{field}).PrintfError()
 }

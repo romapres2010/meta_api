@@ -4,11 +4,11 @@ package main
 
 import (
     "context"
-    "gopkg.in/yaml.v3"
     "os"
-    "runtime/debug"
 
     "github.com/urfave/cli"
+    "gopkg.in/yaml.v3"
+    "runtime/debug"
 
     _err "github.com/romapres2010/meta_api/pkg/common/error"
     _log "github.com/romapres2010/meta_api/pkg/common/logger"
