@@ -1,0 +1,154 @@
+GET: http://127.0.0.1:3000/utce/system/entities/Route/1283/json
+GET: http://127.0.0.1:3000/utce/system/entities/Route/1280/json?BerthCodeFrom=ZA SDB PHOSPHATE ROCK&[db_order]=route_code desc, route_name asc&[db_where]=route_name like '%25FERT%25'&[db_offset]=0&[db_limit]=3&[fields]=Code,Name,BerthCodeFrom,BerthFrom,FromDate,BerthCodeTo
+GET: http://127.0.0.1:3000/utce/system/entities/Route/json
+GET: http://127.0.0.1:3000/utce/system/entities/Route/json?BerthCodeFrom=ZA SDB PHOSPHATE ROCK&[db_order]=route_code desc, route_name asc&[db_where]=route_name like '%25FERT%25'&[db_offset]=2&[db_limit]=3&[fields]=Code,Name,BerthCodeFrom,BerthFrom,FromDate,BerthCodeTo
+GET: http://127.0.0.1:3000/utce/system/entities/Route_Vessel/json?id=1079&[order]=vessel_code asc
+
+
+Cascade
+GET: http://127.0.0.1:3000/utce/system/entities/Route/1282/json?BerthCodeFrom=ZA SDB PHOSPHATE ROCK&[db_order]=Code,Name-,RouteLeg.LegNum&[db_where]=route_name like '%25FERT%25'&[db_offset]=0&[db_limit]=3&[fields]=Code,Name,BerthCodeFrom,BerthFrom,BerthTo,FromDate,BerthCodeTo,Description,RouteLegs,RouteLeg.Code,RouteLeg.LegNum,RouteLeg.DistanceType,Berth.Code,Berth.Name,Berth.PortCode,Berth.Port,Berth.Port.Code,Berth.Port.Name,Berth.Port.CountryCode,Berth.Port.Country,Berth.Port.Country.Code,Berth.Port.Country.Name,Berth.Port.CurrencyCode&[cascade_up]=-2&[cascade_down]=1&[skip_cache]=false&[tx]=11
+GET: http://127.0.0.1:3000/utce/system/entities/Route/json?BerthCodeFrom=ZA SDB PHOSPHATE ROCK&[db_order]=Code,Name-,RouteLeg.LegNum&[db_where]=route_name like '%25FERT%25'&[db_offset]=0&[db_limit]=3&[fields]=Code,Name,BerthCodeFrom,BerthFrom,BerthTo,FromDate,BerthCodeTo,Description,RouteLegs,RouteLeg.Code,RouteLeg.LegNum,RouteLeg.DistanceType,Berth.Code,Berth.Name&[cascade_up]=1&[cascade_down]=1&[skip_cache]=false&[tx]=11
+
+GET: http://127.0.0.1:3000/utce/system/entities/Route/1282/json?BerthCodeFrom=ZA SDB PHOSPHATE ROCK&[db_order]=Code,Name-,RouteLeg.LegNum&[db_where]=route_name like '%25FERT%25'&[db_offset]=0&[db_limit]=3&[fields]=Code,Name,BerthCodeFrom,BerthFrom,BerthTo,FromDate,BerthCodeTo,Description,RouteLegs,RouteLeg.Code,RouteLeg.LegNum,RouteLeg.DistanceType,Berth.Code,Berth.Name,Berth.PortCode,Berth.Port,Berth.Port.Code,Berth.Port.Name,Berth.Port.CountryCode,Berth.Port.Country,Berth.Port.Country.Code,Berth.Port.Country.Name,Berth.Port.CurrencyCode&[cascade_up]=2&[cascade_down]=1&[skip_cache]=false&[tx]=11
+
+POST: http://127.0.0.1:3000/utce/system/entities/Route/json
+{
+    "route_code": "CA PRR-TW TXG-1_23",
+    "route_name": "Ridley Island COAL Taichung COAL 1_23",
+    "from_date": "2000-01-01T00:00:00Z",
+    "to_date": "2100-01-01T00:00:00Z",
+    "berth_code_from": "CA PRR COAL",
+    "berth_code_to": "TW TXG COAL",
+    "transit_code": null,
+    "hub_code_from": null,
+    "hub_code_to": null,
+    "available_from": 1,
+    "available_to": 12,
+    "ice_breaker": "N",
+    "time_type_pol": null,
+    "time_type_coefficient_pol": null,
+    "time_type_pod": null,
+    "time_type_coefficient_pod": null,
+    "route_name_alt": null,
+    "transshipment_currency_code": null,
+    "transshipment_to_del": null,
+    "description": "null",
+    "enabled_flag": "Y"
+}
+
+
+POST: http://127.0.0.1:3000/utce/system/entities/Route_Vessel/json
+{
+    "id": 1079,
+    "route_code": "RU TUA-IT RAN-1",
+    "route_name": "Tuapse FERT 6A, 6B Ravenna FERT Eurodocks 1",
+    "vessel_code": "1300",
+    "berth_name_from": "Tuapse FERT 6A, 6B",
+    "berth_name_to": null
+}
+
+
+POST: http://127.0.0.1:3000/utce/system/entity_meta/json
+{
+    "status": "ENABLED",
+    "name": "Route_Vessel",
+    "display_name": "Маршруты_Суда",
+    "full_name": "Route (Маршруты_Суда)",
+    "db_schema_name": "utce",
+    "db_table_name": "routes",
+    "json": "route",
+    "xml": "route",
+    "xls": "Route_Vessel",
+    "db_direct_sql": "SELECT utce.routes.route_id as route_id, utce.routes.route_code as route_code, utce.routes.route_name as route_name, utce.route_vessel_prem.vessel_code as vessel_code, (select berth_name from utce.berths where utce.routes.berth_code_from = utce.berths.berth_code) as berth_name_from, (select berth_name from utce.berths where utce.routes.berth_code_to = utce.berths.berth_code) as berth_name_to FROM utce.routes LEFT JOIN utce.route_vessel_prem ON routes.route_code = route_vessel_prem.route_code",
+    "fields": [
+        {
+            "status": "ENABLED",
+            "name": "Id",
+            "type": "uint64",
+            "display_name": "Id маршрута",
+            "full_name": "Id (Id маршрута)",
+            "db_column_name": "route_id",
+            "db": "route_id",
+            "json": "id",
+            "xml": "id",
+            "yaml": "id",
+            "xls": "Id маршрута",
+            "format": "PK_AUTO_GENERATED",
+            "validate_rule": "-"
+        },
+        {
+            "status": "ENABLED",
+            "name": "Code",
+            "type": "string",
+            "display_name": "Код маршрута",
+            "full_name": "Code (Код маршрута)",
+            "db_column_name": "route_code",
+            "db": "route_code",
+            "json": "route_code",
+            "xml": "route_code",
+            "yaml": "route_code",
+            "xls": "Код маршрута",
+            "validate_rule": "required"
+        },
+        {
+            "status": "ENABLED",
+            "order": 1,
+            "name": "Name",
+            "type": "string",
+            "display_name": "Наименование маршрута",
+            "full_name": "Name (Наименование маршрута)",
+            "db_column_name": "route_name",
+            "db": "route_name",
+            "json": "route_name",
+            "xml": "route_name",
+            "yaml": "route_name",
+            "xls": "Наименование маршрута",
+            "validate_rule": "required"
+        },
+        {
+            "status": "ENABLED",
+            "order": 1,
+            "name": "VesselCode",
+            "type": "null.String",
+            "display_name": "Код категории судна",
+            "full_name": "VesselCode (Код категории судна)",
+            "db_column_name": "vessel_code",
+            "db": "vessel_code",
+            "json": "vessel_code",
+            "xml": "vessel_code",
+            "yaml": "vessel_code",
+            "xls": "Код категории судна",
+            "validate_rule": "required"
+        },
+        {
+            "status": "ENABLED",
+            "order": 1,
+            "name": "BerthNameFrom",
+            "type": "string",
+            "display_name": "Наименование причала отправления",
+            "full_name": "BerthNameFrom (Наименование причала отправления)",
+            "db_column_name": "berth_name_from",
+            "db": "berth_name_from",
+            "json": "berth_name_from",
+            "xml": "berth_name_from",
+            "yaml": "berth_name_from",
+            "xls": "Наименование причала отправления",
+            "validate_rule": "required"
+        },
+        {
+            "status": "ENABLED",
+            "order": 1,
+            "name": "BerthNameTo",
+            "type": "string",
+            "display_name": "Наименование причала прибытия",
+            "full_name": "BerthNameTo (Наименование причала прибытия)",
+            "db_column_name": "berth_name_to",
+            "db": "berth_name_to",
+            "json": "berth_name_to",
+            "xml": "berth_name_to",
+            "yaml": "berth_name_to",
+            "xls": "Наименование причала прибытия",
+            "validate_rule": "required"
+        }
+    ]
+}
