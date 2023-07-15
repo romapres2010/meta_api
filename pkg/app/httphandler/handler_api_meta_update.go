@@ -14,8 +14,8 @@ import (
     _log "github.com/romapres2010/meta_api/pkg/common/logger"
 )
 
-// CrudUpdateEntityMetaHandler Сервис отвечает за обновление метаданные entity
-func (s *Service) CrudUpdateEntityMetaHandler(w http.ResponseWriter, r *http.Request) {
+// ApiUpdateEntityMetaHandler Сервис отвечает за обновление метаданные entity
+func (s *Service) ApiUpdateEntityMetaHandler(w http.ResponseWriter, r *http.Request) {
     _log.Debug("START   ==================================================================================")
 
     // Запускаем типовой Process, возврат ошибки игнорируем
@@ -27,13 +27,13 @@ func (s *Service) CrudUpdateEntityMetaHandler(w http.ResponseWriter, r *http.Req
 
         _log.Debug("START: requestID", requestID)
 
-        if s.crudService == nil {
-            err := _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "Empty Crud service", []interface{}{s.crudService}).PrintfError()
+        if s.apiService == nil {
+            err := _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "Empty Api service", []interface{}{s.apiService}).PrintfError()
             return nil, nil, http.StatusBadRequest, err
         }
 
         // вызываем сервис
-        result, responseBuf, err := s.crudService.UpdateEntityMeta(ctx, requestBuf, entityName, format)
+        result, responseBuf, err := s.apiService.UpdateEntityMeta(ctx, requestBuf, entityName, format)
         if err != nil {
             if !result {
                 return requestBuf, nil, http.StatusNotFound, err

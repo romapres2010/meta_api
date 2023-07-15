@@ -9,7 +9,7 @@ import (
 	_log "github.com/romapres2010/meta_api/pkg/common/logger"
 	_wpservice "github.com/romapres2010/meta_api/pkg/common/workerpoolservice"
 
-	crudservice "github.com/romapres2010/meta_api/pkg/meta_api/crudservice"
+	apiservice "github.com/romapres2010/meta_api/pkg/meta_api/apiservice"
 )
 
 // Service represent HTTP service
@@ -19,9 +19,9 @@ type Service struct {
 	cfg    *Config            // конфигурационные параметры
 
 	// вложенные сервисы
-	httpService *_http.Service       // сервис HTTP
-	crudService *crudservice.Service // реализация CRUD сервиса
-	wpService   *_wpservice.Service  // сервис worker pool
+	httpService *_http.Service      // сервис HTTP
+	apiService  *apiservice.Service // реализация API сервиса
+	wpService   *_wpservice.Service // сервис worker pool
 }
 
 // Config represent HTTP Service configurations
@@ -31,7 +31,7 @@ type Config struct {
 // New create new HTTP service
 func New(ctx context.Context, cfg *Config,
 	wpService *_wpservice.Service,
-	crudService *crudservice.Service,
+	apiService *apiservice.Service,
 	httpService *_http.Service) (*Service, error) {
 
 	requestID := _ctx.FromContextHTTPRequestID(ctx) // RequestID передается через context
@@ -54,7 +54,7 @@ func New(ctx context.Context, cfg *Config,
 		cfg:         cfg,
 		wpService:   wpService,
 		httpService: httpService,
-		crudService: crudService,
+		apiService:  apiService,
 	}
 
 	// создаем контекст с отменой

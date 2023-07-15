@@ -130,7 +130,7 @@ http_service:
             params: ""                                  # Параметры сервиса с виде {id:[0-9]+}
             method: "POST"                               # HTTP метод: GET, POST, ...
             handler_name: "WpHandlerFactorial"               # Имя функции обработчика
-        CrudSelectHandler:               # Сервис отвечает за извлечение из БД - несколько строк
+        ApiSelectHandler:               # Сервис отвечает за извлечение из БД - несколько строк
             enabled: true                              # Признак включен ли сервис
             application: "app"                         # Приложение к которому относится сервис
             module: "system"                            # Модуль к которому относится сервис
@@ -139,8 +139,8 @@ http_service:
             full_path: "/app/system/entities"                # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
             params: "{entity}/{format}" # Параметры сервиса с виде {id:[0-9]+}
             method: "GET"                               # HTTP метод: GET, POST, ...
-            handler_name: "CrudSelectHandler"  # Имя функции обработчика
-        CrudXlsHandler:               # Сервис отвечает за извлечение из БД в xls
+            handler_name: "ApiSelectHandler"  # Имя функции обработчика
+        ApiXlsHandler:               # Сервис отвечает за извлечение из БД в xls
             enabled: true                              # Признак включен ли сервис
             application: "app"                         # Приложение к которому относится сервис
             module: "system"                            # Модуль к которому относится сервис
@@ -149,8 +149,8 @@ http_service:
             full_path: "/app/system/xls"                # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
             params: "{entity}" # Параметры сервиса с виде {id:[0-9]+}
             method: "POST"                               # HTTP метод: GET, POST, ...
-            handler_name: "CrudXlsHandler"  # Имя функции обработчика
-        CrudGetHandler:               # Сервис отвечает за извлечение из БД - одна строка
+            handler_name: "ApiXlsHandler"  # Имя функции обработчика
+        ApiGetHandler:               # Сервис отвечает за извлечение из БД - одна строка
             enabled: true                               # Признак включен ли сервис
             application: "app"                         # Приложение к которому относится сервис
             module: "system"                            # Модуль к которому относится сервис
@@ -160,8 +160,8 @@ http_service:
             #            params: "{entity}/{id:[0-9]+}/{format}" # Параметры сервиса с виде {id:[0-9]+}
             params: "{entity}/{id}/{format}" # Параметры сервиса с виде {id:[0-9]+}
             method: "GET"                               # HTTP метод: GET, POST, ...
-            handler_name: "CrudGetHandler"  # Имя функции обработчика
-        CrudCreateHandler:               # Сервис отвечает за создание строки в БД
+            handler_name: "ApiGetHandler"  # Имя функции обработчика
+        ApiCreateHandler:               # Сервис отвечает за создание строки в БД
             enabled: true                               # Признак включен ли сервис
             application: "app"                         # Приложение к которому относится сервис
             module: "system"                            # Модуль к которому относится сервис
@@ -170,8 +170,8 @@ http_service:
             full_path: "/app/system/entities"                # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
             params: "{entity}/{format}"          # Параметры сервиса с виде {id:[0-9]+}
             method: "POST"                              # HTTP метод: GET, POST, ...
-            handler_name: "CrudCreateHandler"             # Имя функции обработчика
-        CrudGetEntityMetaHandler:               # Сервис отвечает за извлечение мата данные entity
+            handler_name: "ApiCreateHandler"             # Имя функции обработчика
+        ApiGetEntityMetaHandler:               # Сервис отвечает за извлечение мата данные entity
             enabled: true                               # Признак включен ли сервис
             application: "app"                         # Приложение к которому относится сервис
             module: "system"                            # Модуль к которому относится сервис
@@ -180,8 +180,8 @@ http_service:
             full_path: "/app/system/entity_meta"                # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
             params: "{entity}/{format}" # Параметры сервиса с виде {id:[0-9]+}
             method: "GET"                               # HTTP метод: GET, POST, ...
-            handler_name: "CrudGetEntityMetaHandler"  # Имя функции обработчика
-        CrudCreateEntityMetaHandler:               # Сервис отвечает за создание метаданные entity
+            handler_name: "ApiGetEntityMetaHandler"  # Имя функции обработчика
+        ApiCreateEntityMetaHandler:               # Сервис отвечает за создание метаданные entity
             enabled: true                               # Признак включен ли сервис
             application: "app"                         # Приложение к которому относится сервис
             module: "system"                            # Модуль к которому относится сервис
@@ -190,8 +190,8 @@ http_service:
             full_path: "/app/system/entity_meta"                # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
             params: "{format}" # Параметры сервиса с виде {id:[0-9]+}
             method: "POST"                               # HTTP метод: GET, POST, ...
-            handler_name: "CrudCreateEntityMetaHandler"  # Имя функции обработчика
-        CrudUpdateEntityMetaHandler:               # Сервис отвечает за обновление метаданные entity
+            handler_name: "ApiCreateEntityMetaHandler"  # Имя функции обработчика
+        ApiUpdateEntityMetaHandler:               # Сервис отвечает за обновление метаданные entity
             enabled: true                               # Признак включен ли сервис
             application: "app"                         # Приложение к которому относится сервис
             module: "system"                            # Модуль к которому относится сервис
@@ -200,7 +200,7 @@ http_service:
             full_path: "/app/system/entity_meta"       # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
             params: "{entity}/{format}" # Параметры сервиса с виде {id:[0-9]+}
             method: "PUT"                               # HTTP метод: GET, POST, ...
-            handler_name: "CrudUpdateEntityMetaHandler"  # Имя функции обработчика
+            handler_name: "ApiUpdateEntityMetaHandler"  # Имя функции обработчика
 
 
 # конфигурация сервиса логирования HTTP трафика (опциональный сервис)
@@ -219,8 +219,8 @@ http_logger:
         local_time: true                    # использовать локальное время в имени архивных лог файлов
         compress: false                     # сжимать архивные лог файлы в zip архив
 
-# конфигурация сервиса БД для CRUD
-crud_db_service:
+# конфигурация сервиса БД для API
+api_db_service:
     query_option:
         delimiter: "[]"               # [] разделить для определения спец параметров
         name_format: "[name_format]"  # [name_format] формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
@@ -254,14 +254,14 @@ crud_db_service:
             max_idle_conns: 8           # максимальное количество простаивающих подключений
             driver_name: pgx            # имя драйвера "postgres" | "pgx" | "godror"
 
-crud_cache:
+api_cache:
     num_counters: 10000000      # number of keys to track frequency of (10M)
     max_cost: 1000000000        # maximum cost of cache (1GB)
     buffer_items: 64            # number of keys per Get buffer
     metrics: false              # whether cache statistics are kept
     ignore_internal_cost: false # cost of internally storing the value should be ignored
 
-crud_service:
+api_service:
     populate_cahe_on_start: false    # наполнить cache при старте из БД
     query_option:
         delimiter: "[]"                             # [] разделить для определения спец параметров

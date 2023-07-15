@@ -4,9 +4,8 @@ import (
     "context"
     "strconv"
 
-    "net/http"
-
     "github.com/gorilla/mux"
+    "net/http"
 
     _ctx "github.com/romapres2010/meta_api/pkg/common/ctx"
     _err "github.com/romapres2010/meta_api/pkg/common/error"
@@ -14,29 +13,28 @@ import (
     _log "github.com/romapres2010/meta_api/pkg/common/logger"
 )
 
-// CrudGetEntityMetaHandler Сервис отвечает за извлечение мата данные entity
-func (s *Service) CrudGetEntityMetaHandler(w http.ResponseWriter, r *http.Request) {
+// ApiCreateEntityMetaHandler Сервис отвечает за создание метаданные entity
+func (s *Service) ApiCreateEntityMetaHandler(w http.ResponseWriter, r *http.Request) {
     _log.Debug("START   ==================================================================================")
 
     // Запускаем типовой Process, возврат ошибки игнорируем
-    _ = s.httpService.Process(false, "GET", w, r, func(ctx context.Context, requestBuf []byte, buf []byte) ([]byte, _http.Header, int, error) {
+    _ = s.httpService.Process(false, "POST", w, r, func(ctx context.Context, requestBuf []byte, buf []byte) ([]byte, _http.Header, int, error) {
         requestID := _ctx.FromContextHTTPRequestID(ctx) // RequestID передается через context
         vars := mux.Vars(r)
-        entityName := vars["entity"]
         format := vars["format"]
 
         _log.Debug("START: requestID", requestID)
 
-        if s.crudService == nil {
-            err := _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "Empty Crud service", []interface{}{s.crudService}).PrintfError()
+        if s.apiService == nil {
+            err := _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "Empty Api service", []interface{}{s.apiService}).PrintfError()
             return nil, nil, http.StatusBadRequest, err
         }
 
         // вызываем сервис
-        exists, responseBuf, err := s.crudService.GetEntityMeta(ctx, entityName, format)
+        result, responseBuf, err := s.apiService.CreateEntityMeta(ctx, requestBuf, format)
         if err != nil {
-            if !exists {
-                return requestBuf, nil, http.StatusNotFound, err
+            if !result {
+                return requestBuf, nil, http.StatusConflict, err
             } else {
                 return requestBuf, nil, http.StatusBadRequest, err
             }

@@ -12,9 +12,9 @@ import (
 	_log "github.com/romapres2010/meta_api/pkg/common/logger"
 	_metrics "github.com/romapres2010/meta_api/pkg/common/metrics"
 	_wpservice "github.com/romapres2010/meta_api/pkg/common/workerpoolservice"
-	crudcacheservice "github.com/romapres2010/meta_api/pkg/meta_api/cacheristretto"
-	crudservice "github.com/romapres2010/meta_api/pkg/meta_api/crudservice"
-	cruddbservice "github.com/romapres2010/meta_api/pkg/meta_api/storagedb"
+	apiservice "github.com/romapres2010/meta_api/pkg/meta_api/apiservice"
+	apicacheservice "github.com/romapres2010/meta_api/pkg/meta_api/cacheristretto"
+	apidbservice "github.com/romapres2010/meta_api/pkg/meta_api/storagedb"
 
 	httphandler "github.com/romapres2010/meta_api/pkg/app/httphandler"
 )
@@ -75,9 +75,9 @@ type Config struct {
 	WorkerPoolServiceCfg _wpservice.Config  `yaml:"worker_pool_service" json:"worker_pool_service"` // конфигурация сервиса обработчиков
 	MetricsCfg           _metrics.Config    `yaml:"metrics" json:"metrics"`                         // конфигурация сбора метрик
 
-	CrudServiceCfg      *crudservice.Config      `yaml:"crud_service" json:"crud_service"`       // конфигурация CRUD сервиса
-	CrudCacheServiceCfg *crudcacheservice.Config `yaml:"crud_cache" json:"crud_cache"`           // конфигурация CRUD Cache сервиса
-	CrudDbServiceCfg    *cruddbservice.Config    `yaml:"crud_db_service" json:"crud_db_service"` // конфигурация CRUD сервиса БД
+	ApiServiceCfg      *apiservice.Config      `yaml:"api_service" json:"api_service"`       // конфигурация API сервиса
+	ApiCacheServiceCfg *apicacheservice.Config `yaml:"api_cache" json:"api_cache"`           // конфигурация API Cache сервиса
+	ApiDbServiceCfg    *apidbservice.Config    `yaml:"api_db_service" json:"api_db_service"` // конфигурация API сервиса БД
 
 }
 

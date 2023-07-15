@@ -15,9 +15,9 @@ import (
 	_log "github.com/romapres2010/meta_api/pkg/common/logger"
 	_wpservice "github.com/romapres2010/meta_api/pkg/common/workerpoolservice"
 
-	crudcacheservice "github.com/romapres2010/meta_api/pkg/meta_api/cacheristretto"
-	crudservice "github.com/romapres2010/meta_api/pkg/meta_api/crudservice"
-	cruddbservice "github.com/romapres2010/meta_api/pkg/meta_api/storagedb"
+	apiservice "github.com/romapres2010/meta_api/pkg/meta_api/apiservice"
+	apicacheservice "github.com/romapres2010/meta_api/pkg/meta_api/cacheristretto"
+	apidbservice "github.com/romapres2010/meta_api/pkg/meta_api/storagedb"
 
 	httphandler "github.com/romapres2010/meta_api/pkg/app/httphandler"
 )
@@ -44,14 +44,14 @@ type Daemon struct {
 	wpService      *_wpservice.Service // сервис worker pool
 	wpServiceErrCh chan error          // канал ошибок для сервиса worker pool
 
-	crudDbService      *cruddbservice.Service // реализация CRUD сервиса
-	crudDbServiceErrCh chan error             // канал ошибок для CRUD сервиса
+	apiDbService      *apidbservice.Service // реализация API сервиса
+	apiDbServiceErrCh chan error            // канал ошибок для API сервиса
 
-	crudService      *crudservice.Service // реализация CRUD сервиса
-	crudServiceErrCh chan error           // канал ошибок для CRUD сервиса
+	apiService      *apiservice.Service // реализация API сервиса
+	apiServiceErrCh chan error          // канал ошибок для API сервиса
 
-	crudCacheService      *crudcacheservice.Service // реализация CRUD cache сервиса
-	crudCacheServiceErrCh chan error                // канал ошибок для CRUD cache сервиса
+	apiCacheService      *apicacheservice.Service // реализация API cache сервиса
+	apiCacheServiceErrCh chan error               // канал ошибок для API cache сервиса
 }
 
 // New create Daemon
@@ -68,15 +68,15 @@ func New(ctx context.Context, cfg *_cfg.Config) (*Daemon, error) {
 
 	// Создаем новый демон
 	daemon := &Daemon{
-		cfg:                   cfg,
-		httpServerErrCh:       make(chan error, 1),
-		httpServiceErrCh:      make(chan error, 1),
-		httpHandlerErrCh:      make(chan error, 1),
-		httpLoggerErrCh:       make(chan error, 1),
-		wpServiceErrCh:        make(chan error, 1),
-		crudDbServiceErrCh:    make(chan error, 1),
-		crudServiceErrCh:      make(chan error, 1),
-		crudCacheServiceErrCh: make(chan error, 1),
+		cfg:                  cfg,
+		httpServerErrCh:      make(chan error, 1),
+		httpServiceErrCh:     make(chan error, 1),
+		httpHandlerErrCh:     make(chan error, 1),
+		httpLoggerErrCh:      make(chan error, 1),
+		wpServiceErrCh:       make(chan error, 1),
+		apiDbServiceErrCh:    make(chan error, 1),
+		apiServiceErrCh:      make(chan error, 1),
+		apiCacheServiceErrCh: make(chan error, 1),
 	}
 
 	// создаем корневой контекст с отменой
@@ -96,26 +96,26 @@ func New(ctx context.Context, cfg *_cfg.Config) (*Daemon, error) {
 		return nil, err
 	}
 
-	// создаем сервис CRUD PostgreSQL
-	if daemon.cfg.CrudDbServiceCfg != nil {
+	// создаем сервис API PostgreSQL
+	if daemon.cfg.ApiDbServiceCfg != nil {
 
-		// создаем сервис CRUD DB storage
-		if daemon.crudDbService, err = cruddbservice.New(daemon.ctx, daemon.crudDbServiceErrCh, daemon.cfg.CrudDbServiceCfg); err != nil {
+		// создаем сервис API DB storage
+		if daemon.apiDbService, err = apidbservice.New(daemon.ctx, daemon.apiDbServiceErrCh, daemon.cfg.ApiDbServiceCfg); err != nil {
 			return nil, err
 		}
 
-		// создаем сервис CRUD Cache
-		if daemon.crudCacheService, err = crudcacheservice.New(daemon.ctx, daemon.crudCacheServiceErrCh, daemon.cfg.CrudCacheServiceCfg); err != nil {
+		// создаем сервис API Cache
+		if daemon.apiCacheService, err = apicacheservice.New(daemon.ctx, daemon.apiCacheServiceErrCh, daemon.cfg.ApiCacheServiceCfg); err != nil {
 			return nil, err
 		}
 
-		// создаем сервис CRUD
-		if daemon.crudService, err = crudservice.New(daemon.ctx, daemon.crudServiceErrCh, daemon.cfg.CrudServiceCfg, daemon.crudDbService, daemon.crudCacheService, nil); err != nil {
+		// создаем сервис API
+		if daemon.apiService, err = apiservice.New(daemon.ctx, daemon.apiServiceErrCh, daemon.cfg.ApiServiceCfg, daemon.apiDbService, daemon.apiCacheService, nil); err != nil {
 			return nil, err
 		}
 
 	} else {
-		_log.Info("CRUD service config is null, does not create it")
+		_log.Info("API service config is null, does not create it")
 	}
 
 	// HTTP сервис и HTTP logger
@@ -124,7 +124,7 @@ func New(ctx context.Context, cfg *_cfg.Config) (*Daemon, error) {
 	}
 
 	// создаем обработчиков HTTP
-	if daemon.httpHandler, err = httphandler.New(daemon.ctx, &daemon.cfg.HttpHandlerCfg, daemon.wpService, daemon.crudService, daemon.httpService); err != nil {
+	if daemon.httpHandler, err = httphandler.New(daemon.ctx, &daemon.cfg.HttpHandlerCfg, daemon.wpService, daemon.apiService, daemon.httpService); err != nil {
 		return nil, err
 	}
 
@@ -206,23 +206,23 @@ func (d *Daemon) Shutdown(hardShutdown bool, shutdownTimeout time.Duration) {
 		_log.ErrorAsInfo(err) // дополнительно логируем результат остановки
 	}
 
-	// Останавливаем CRUD PostgreSQL сервис
-	if d.crudDbService != nil {
-		if myerr := d.crudDbService.Shutdown(); myerr != nil {
+	// Останавливаем API PostgreSQL сервис
+	if d.apiDbService != nil {
+		if myerr := d.apiDbService.Shutdown(); myerr != nil {
 			_log.ErrorAsInfo(myerr) // дополнительно логируем результат
 		}
 	}
 
-	// Останавливаем CRUD CacheService сервис
-	if d.crudCacheService != nil {
-		if myerr := d.crudCacheService.Shutdown(); myerr != nil {
+	// Останавливаем API CacheService сервис
+	if d.apiCacheService != nil {
+		if myerr := d.apiCacheService.Shutdown(); myerr != nil {
 			_log.ErrorAsInfo(myerr) // дополнительно логируем результат
 		}
 	}
 
-	// Останавливаем CRUD service сервис
-	if d.crudService != nil {
-		if myerr := d.crudService.Shutdown(); myerr != nil {
+	// Останавливаем API service сервис
+	if d.apiService != nil {
+		if myerr := d.apiService.Shutdown(); myerr != nil {
 			_log.ErrorAsInfo(myerr) // дополнительно логируем результат
 		}
 	}

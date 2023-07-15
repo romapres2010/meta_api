@@ -7,21 +7,21 @@ const MES_ENTITY_CALCULATION_COMMON_ERROR = "ENTITY_CALCULATION_COMMON_ERROR"
 const MES_VALIDATE_COMMON_ERROR = "VALIDATE_COMMON_ERROR"
 const MES_DS_VALIDATE_COMMON_ERROR = "DS_VALIDATE_COMMON_ERROR"
 const MES_DS_VALIDATOR_COMMON_ERROR = "DS_VALIDATOR_COMMON_ERROR"
-const MES_CRUD_REFERENCE_DOES_NOT_EXISTS_ERROR = "REFERENCE_DOES_NOT_EXISTS"
-const MES_CRUD_DUPLICATE_VALUE_ON_KEY_ERROR = "DUPLICATE_VALUE_ON_KEY"
+const MES_API_REFERENCE_DOES_NOT_EXISTS_ERROR = "REFERENCE_DOES_NOT_EXISTS"
+const MES_API_DUPLICATE_VALUE_ON_KEY_ERROR = "DUPLICATE_VALUE_ON_KEY"
 
 // Типизированные сообщения
 var globalTypedMessages = map[string]Message{
-	MES_MESSAGE_NOT_FOUND:      {0, 0, MESSAGE_ERROR, MES_MESSAGE_NOT_FOUND, "Message with code '%s' was not found: [args='%s']", nil, nil, nil},
-	MES_VALIDATOR_COMMON_ERROR: {0, 0, MESSAGE_CRITICAL, MES_VALIDATOR_COMMON_ERROR, "Entity '%s' - common validator error: [error='%s']", nil, nil, nil},
-	MES_VALIDATE_COMMON_ERROR:  {0, 0, MESSAGE_CRITICAL, MES_VALIDATE_COMMON_ERROR, "Entity '%s' field '%s'-  has validation error : [Namespace='%s', Tag='%s', Type='%s', Value='%v', Param='%s', 'mess='%s']", nil, nil, nil},
+    MES_MESSAGE_NOT_FOUND:      {0, 0, MESSAGE_ERROR, MES_MESSAGE_NOT_FOUND, "Message with code '%s' was not found: [args='%s']", nil, nil, nil},
+    MES_VALIDATOR_COMMON_ERROR: {0, 0, MESSAGE_CRITICAL, MES_VALIDATOR_COMMON_ERROR, "Entity '%s' - common validator error: [error='%s']", nil, nil, nil},
+    MES_VALIDATE_COMMON_ERROR:  {0, 0, MESSAGE_CRITICAL, MES_VALIDATE_COMMON_ERROR, "Entity '%s' field '%s'-  has validation error : [Namespace='%s', Tag='%s', Type='%s', Value='%v', Param='%s', 'mess='%s']", nil, nil, nil},
 
-	MES_FIELD_CALCULATION_COMMON_ERROR:  {0, 0, MESSAGE_CRITICAL, MES_FIELD_CALCULATION_COMMON_ERROR, "Entity '%s' field '%s' Expression ['%s'] - calculation error: [error='%s']", nil, nil, nil},
-	MES_ENTITY_CALCULATION_COMMON_ERROR: {0, 0, MESSAGE_CRITICAL, MES_ENTITY_CALCULATION_COMMON_ERROR, "Entity '%s' - calculation error: [error='%s']", nil, nil, nil},
+    MES_FIELD_CALCULATION_COMMON_ERROR:  {0, 0, MESSAGE_CRITICAL, MES_FIELD_CALCULATION_COMMON_ERROR, "Entity '%s' field '%s' Expression ['%s'] - calculation error: [error='%s']", nil, nil, nil},
+    MES_ENTITY_CALCULATION_COMMON_ERROR: {0, 0, MESSAGE_CRITICAL, MES_ENTITY_CALCULATION_COMMON_ERROR, "Entity '%s' - calculation error: [error='%s']", nil, nil, nil},
 
-	MES_DS_VALIDATOR_COMMON_ERROR: {0, 0, MESSAGE_CRITICAL, MES_DS_VALIDATOR_COMMON_ERROR, "Dataset '%s' object [code='%s', fromDate='%s', toDate='%s'] common validator error: [error='%s']", nil, nil, nil},
-	MES_DS_VALIDATE_COMMON_ERROR:  {0, 0, MESSAGE_CRITICAL, MES_DS_VALIDATE_COMMON_ERROR, "Dataset '%s' object [code='%s', fromDate='%s', toDate='%s'] has validation error in field '%s': [Namespace='%s', Tag='%s', Type='%s', Value='%v', Param='%s', 'mess='%s']", nil, nil, nil},
+    MES_DS_VALIDATOR_COMMON_ERROR: {0, 0, MESSAGE_CRITICAL, MES_DS_VALIDATOR_COMMON_ERROR, "Dataset '%s' object [code='%s', fromDate='%s', toDate='%s'] common validator error: [error='%s']", nil, nil, nil},
+    MES_DS_VALIDATE_COMMON_ERROR:  {0, 0, MESSAGE_CRITICAL, MES_DS_VALIDATE_COMMON_ERROR, "Dataset '%s' object [code='%s', fromDate='%s', toDate='%s'] has validation error in field '%s': [Namespace='%s', Tag='%s', Type='%s', Value='%v', Param='%s', 'mess='%s']", nil, nil, nil},
 
-	MES_CRUD_REFERENCE_DOES_NOT_EXISTS_ERROR: {0, 0, MESSAGE_CRITICAL, MES_CRUD_REFERENCE_DOES_NOT_EXISTS_ERROR, "Entity '%s' Reference '%s'['%s'] - Reference entity '%s' with key '%s'['%s']=['%s'] does not exists", nil, nil, nil},
-	MES_CRUD_DUPLICATE_VALUE_ON_KEY_ERROR:    {0, 0, MESSAGE_CRITICAL, MES_CRUD_DUPLICATE_VALUE_ON_KEY_ERROR, "Entity '%s' Key '%s'['%s'] - duplicate value ['%s']", nil, nil, nil},
+    MES_API_REFERENCE_DOES_NOT_EXISTS_ERROR: {0, 0, MESSAGE_CRITICAL, MES_API_REFERENCE_DOES_NOT_EXISTS_ERROR, "Entity '%s' Reference '%s'['%s'] - Reference entity '%s' with key '%s'['%s']=['%s'] does not exists", nil, nil, nil},
+    MES_API_DUPLICATE_VALUE_ON_KEY_ERROR:    {0, 0, MESSAGE_CRITICAL, MES_API_DUPLICATE_VALUE_ON_KEY_ERROR, "Entity '%s' Key '%s'['%s'] - duplicate value ['%s']", nil, nil, nil},
 }

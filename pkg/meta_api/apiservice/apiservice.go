@@ -1,4 +1,4 @@
-package crudservice
+package apiservice
 
 import (
 	"context"
@@ -39,7 +39,7 @@ type QueryOptionConfig struct {
 	MultiRow         string `yaml:"multi_row" json:"multi_row"`                   // [multi_row] признак многострочной обработки
 }
 
-// Service represent a CRUD service
+// Service represent a API service
 type Service struct {
 	ctx    context.Context    // корневой контекст при инициации сервиса
 	cancel context.CancelFunc // функция закрытия глобального контекста
@@ -60,7 +60,7 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config, storage storage.S
 	var err error
 	var requestID = _err.ERR_UNDEFINED_ID
 
-	_log.Info("Creating new CRUD service")
+	_log.Info("Creating new API service")
 
 	{ // входные проверки
 		if cfg == nil {
@@ -85,7 +85,7 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config, storage storage.S
 	}
 
 	service.meta.Status = _meta.STATUS_ENABLED
-	service.meta.Name = "CRUD Service meta"
+	service.meta.Name = "API Service meta"
 
 	if gMeta != nil {
 		// copy of gMeta
@@ -125,7 +125,7 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config, storage storage.S
 		service.ctx, service.cancel = context.WithCancel(ctx)
 	}
 
-	_log.Info("CRUD service was created")
+	_log.Info("API service was created")
 	return service, nil
 }
 
@@ -283,13 +283,13 @@ func (s *Service) setEntityUnsafe(entity *_meta.Entity) error {
 
 // Shutdown shutting down service
 func (s *Service) Shutdown() (err error) {
-	_log.Info("Shutdown CRUD service")
+	_log.Info("Shutdown API service")
 
 	//s.mx.Lock()
 	//defer s.mx.Unlock()
 
 	defer s.cancel() // закрываем контекст
 
-	_log.Info("CRUD service shutdown successfully")
+	_log.Info("API service shutdown successfully")
 	return
 }
