@@ -13,12 +13,14 @@ import (
 
     _err "github.com/romapres2010/meta_api/pkg/common/error"
     _log "github.com/romapres2010/meta_api/pkg/common/logger"
+    _meta "github.com/romapres2010/meta_api/pkg/common/meta"
     _metrics "github.com/romapres2010/meta_api/pkg/common/metrics"
     _recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
 // Config конфигурационные настройки БД
 type Config struct {
+    Name            string        `yaml:"name" json:"name"`                           // имя подключения
     ConnectString   string        `yaml:"-" json:"-"`                                 // строка подключения к БД
     Host            string        `yaml:"host" json:"host"`                           // host БД
     Port            string        `yaml:"port" json:"port"`                           // порт БД
@@ -86,7 +88,7 @@ func New(cfg *Config, sqlStms SQLStms) (db *DB, myerr error) {
     }
 
     // открываем соединение с БД
-    _log.Info("Testing connect to DB server: host, port, dbname, sslmode, user", cfg.Host, cfg.Port, cfg.Dbname, cfg.SslMode, cfg.User)
+    _log.Info("Testing connect to DB server: name, host, port, dbname, sslmode, user", cfg.Name, cfg.Host, cfg.Port, cfg.Dbname, cfg.SslMode, cfg.User)
 
     sqlxDb, err := sqlx.Connect(cfg.DriverName, cfg.ConnectString)
     if err != nil {
@@ -105,7 +107,7 @@ func New(cfg *Config, sqlStms SQLStms) (db *DB, myerr error) {
         return nil, err
     }
 
-    _log.Info("Success connect to DB server")
+    _log.Info("Success connect to DB server: name, host, port, dbname, sslmode, user", cfg.Name, cfg.Host, cfg.Port, cfg.Dbname, cfg.SslMode, cfg.User)
     return db, nil
 }
 
@@ -119,7 +121,8 @@ func (db *DB) Close() (myerr error) {
     if myerr != nil {
         return _err.WithCauseTyped(_err.ERR_DB_CLOSE_ERROR, _err.ERR_UNDEFINED_ID, myerr, db.cfg.Host, db.cfg.Port, db.cfg.Dbname, db.cfg.SslMode, db.cfg.User).PrintfError()
     }
-    _log.Info("Success close DB server")
+
+    _log.Info("Success close DB server: name, host, port, dbname, sslmode, user", db.cfg.Name, db.cfg.Host, db.cfg.Port, db.cfg.Dbname, db.cfg.SslMode, db.cfg.User)
     return nil
 }
 
@@ -137,7 +140,7 @@ func (db *DB) PreparexAll(sqlStms SQLStms) (myerr error) {
             if h.Stmt, err = db.DB.Preparex(h.Text); err != nil {
                 return _err.WithCauseTyped(_err.ERR_DB_SQL_STM_PREPARE_ERROR, _err.ERR_UNDEFINED_ID, err, h.Text).PrintfError()
             }
-            _log.Info("SQL statement was prepared: SQL", h.Text)
+            _log.Info("SQL statement was prepared: name, SQL", db.cfg.Name, h.Text)
         }
     }
     return nil
@@ -159,7 +162,7 @@ func (db *DB) PreparexAddSql(sql string, needPrepare bool) (myerr error) {
         if sqlStm, ok = db.sqlStms[sql]; ok {
             // Уже подготовлена
             if sqlStm.Stmt != nil {
-                _log.Debug("SQL statement was ALREADY prepared: SQL", sqlStm.Text)
+                _log.Debug("SQL statement was ALREADY prepared: name, SQL", db.cfg.Name, sqlStm.Text)
                 return nil
             }
         } else {
@@ -174,7 +177,7 @@ func (db *DB) PreparexAddSql(sql string, needPrepare bool) (myerr error) {
             if sqlStm.Stmt, err = db.DB.Preparex(sqlStm.Text); err != nil {
                 return _err.WithCauseTyped(_err.ERR_DB_SQL_STM_PREPARE_ERROR, _err.ERR_UNDEFINED_ID, err, sqlStm.Text).PrintfError()
             }
-            _log.Debug("SQL statement was prepared: SQL", sqlStm.Text)
+            _log.Debug("SQL statement was prepared: name, SQL", db.cfg.Name, sqlStm.Text)
         }
         db.sqlStms[sql] = sqlStm
     }
@@ -224,7 +227,7 @@ func (db *DB) Rollback(externalId uint64, tx *Tx) (myerr error) {
     if err := tx.Rollback(); err != nil {
         return _err.WithCauseTyped(_err.ERR_DB_TX_ROLLBAK_ERROR, externalId, err).PrintfError()
     }
-    _log.Debug("Transaction was rollback", externalId)
+    _log.Debug("Transaction was rollback: name", db.cfg.Name, externalId)
     return nil
 }
 
@@ -250,7 +253,7 @@ func (db *DB) Commit(externalId uint64, tx *Tx) (myerr error) {
     if err := tx.Commit(); err != nil {
         return _err.WithCauseTyped(_err.ERR_DB_TX_COMMIT_ERROR, externalId, err).PrintfError()
     }
-    _log.Debug("Transaction committed", externalId)
+    _log.Debug("Transaction committed: name", db.cfg.Name, externalId)
     return nil
 }
 
@@ -271,14 +274,14 @@ func (db *DB) Select(externalId uint64, tx *Tx, sqlT string, dest interface{}, a
     defer func() {
         r := recover()
         if r != nil {
-            arg := fmt.Sprintf("sqlID=[%v], sql=[%s], args=[%s]", []interface{}{sqlID, sqlStm.Text, args}...)
+            arg := fmt.Sprintf("sqlID=[%v], sql=[%s], args=[%s]", []interface{}{sqlID, sqlStm.Text, _meta.ArgsToString("','", args...)}...)
             myerr = _recover.GetRecoverError(r, externalId, arg)
         }
     }()
 
     if dest != nil && !reflect.ValueOf(dest).IsNil() {
 
-        _log.Debug("SELECT - reqID, sqlID, SQL, args", []interface{}{externalId, sqlID, sqlStm.Text, args}...)
+        _log.Debug("SELECT - name, reqID, sqlID, SQL, args", db.cfg.Name, externalId, sqlID, sqlStm.Text, args)
 
         stm := sqlStm.Stmt
         // Помещаем запрос в рамки транзакции
@@ -287,12 +290,12 @@ func (db *DB) Select(externalId uint64, tx *Tx, sqlT string, dest interface{}, a
         }
 
         //Выполняем запрос
-        var tic = time.Now()
+        tic := time.Now()
         err := stm.Select(dest, args...)
-        _metrics.IncDBCountVec("Select: " + sqlT)
-        _metrics.AddDBDurationVec("Select: "+sqlT, time.Now().Sub(tic))
+        _metrics.IncDBCountVec("Select:" + db.cfg.Name + ": " + sqlT)
+        _metrics.AddDBDurationVec("Select:"+db.cfg.Name+": "+sqlT, time.Now().Sub(tic))
         if err != nil {
-            return _err.WithCauseTyped(_err.ERR_DB_SELECT_ERROR, externalId, err, sqlID, sqlStm.Text, fmt.Sprintf("%s", args)).PrintfInfo()
+            return _err.WithCauseTyped(_err.ERR_DB_SELECT_ERROR, externalId, err, sqlID, sqlStm.Text, fmt.Sprint(args)).PrintfInfo()
         }
         return nil
     }
@@ -316,13 +319,13 @@ func (db *DB) Get(externalId uint64, tx *Tx, sqlT string, dest interface{}, args
     defer func() {
         r := recover()
         if r != nil {
-            arg := fmt.Sprintf("sqlID=[%v], sql=[%s], args=[%s]", []interface{}{sqlID, sqlStm.Text, args}...)
+            arg := fmt.Sprintf("sqlID=[%v], sql=[%s], args=[%s]", []interface{}{sqlID, sqlStm.Text, _meta.ArgsToString("','", args...)}...)
             myerr = _recover.GetRecoverError(r, externalId, arg)
         }
     }()
 
     if dest != nil && !reflect.ValueOf(dest).IsNil() {
-        _log.Debug("GET - reqID, sqlID, SQL, args", []interface{}{externalId, sqlID, sqlStm.Text, args}...)
+        _log.Debug("GET - name, reqID, sqlID, SQL, args", db.cfg.Name, externalId, sqlID, sqlStm.Text, args)
 
         stm := sqlStm.Stmt
         // Помещаем запрос в рамки транзакции
@@ -331,16 +334,16 @@ func (db *DB) Get(externalId uint64, tx *Tx, sqlT string, dest interface{}, args
         }
 
         //Выполняем запрос
-        var tic = time.Now()
+        tic := time.Now()
         err := stm.Get(dest, args...)
-        _metrics.IncDBCountVec("Get: " + sqlT)
-        _metrics.AddDBDurationVec("Get: "+sqlT, time.Now().Sub(tic))
+        _metrics.IncDBCountVec("Get:" + db.cfg.Name + ": " + sqlT)
+        _metrics.AddDBDurationVec("Get:"+db.cfg.Name+": "+sqlT, time.Now().Sub(tic))
         if err != nil {
             // NO_DATA_FOUND - ошибкой не считаем
             if err == sql.ErrNoRows {
                 return false, nil
             }
-            return false, _err.WithCauseTyped(_err.ERR_DB_GET_ERROR, externalId, err, sqlID, sqlStm.Text, fmt.Sprintf("%s", args)).PrintfInfo()
+            return false, _err.WithCauseTyped(_err.ERR_DB_GET_ERROR, externalId, err, sqlID, sqlStm.Text, _meta.ArgsToString("','", args...)).PrintfInfo()
         }
         return true, nil
     }
@@ -370,7 +373,7 @@ func (db *DB) Exec(externalId uint64, tx *Tx, sqlT string, args interface{}) (ro
     }()
 
     if args != nil && !reflect.ValueOf(args).IsNil() {
-        _log.Debug("EXEC - reqID, sqlID, SQL, args", []interface{}{externalId, sqlID, sqlStm.Text, args}...)
+        _log.Debug("EXEC - name, reqID, sqlID, SQL, args", db.cfg.Name, externalId, sqlID, sqlStm.Text, args)
 
         // Проверяем определен ли контекст транзакции
         if tx == nil {
@@ -378,12 +381,12 @@ func (db *DB) Exec(externalId uint64, tx *Tx, sqlT string, args interface{}) (ro
         }
 
         // Выполняем DML
-        var tic = time.Now()
+        tic := time.Now()
         res, err := tx.NamedExec(sqlStm.Text, args)
-        _metrics.IncDBCountVec("NamedExec: " + sqlT)
-        _metrics.AddDBDurationVec("NamedExec: "+sqlT, time.Now().Sub(tic))
+        _metrics.IncDBCountVec("NamedExec:" + db.cfg.Name + ": " + sqlT)
+        _metrics.AddDBDurationVec("NamedExec:"+db.cfg.Name+": "+sqlT, time.Now().Sub(tic))
         if err != nil {
-            return 0, 0, _err.WithCauseTyped(_err.ERR_DB_EXEC_ERROR, externalId, err, sqlID, sqlStm.Text, fmt.Sprintf("%s", args)).PrintfInfo()
+            return 0, 0, _err.WithCauseTyped(_err.ERR_DB_EXEC_ERROR, externalId, err, sqlID, sqlStm.Text, fmt.Sprint(args)).PrintfInfo()
         }
 
         // Последняя обработанная id
@@ -395,7 +398,7 @@ func (db *DB) Exec(externalId uint64, tx *Tx, sqlT string, args interface{}) (ro
         // Количество обработанных строк
         rowsAffected, err = res.RowsAffected()
         if err != nil {
-            return 0, 0, _err.WithCauseTyped(_err.ERR_DB_EXEC_ROW_COUNT_ERROR, externalId, err, sqlID, sqlStm.Text, fmt.Sprintf("%s", args)).PrintfInfo()
+            return 0, 0, _err.WithCauseTyped(_err.ERR_DB_EXEC_ROW_COUNT_ERROR, externalId, err, sqlID, sqlStm.Text, fmt.Sprint(args)).PrintfInfo()
         }
         return rowsAffected, lastInsertId, nil
     }
@@ -419,13 +422,13 @@ func (db *DB) QueryRowxStructScan(externalId uint64, tx *Tx, sqlT string, dest i
     defer func() {
         r := recover()
         if r != nil {
-            arg := fmt.Sprintf("sqlID=[%v], sql=[%s], args=[%s]", []interface{}{sqlID, sqlStm.Text, args}...)
+            arg := fmt.Sprintf("sqlID=[%v], sql=[%s], args=[%s]", []interface{}{sqlID, sqlStm.Text, _meta.ArgsToString("','", args...)}...)
             myerr = _recover.GetRecoverError(r, externalId, arg)
         }
     }()
 
     if dest != nil && !reflect.ValueOf(dest).IsNil() {
-        _log.Debug("QueryRowxStructScan - reqID, sqlID, SQL, args", []interface{}{externalId, sqlID, sqlStm.Text, args}...)
+        _log.Debug("QueryRowxStructScan - name, reqID, sqlID, SQL, args", db.cfg.Name, externalId, sqlID, sqlStm.Text, args)
 
         // Проверяем определен ли контекст транзакции
         if tx == nil {
@@ -433,12 +436,12 @@ func (db *DB) QueryRowxStructScan(externalId uint64, tx *Tx, sqlT string, dest i
         }
 
         // Выполняем DML
-        var tic = time.Now()
+        tic := time.Now()
         err := tx.QueryRowx(sqlStm.Text, args...).StructScan(dest)
-        _metrics.IncDBCountVec("QueryRowxStructScan.StructScan: " + sqlT)
-        _metrics.AddDBDurationVec("QueryRowxStructScan.StructScan: "+sqlT, time.Now().Sub(tic))
+        _metrics.IncDBCountVec("QueryRowxStructScan.StructScan:" + db.cfg.Name + ": " + sqlT)
+        _metrics.AddDBDurationVec("QueryRowxStructScan.StructScan:"+db.cfg.Name+": "+sqlT, time.Now().Sub(tic))
         if err != nil {
-            return _err.WithCauseTyped(_err.ERR_DB_QUERYROWX_ERROR, externalId, err, sqlID, sqlStm.Text, fmt.Sprintf("%s", args)).PrintfInfo()
+            return _err.WithCauseTyped(_err.ERR_DB_QUERYROWX_ERROR, externalId, err, sqlID, sqlStm.Text, _meta.ArgsToString("','", args...)).PrintfInfo()
         }
 
         return nil
