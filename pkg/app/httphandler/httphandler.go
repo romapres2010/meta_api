@@ -2,12 +2,12 @@ package httphandler
 
 import (
     "context"
-    _wpservice "github.com/romapres2010/goapp/pkg/common/workerpoolservice"
+    _wpservice "github.com/romapres2010/meta_api/pkg/common/workerpoolservice"
 
-    _ctx "github.com/romapres2010/goapp/pkg/common/ctx"
-    _err "github.com/romapres2010/goapp/pkg/common/error"
-    _http "github.com/romapres2010/goapp/pkg/common/httpservice"
-    _log "github.com/romapres2010/goapp/pkg/common/logger"
+    _ctx "github.com/romapres2010/meta_api/pkg/common/ctx"
+    _err "github.com/romapres2010/meta_api/pkg/common/error"
+    _http "github.com/romapres2010/meta_api/pkg/common/httpservice"
+    _log "github.com/romapres2010/meta_api/pkg/common/logger"
 )
 
 // Service represent HTTP service

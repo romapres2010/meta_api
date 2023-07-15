@@ -5,9 +5,9 @@ import (
     "net/http"
     "strconv"
 
-    _ctx "github.com/romapres2010/goapp/pkg/common/ctx"
-    _http "github.com/romapres2010/goapp/pkg/common/httpservice"
-    _log "github.com/romapres2010/goapp/pkg/common/logger"
+    _ctx "github.com/romapres2010/meta_api/pkg/common/ctx"
+    _http "github.com/romapres2010/meta_api/pkg/common/httpservice"
+    _log "github.com/romapres2010/meta_api/pkg/common/logger"
 )
 
 // ReadyHandler handle to readinessProbe

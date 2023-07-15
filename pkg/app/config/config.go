@@ -5,15 +5,15 @@ import (
     "os"
     "time"
 
-    _err "github.com/romapres2010/goapp/pkg/common/error"
-    _httplog "github.com/romapres2010/goapp/pkg/common/httplog"
-    _httpserver "github.com/romapres2010/goapp/pkg/common/httpserver"
-    _http "github.com/romapres2010/goapp/pkg/common/httpservice"
-    _log "github.com/romapres2010/goapp/pkg/common/logger"
-    _metrics "github.com/romapres2010/goapp/pkg/common/metrics"
-    _wpservice "github.com/romapres2010/goapp/pkg/common/workerpoolservice"
+    _err "github.com/romapres2010/meta_api/pkg/common/error"
+    _httplog "github.com/romapres2010/meta_api/pkg/common/httplog"
+    _httpserver "github.com/romapres2010/meta_api/pkg/common/httpserver"
+    _http "github.com/romapres2010/meta_api/pkg/common/httpservice"
+    _log "github.com/romapres2010/meta_api/pkg/common/logger"
+    _metrics "github.com/romapres2010/meta_api/pkg/common/metrics"
+    _wpservice "github.com/romapres2010/meta_api/pkg/common/workerpoolservice"
 
-    httphandler "github.com/romapres2010/goapp/pkg/app/httphandler"
+    httphandler "github.com/romapres2010/meta_api/pkg/app/httphandler"
 )
 
 const (

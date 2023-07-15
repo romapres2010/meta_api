@@ -8,7 +8,7 @@ import (
 
     pkgerr "github.com/pkg/errors"
 
-    _log "github.com/romapres2010/goapp/pkg/common/logger"
+    _log "github.com/romapres2010/meta_api/pkg/common/logger"
 )
 
 // ErrorMessage Сообщения

@@ -14,14 +14,14 @@ import (
 
     "encoding/json"
 
-    bytespool "github.com/romapres2010/goapp/pkg/common/bytespool"
-    _ctx "github.com/romapres2010/goapp/pkg/common/ctx"
-    _err "github.com/romapres2010/goapp/pkg/common/error"
-    _httplog "github.com/romapres2010/goapp/pkg/common/httplog"
-    _jwt "github.com/romapres2010/goapp/pkg/common/jwt"
-    _log "github.com/romapres2010/goapp/pkg/common/logger"
-    _metrics "github.com/romapres2010/goapp/pkg/common/metrics"
-    _recover "github.com/romapres2010/goapp/pkg/common/recover"
+    bytespool "github.com/romapres2010/meta_api/pkg/common/bytespool"
+    _ctx "github.com/romapres2010/meta_api/pkg/common/ctx"
+    _err "github.com/romapres2010/meta_api/pkg/common/error"
+    _httplog "github.com/romapres2010/meta_api/pkg/common/httplog"
+    _jwt "github.com/romapres2010/meta_api/pkg/common/jwt"
+    _log "github.com/romapres2010/meta_api/pkg/common/logger"
+    _metrics "github.com/romapres2010/meta_api/pkg/common/metrics"
+    _recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
 const (

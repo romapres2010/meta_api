@@ -5,8 +5,8 @@ import (
     "time"
 
     "github.com/dgrijalva/jwt-go"
-    _err "github.com/romapres2010/goapp/pkg/common/error"
-    _log "github.com/romapres2010/goapp/pkg/common/logger"
+    _err "github.com/romapres2010/meta_api/pkg/common/error"
+    _log "github.com/romapres2010/meta_api/pkg/common/logger"
 )
 
 // Claims a struct that will be encoded to a JWT.
