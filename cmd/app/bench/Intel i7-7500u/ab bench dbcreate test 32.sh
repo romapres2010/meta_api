@@ -1,0 +1,1 @@
+../ab.exe -T application/json -p create_route.json -l -k -c 32 -n 1000000 "http://127.0.0.1:3000/utce/system/entities/Route/json?[name_format]=name&[embed_error]=true&[skip_cache]=true1&[validate]=true&[out_format]=json&[multi_row]=true1&[fields]=ExternalId" > ab_0032_parallel_dbcreate.txt
