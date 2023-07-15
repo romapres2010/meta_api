@@ -1,0 +1,398 @@
+{
+    "status": "ENABLED",
+    "name": "Asset",
+    "skip_cache": true,
+    "alias": {
+        "display_name": "Asset",
+        "full_name": "Asset (Объект контроля)"
+    },
+    "db_storage": {
+        "storage_name": "Msutoir",
+        "schema_name": "msutoir",
+        "table_name": "asset",
+        "direct_sql_where": "deleted_date is null"
+    },
+    "tag": {
+        "json": "asset",
+        "xml": "asset",
+        "xls": "Объект контроля"
+    },
+    "modify": {
+        "update_restrict": true,
+        "delete_restrict": true
+    },
+    "keys": [
+        {
+            "status": "ENABLED",
+            "name": "PK",
+            "type": "PK",
+            "fields": [
+                "Id"
+            ],
+            "db_storage": {
+                "schema_name": "msutoir",
+                "object_name": "pk_asset"
+            },
+            "modify": {
+                "update_restrict": true,
+                "delete_restrict": true
+            }
+        },
+        {
+            "status": "ENABLED",
+            "name": "UK1",
+            "type": "UK",
+            "fields": [
+                "Code"
+            ],
+            "db_storage": {
+                "direct_sql_where": "deleted_date is null"
+            },
+            "modify": {
+                "update_restrict": true,
+                "delete_restrict": true
+            }
+        }
+    ],
+    "references": [
+        {
+            "status": "ENABLED",
+            "name": "AssetType",
+            "required": false,
+            "to_entity": "AssetType",
+            "to_key": "PK",
+            "type": "M:1",
+            "fields": [
+                "AssetTypeId"
+            ],
+            "validate_rule": "",
+            "alias": {
+                "display_name": "Asset Type",
+                "full_name": "Asset Type (Тип объекта контроля)"
+            },
+            "db_storage": {},
+            "tag": {
+                "json": "asset_type,omitempty",
+                "xml": "asset_type",
+                "xls": "Тип объекта контроля"
+            }
+        }
+    ],
+    "fields": [
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "Id",
+            "internal_type": "*UIID",
+            "format": "PK_AUTO_GENERATED",
+            "validate_rule": "required",
+            "alias": {
+                "display_name": "Id",
+                "full_name": "Id (Id объекта контроля)"
+            },
+            "db_storage": {
+                "column_name": "id",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "id",
+                "json": "id",
+                "xml": "id",
+                "xls": "Id объекта контроля",
+                "sql": ",type:uuid"
+            },
+            "modify": {
+                "create_restrict": false,
+                "update_restrict": true,
+                "delete_restrict": true
+            },
+            "expressions": [
+                {
+                    "name": "NewUUID",
+                    "type": "Calculate",
+                    "action": "PUT",
+                    "code": "PtrNewUUID()"
+                }
+            ]
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "Code",
+            "internal_type": "string",
+            "validate_rule": "required",
+            "alias": {
+                "display_name": "Code",
+                "full_name": "Code (Код объекта контроля)"
+            },
+            "db_storage": {
+                "column_name": "code",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "code",
+                "json": "code",
+                "xml": "code",
+                "xls": "Код объекта контроля"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": false,
+            "name": "FullCode",
+            "internal_type": "string",
+            "validate_rule": "required",
+            "alias": {
+                "display_name": "FullCode",
+                "full_name": "FullCode (Полный код объекта контроля)"
+            },
+            "db_storage": {
+                "column_name": "full_code",
+                "column_mandatory": false
+            },
+            "tag": {
+                "db": "full_code",
+                "json": "full_code",
+                "xml": "full_code",
+                "xls": "Полный код объекта контроля"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "Name",
+            "internal_type": "string",
+            "validate_rule": "required",
+            "alias": {
+                "display_name": "Name",
+                "full_name": "Name (Имя объекта контроля)"
+            },
+            "db_storage": {
+                "column_name": "name",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "name",
+                "json": "name",
+                "xml": "name",
+                "xls": "Имя ОК"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "Description",
+            "internal_type": "null.String",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Description",
+                "full_name": "Description (Описание объекта контроля)"
+            },
+            "db_storage": {
+                "column_name": "description",
+                "column_mandatory": false
+            },
+            "tag": {
+                "db": "description",
+                "json": "description",
+                "xml": "description",
+                "xls": "Описание ОК"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "AssetTypeId",
+            "internal_type": "*UIID",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Asset Type Id",
+                "full_name": "Asset Type Id (Id типа объекта контроля)"
+            },
+            "db_storage": {
+                "column_name": "asset_type_id",
+                "column_mandatory": false
+            },
+            "tag": {
+                "db": "asset_type_id",
+                "json": "asset_type_id",
+                "xml": "asset_type_id",
+                "xls": "-"
+            },
+            "modify": {}
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "Version",
+            "internal_type": "int",
+            "validate_rule": "required",
+            "alias": {
+                "display_name": "Version",
+                "full_name": "Version (Версия объекта)"
+            },
+            "db_storage": {
+                "column_name": "version",
+                "column_mandatory": false
+            },
+            "tag": {
+                "db": "version",
+                "json": "version",
+                "xml": "version",
+                "xls": "Версия объекта"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "CreatedBy",
+            "internal_type": "string",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "CreatedBy",
+                "full_name": "CreatedBy (Создано)"
+            },
+            "db_storage": {
+                "column_name": "created_by",
+                "column_mandatory": false
+            },
+            "tag": {
+                "db": "created_by",
+                "json": "created_by",
+                "xml": "created_by",
+                "xls": "Создано"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "CreatedDate",
+            "internal_type": "null.Time",
+            "validate_rule": "required",
+            "alias": {
+                "display_name": "CreatedDate",
+                "full_name": "CreatedDate (Дата создания)"
+            },
+            "db_storage": {
+                "column_name": "created_date",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "created_date",
+                "json": "created_date",
+                "xml": "created_date",
+                "xls": "Дата создания"
+            },
+            "modify": {
+                "delete_restrict": true,
+                "update_restrict": true
+            },
+            "expressions": [
+                {
+                    "name": "TimeNow",
+                    "type": "Calculate",
+                    "action": "PUT",
+                    "code": "NullTimeNow()"
+                }
+            ]
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "LastUpdatedBy",
+            "internal_type": "null.String",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "LastUpdatedBy",
+                "full_name": "LastUpdatedBy (Обновлено)"
+            },
+            "db_storage": {
+                "column_name": "last_modified_by",
+                "column_mandatory": false
+            },
+            "tag": {
+                "db": "last_modified_by",
+                "json": "last_modified_by",
+                "xml": "last_modified_by",
+                "xls": "Обновлено"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "LastUpdatedDate",
+            "internal_type": "null.Time",
+            "validate_rule": "required",
+            "alias": {
+                "display_name": "LastUpdatedDate",
+                "full_name": "LastUpdatedDate (Дата обновления)"
+            },
+            "db_storage": {
+                "column_name": "last_modified_date",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "last_modified_date",
+                "json": "last_modified_date",
+                "xml": "last_modified_date",
+                "xls": "Дата обновления"
+            },
+            "modify": {
+                "delete_restrict": true
+            },
+            "expressions": [
+                {
+                    "name": "TimeNow",
+                    "type": "Calculate",
+                    "action": "PUT",
+                    "code": "NullTimeNow()"
+                }
+            ]
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "DeletedBy",
+            "internal_type": "null.String",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "DeletedBy",
+                "full_name": "DeletedBy (Удалено)"
+            },
+            "db_storage": {
+                "column_name": "deleted_by",
+                "column_mandatory": false
+            },
+            "tag": {
+                "db": "deleted_by",
+                "json": "deleted_by",
+                "xml": "deleted_by",
+                "xls": "Удалено"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "DeletedDate",
+            "internal_type": "null.Time",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "DeletedDate",
+                "full_name": "DeletedDate (Дата удаления)"
+            },
+            "db_storage": {
+                "column_name": "deleted_date",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "deleted_date",
+                "json": "deleted_date",
+                "xml": "deleted_date",
+                "xls": "Дата удаления"
+            },
+            "modify": {
+                "update_restrict": true
+            }
+        }
+    ]
+}

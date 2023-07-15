@@ -1,0 +1,170 @@
+{
+    "status": "ENABLED",
+    "name": "AssetClass",
+    "skip_cache": true,
+    "alias": {
+        "display_name": "Asset Class",
+        "full_name": "Asset Class (Класс объекта контроля)"
+    },
+    "db_storage": {
+        "storage_name": "Msutoir",
+        "schema_name": "msutoir",
+        "table_name": "asset_class",
+        "direct_sql_where": "deleted_date is null"
+    },
+    "tag": {
+        "json": "asset_class",
+        "xml": "asset_class",
+        "xls": "Класс объекта контроля (заголовок)",
+        "xls_sheet": "Класс объекта контроля (лист)"
+    },
+    "modify": {
+        "update_restrict": true,
+        "delete_restrict": true
+    },
+    "keys": [
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.PK",
+            "name": "PK",
+            "modify": {
+                "update_restrict": true,
+                "delete_restrict": true
+            }
+        },
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.UK2",
+            "name": "UK2"
+        },
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.UK3",
+            "name": "UK3"
+        },
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.FK1",
+            "name": "FK1"
+        }
+    ],
+    "references": [
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.Parent",
+            "name": "Parent",
+            "required": false,
+            "to_entity": "AssetClass",
+            "to_key": "PK",
+            "type": "Association",
+            "alias": {
+                "display_name": "ParentAssetClass",
+                "full_name": "ParentAssetClass (Класс объекта контроля - родитель)"
+            },
+            "tag": {
+                "json": "parent_asset_class,omitempty",
+                "xml": "parent_asset_class",
+                "xls": "Класс объекта контроля - родитель (заголовок)"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.Children",
+            "name": "Children",
+            "required": false,
+            "to_entity": "AssetClass",
+            "to_key": "FK1",
+            "to_reference": "Parent",
+            "type": "Composition",
+            "alias": {
+                "display_name": "Child Assets",
+                "full_name": "Child Assets (Класс объекта контроля - потомок)"
+            },
+            "tag": {
+                "json": "child_asset_classes,omitempty",
+//                "xml": "child_asset_classes",
+                "xml": "child_asset_classes>asset_class",
+                "xls": "Класс объекта контроля - потомок (заголовок)",
+                "xls_sheet": "Потомок (лист)"
+            }
+        }
+    ],
+    "fields": [
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.Id",
+            "required": true,
+            "name": "Id",
+            "modify": {
+                "update_restrict": true,
+                "delete_restrict": true
+            }
+        },
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.Code",
+            "required": true,
+            "name": "Code"
+        },
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.ParentId",
+            "required": true,
+            "name": "ParentId"
+        },
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.ParentFullCode",
+            "required": true,
+            "name": "ParentFullCode"
+        },
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.FullCode",
+            "required": true,
+            "name": "FullCode"
+        },
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.Name",
+            "required": true,
+            "name": "Name"
+        },
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.Description",
+            "required": true,
+            "name": "Description"
+        },
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.Version",
+            "required": true,
+            "name": "Version"
+        },
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.CreatedBy",
+            "required": true,
+            "name": "CreatedBy"
+        },
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.CreatedDate",
+            "required": true,
+            "name": "CreatedDate"
+        },
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.LastUpdatedBy",
+            "required": true,
+            "name": "LastUpdatedBy"
+        },
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.LastUpdatedDate",
+            "required": true,
+            "name": "LastUpdatedDate"
+        }
+    ]
+}

@@ -1,0 +1,122 @@
+{
+    "status": "ENABLED",
+    "name": "AssetType",
+    "skip_cache": true,
+    "alias": {
+        "display_name": "AssetType",
+        "full_name": "AssetType (Типы ОК)"
+    },
+    "db_storage": {
+        "storage_name": "Msutoir",
+        "schema_name": "msutoir",
+        "table_name": "asset_type",
+        "direct_sql_where": "deleted_date is null"
+    },
+    "tag": {
+        "json": "asset_type",
+        "xml": "asset_type",
+        "xls": "Типы ОК"
+    },
+    "modify": {
+        "update_restrict": true,
+        "delete_restrict": true
+    },
+    "keys": [
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.PK",
+            "name": "PK",
+            "modify": {
+                "update_restrict": true,
+                "delete_restrict": true
+            }
+        },
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.UK1",
+            "name": "UK1"
+        }
+    ],
+    "fields": [
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.Id",
+            "required": true,
+            "name": "Id",
+            "modify": {
+                "update_restrict": true,
+                "delete_restrict": true
+            }
+        },
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.Code",
+            "required": true,
+            "name": "Code"
+        },
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.Name",
+            "required": true,
+            "name": "Name"
+        },
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.Description",
+            "required": true,
+            "name": "Description"
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "WorkGroupId",
+            "internal_type": "*UIID",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "WorkGroupId",
+                "full_name": "WorkGroupId (Id рабочей группы)"
+            },
+            "db_storage": {
+                "column_name": "work_group_id",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "work_group_id",
+                "json": "work_group_id",
+                "xml": "work_group_id",
+                "xls": "Id рабочей группы",
+                "sql": ",type:uuid"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.Version",
+            "required": true,
+            "name": "Version"
+        },
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.CreatedBy",
+            "required": true,
+            "name": "CreatedBy"
+        },
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.CreatedDate",
+            "required": true,
+            "name": "CreatedDate"
+        },
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.LastUpdatedBy",
+            "required": true,
+            "name": "LastUpdatedBy"
+        },
+        {
+            "status": "ENABLED",
+            "copy_from": "CommonFields.LastUpdatedDate",
+            "required": true,
+            "name": "LastUpdatedDate"
+        }
+    ]
+}
