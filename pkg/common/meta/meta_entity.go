@@ -1,25 +1,27 @@
 package meta
 
 import (
+	"fmt"
 	"strings"
 	"sync"
 
 	"encoding/xml"
+
+	_err "github.com/romapres2010/meta_api/pkg/common/error"
 )
 
 const ENTITY_NOT_FOUND = "ENTITY_NOT_FOUND"
 
 type Entity struct {
-	Type        interface{} `yaml:"-" json:"-" xml:"-"`                                                                // Тип сущности в виде пустого интерфейса - для настройки валидатора
-	Status      string      `yaml:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`                   // Статус поля ENABLED, DEPRECATED, ...
-	Name        string      `yaml:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`                         // Имя структуры для хранения сущности в программном коде
-	InheritFrom string      `yaml:"inherit_from,omitempty" json:"inherit_from,omitempty" xml:"inherit_from,omitempty"` // Наследовать характеристики с другой сущности с возможностью переопределения
-	SkipCache   bool        `yaml:"skip_cache,omitempty" json:"skip_cache,omitempty" xml:"skip_cache,omitempty"`       // Принудительно отключить Cache, по умолчанию включено
-
-	Alias     Alias     `yaml:"alias,omitempty" json:"alias,omitempty" xml:"alias,omitempty"`                // Дополнительные имена, коды и описание
-	DbStorage DbStorage `yaml:"db_storage,omitempty" json:"db_storage,omitempty" xml:"db_storage,omitempty"` // Параметры хранения в БД
-	Tag       Tag       `yaml:"tag,omitempty" json:"tag,omitempty" xml:"tag,omitempty"`                      // Имена различных тегов для парсинга данных
-	Modify    Modify    `yaml:"modify,omitempty" json:"modify,omitempty" xml:"modify,omitempty"`             // Разрешенные операции с сущностью
+	Type            interface{} `yaml:"-" json:"-" xml:"-"`                                                                // Тип сущности в виде пустого интерфейса - для настройки валидатора
+	Status          string      `yaml:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`                   // Статус поля ENABLED, DEPRECATED, ...
+	Name            string      `yaml:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`                         // Имя структуры для хранения сущности в программном коде
+	InheritFromName string      `yaml:"inherit_from,omitempty" json:"inherit_from,omitempty" xml:"inherit_from,omitempty"` // Наследовать характеристики с другой сущности с возможностью переопределения
+	SkipCache       bool        `yaml:"skip_cache,omitempty" json:"skip_cache,omitempty" xml:"skip_cache,omitempty"`       // Принудительно отключить Cache, по умолчанию включено
+	Alias           Alias       `yaml:"alias,omitempty" json:"alias,omitempty" xml:"alias,omitempty"`                      // Дополнительные имена, коды и описание
+	DbStorage       DbStorage   `yaml:"db_storage,omitempty" json:"db_storage,omitempty" xml:"db_storage,omitempty"`       // Параметры хранения в БД
+	Tag             Tag         `yaml:"tag,omitempty" json:"tag,omitempty" xml:"tag,omitempty"`                            // Имена различных тегов для парсинга данных
+	Modify          Modify      `yaml:"modify,omitempty" json:"modify,omitempty" xml:"modify,omitempty"`                   // Разрешенные операции с сущностью
 
 	Keys    Keys    `yaml:"keys,omitempty" json:"keys,omitempty" xml:"keys,omitempty"` // Ключи сущности
 	PKKey   *Key    `yaml:"-" json:"-" xml:"-"`                                        // Первичный ключ сущности
@@ -50,6 +52,8 @@ type Entity struct {
 
 	validationRules map[string]string // Правила проверки
 
+	inheritFrom             *Entity    // Наследовать характеристики с возможностью переопределения
+	inheritTo               []*Entity  // Сущности, которые от нас наследованы
 	meta                    *Meta      // Метаданные в состав которых входит сущность
 	typeCache               *TypeCache // кэш типов для создания объектов
 	defTypeCacheKey         string     // ключ кэша для полного набора полей, включает через ',' все разрешенные поля
@@ -285,44 +289,66 @@ func (entity *Entity) FieldByTagName(format, tag string) *Field {
 	return nil
 }
 
-func (entity *Entity) fieldByNameUnsafe(fieldName string) *Field {
+func (entity *Entity) fieldByNameUnsafe(name string) *Field {
 	if entity.fieldsMap != nil {
-		return entity.fieldsMap.Get(fieldName)
+		return entity.fieldsMap.Get(name)
 	} else if entity.Fields != nil {
-		return entity.Fields.getUnsafe(fieldName)
+		return entity.Fields.getUnsafe(name)
 	} else {
 		return nil
 	}
 }
 
-func (entity *Entity) FieldByName(fieldName string) *Field {
-	if entity != nil {
-		entity.mx.RLock()
-		defer entity.mx.RUnlock()
-
-		return entity.fieldByNameUnsafe(fieldName)
+func (entity *Entity) keyByNameUnsafe(name string) *Key {
+	//if entity.keysMap != nil {
+	//	return entity.keysMap.Get(name)
+	//} else
+	if entity.Fields != nil {
+		return entity.Keys.getUnsafe(name)
 	} else {
 		return nil
 	}
 }
 
-func (entity *Entity) FieldDisplayName(fieldName string) string {
+func (entity *Entity) referenceByNameUnsafe(name string) *Reference {
+	//if entity.referencesMap != nil {
+	//	return entity.referencesMap.Get(name)
+	//} else
+	if entity.Fields != nil {
+		return entity.References.getUnsafe(name)
+	} else {
+		return nil
+	}
+}
+
+func (entity *Entity) FieldByName(name string) *Field {
 	if entity != nil {
 		entity.mx.RLock()
 		defer entity.mx.RUnlock()
 
-		return entity.fieldsMap.GetDisplayName(fieldName)
+		return entity.fieldByNameUnsafe(name)
+	} else {
+		return nil
+	}
+}
+
+func (entity *Entity) FieldDisplayName(name string) string {
+	if entity != nil {
+		entity.mx.RLock()
+		defer entity.mx.RUnlock()
+
+		return entity.fieldsMap.GetDisplayName(name)
 	} else {
 		return FIELD_NOT_FOUND
 	}
 }
 
-func (entity *Entity) FieldFullName(fieldName string) string {
+func (entity *Entity) FieldFullName(name string) string {
 	if entity != nil {
 		entity.mx.RLock()
 		defer entity.mx.RUnlock()
 
-		return entity.fieldsMap.GetFullName(fieldName)
+		return entity.fieldsMap.GetFullName(name)
 	} else {
 		return FIELD_NOT_FOUND
 	}
@@ -330,43 +356,45 @@ func (entity *Entity) FieldFullName(fieldName string) string {
 
 func (entity *Entity) KeyByName(name string) *Key {
 	if entity != nil {
-		if v, ok := entity.keysMap[name]; ok {
-			return v
-		} else {
-			return nil
-		}
+		return entity.keysMap.Get(name)
+		//if v, ok := entity.keysMap[name]; ok {
+		//	return v
+		//} else {
+		//	return nil
+		//}
 	}
 	return nil
 }
 
 func (entity *Entity) ReferenceByName(name string) *Reference {
 	if entity != nil {
-		if v, ok := entity.referencesMap[name]; ok {
-			return v
-		} else {
-			return nil
-		}
+		return entity.referencesMap.Get(name)
+		//if v, ok := entity.referencesMap[name]; ok {
+		//	return v
+		//} else {
+		//	return nil
+		//}
 	}
 	return nil
 }
 
-// AllKeyFieldsMap - ограниченный набор полей - только ключа
-func (entity *Entity) AllKeyFieldsMap() FieldsMap {
-	if entity != nil {
-		return entity.keyFieldsMap
-	}
-	return nil
-}
+//// AllKeyFieldsMap - ограниченный набор полей - только ключа
+//func (entity *Entity) AllKeyFieldsMap() FieldsMap {
+//	if entity != nil {
+//		return entity.keyFieldsMap
+//	}
+//	return nil
+//}
 
-// PKFieldsMap - ограниченный набор полей - только PK
-func (entity *Entity) PKFieldsMap() FieldsMap {
-	if entity != nil {
-		if entity.PKKey != nil {
-			return entity.PKKey.fieldsMap
-		}
-	}
-	return nil
-}
+//// PKFieldsMap - ограниченный набор полей - только PK
+//func (entity *Entity) PKFieldsMap() FieldsMap {
+//	if entity != nil {
+//		if entity.PKKey != nil {
+//			return entity.PKKey.fieldsMap
+//		}
+//	}
+//	return nil
+//}
 
 // PKFieldsName - ограниченный набор полей - только PK
 func (entity *Entity) PKFieldsName() []string {
@@ -376,4 +404,134 @@ func (entity *Entity) PKFieldsName() []string {
 		}
 	}
 	return nil
+}
+
+func (entity *Entity) addField(field *Field) {
+	if entity != nil && field != nil {
+		entity.Fields = append(entity.Fields, field)
+	}
+}
+
+func (entity *Entity) addReference(reference *Reference) {
+	if entity != nil && reference != nil {
+		entity.References = append(entity.References, reference)
+	}
+}
+
+func (entity *Entity) addKey(key *Key) {
+	if entity != nil && key != nil {
+		entity.Keys = append(entity.Keys, key)
+	}
+}
+
+func (entity *Entity) inheritFromName(name string) (err error) {
+	if entity != nil && name != "" {
+
+		if name != "" {
+
+			entityNames := strings.Split(name, ",")
+
+			for _, entityName := range entityNames {
+
+				// Найти сущность
+				fromEntity := entity.meta.GetEntityUnsafe(entityName)
+				if fromEntity == nil {
+					return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - 'inherit_from'='%s' was not found", entity.Name, entityName))
+				}
+
+				{ // По всем объектам родительской сущности
+
+					{ // Наследуем поля
+						for _, from := range fromEntity.Fields {
+
+							// копируем только включенные и не системные
+							if from.Status != STATUS_ENABLED || from.System {
+								continue
+							}
+
+							// Если существует в текущей сущности, то скопировать незаполненное из наследованной, иначе создать как копию
+							if field := entity.fieldByNameUnsafe(from.Name); field == nil {
+								newField := entity.newField(from.Name)
+								if err = newField.inheritFromField(from); err != nil {
+									return err
+								} else {
+									entity.addField(newField)
+								}
+							} else {
+								if field.CopyFromName == "" { // Явное CopyFrom имеет приоритет над InheritFrom
+									field.entity = entity // TODO - определить место присвоения
+									if err = field.copyFromField(from); err != nil {
+										return err
+									}
+								}
+							}
+
+						}
+					} // Наследуем поля
+
+					{ // Наследуем key
+						for _, from := range fromEntity.Keys {
+
+							// копируем только включенные
+							if from.Status != STATUS_ENABLED {
+								continue
+							}
+
+							// Если существует в текущей сущности, то скопировать незаполненное из наследованной, иначе создать как копию
+							if key := entity.keyByNameUnsafe(from.Name); key == nil {
+								newKey := entity.newKey(from.Name)
+								if err = newKey.inheritFromKey(from); err != nil {
+									return err
+								} else {
+									entity.addKey(newKey)
+								}
+							} else {
+								if key.CopyFromName == "" { // Явное CopyFrom имеет приоритет над InheritFrom
+									key.entity = entity // TODO - определить место присвоения
+									if err = key.copyFromKey(from); err != nil {
+										return err
+									}
+								}
+							}
+
+						}
+					} // Наследуем key
+
+					{ // Наследуем reference
+						for _, from := range fromEntity.References {
+
+							// копируем только включенные
+							if from.Status != STATUS_ENABLED {
+								continue
+							}
+
+							// Если существует в текущей сущности, то скопировать незаполненное из наследованной, иначе создать как копию
+							if ref := entity.referenceByNameUnsafe(from.Name); ref == nil {
+								newReference := entity.newReference(from.Name)
+								if err = newReference.inheritFromReference(from); err != nil {
+									return err
+								} else {
+									entity.addReference(newReference)
+								}
+							} else {
+								if ref.CopyFromName == "" { // Явное CopyFrom имеет приоритет над InheritFrom
+									ref.entity = entity // TODO - определить место присвоения
+									if err = ref.copyFromReference(from); err != nil {
+										return err
+									}
+								}
+							}
+
+						}
+					} // Наследуем reference
+
+				} // По всем объектам родительской сущности
+
+				// Все сущности наследованные от данной
+				fromEntity.inheritTo = append(fromEntity.inheritTo, entity)
+			}
+		}
+		return nil
+	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if entity != nil && name != \"\" {}", []interface{}{entity, name}).PrintfError()
 }

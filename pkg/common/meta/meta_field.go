@@ -25,21 +25,14 @@ type Field struct {
 	Order        int    `yaml:"order,omitempty" json:"order,omitempty" xml:"order,omitempty"`                         // Порядковый номер поля в сущности
 	Required     bool   `yaml:"required,omitempty" json:"required,omitempty" xml:"required,omitempty"`                // Признак, что поле обязательное в сущности, это не означает что оно должно быть заполнено
 	Name         string `yaml:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`                            // Имя поля
+	CopyFromName string `yaml:"copy_from,omitempty" json:"copy_from,omitempty" xml:"copy_from,omitempty"`             // Скопировать характеристики поля с другой сущности
 	InternalType string `yaml:"internal_type,omitempty" json:"internal_type,omitempty" xml:"internal_type,omitempty"` // Тип поля - внутренний
 	Format       string `yaml:"format,omitempty" json:"format,omitempty" xml:"format,omitempty"`                      // Формат поля
 	ValidateRule string `yaml:"validate_rule,omitempty" json:"validate_rule,omitempty" xml:"validate_rule,omitempty"` // Правила валидации поля
-	CopyFrom     string `yaml:"copy_from,omitempty" json:"copy_from,omitempty" xml:"copy_from,omitempty"`             // Скопировать характеристики поля с другой сущности
 	System       bool   `yaml:"system,omitempty" json:"system,omitempty" xml:"system,omitempty"`                      // Признак, системного поля
 
 	// DEPRECATED
 	KeyType string `yaml:"key_type,omitempty" json:"key_type,omitempty" xml:"key_type,omitempty"` // Тип поля - ключа PK, PK_AUTO, UK, FK1M, FKM1
-
-	//MasterRefEntity string `yaml:"master_ref_entity,omitempty" json:"master_ref_entity,omitempty" xml:"master_ref_entity,omitempty"` // Имя master сущности для ссылок FK 1:M
-	//MasterRefField  string `yaml:"master_ref_field,omitempty" json:"master_ref_field,omitempty" xml:"master_ref_field,omitempty"`    // Имя поля PK в master сущности для ссылок FK 1:M
-	//RefField        string `yaml:"ref_field,omitempty" json:"ref_field,omitempty" xml:"ref_field,omitempty"`                         // Имя поля FK в child сущности для ссылок FK 1:M
-	//MasterMap       string `yaml:"master_map,omitempty" json:"master_map,omitempty" xml:"master_map,omitempty"`                      // Имя объекта в master сущности для хранения ссылок M:1 на данного Child
-	//ChildRefEntity  string `yaml:"child_ref_entity,omitempty" json:"child_ref_entity,omitempty" xml:"child_ref_entity,omitempty"`    // Имя child сущности для ссылок M:1 относительно данной сущности
-	//ChildRefField   string `yaml:"child_ref_field,omitempty" json:"child_ref_field,omitempty" xml:"child_ref_field,omitempty"`       // Имя поля PK в child сущности для ссылок FK M:1
 
 	Alias     Alias     `yaml:"alias,omitempty" json:"alias,omitempty" xml:"alias,omitempty"`                   // Дополнительные имена, коды и описание
 	DbStorage DbStorage `yaml:"db_storage,omitempty" json:"db_storage,omitempty" xml:"db_storage,omitempty"`    // Параметры хранения в БД
@@ -48,35 +41,38 @@ type Field struct {
 	Exprs     Exprs     `yaml:"expressions,omitempty" json:"expressions,omitempty" xml:"expressions,omitempty"` // Выражение для вычисления или проверки
 
 	entity      *Entity                // Сущность к которой относится поле
+	inheritFrom *Field                 // Наследовать характеристики с возможностью переопределения
 	reference   *Reference             // Поле может быть виртуальным, например как ссылка на родительскую сущность
 	references  References             // Поле может входить в состав нескольких ссылок
 	reflectType reflect.Type           // Go тип данных поля
 	indexMap    map[reflect.Type][]int // Одно и то же поле может иметь разный индекс в структурах с разным составом полей
 }
 
-func (entity *Entity) newField(name string, fromField *Field) (field *Field, err error) {
+func (entity *Entity) newField(name string) *Field {
 	if entity != nil {
 
-		field = &Field{
+		field := &Field{
 			Status: STATUS_ENABLED,
 			Order:  len(entity.Fields) + 1,
 			Name:   name,
+			entity: entity,
 		}
 
-		// Скопировать характеристики с поля
-		if fromField != nil {
-			return field, field.copyFrom(fromField)
-		}
-
-		return field, nil
+		return field
 	}
 
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if entity != nil {}", []interface{}{entity}).PrintfError()
+	_err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if entity != nil {}", []interface{}{entity}).PrintfError()
+	return nil
 }
 
 func (field *Field) init(entity *Entity) (err error) {
 	if field != nil && entity != nil {
-		field.entity = entity
+
+		field.entity = entity // TODO - определить место присвоения
+
+		if field.Status == "" {
+			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' - empty 'status'", field.entity.Name, field.Name))
+		}
 
 		if field.Name == "" {
 			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' - empty 'name'", field.entity.Name, field.Name))
@@ -86,8 +82,8 @@ func (field *Field) init(entity *Entity) (err error) {
 			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' - invalid field name", field.entity.Name, field.Name))
 		}
 
-		if field.CopyFrom != "" {
-			if err = field.copyFromName(field.CopyFrom); err != nil {
+		if field.CopyFromName != "" {
+			if err = field.copyFromFieldName(field.CopyFromName); err != nil {
 				return err
 			}
 		}
@@ -106,40 +102,44 @@ func (field *Field) init(entity *Entity) (err error) {
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if field != nil && entity != nil {}", []interface{}{field, entity}).PrintfError()
 }
 
-func (field *Field) copyFromName(fieldName string) (err error) {
-	if field != nil && field.entity != nil && fieldName != "" {
+func (field *Field) copyFromFieldName(name string) (err error) {
+	if field != nil && field.entity != nil && name != "" {
 
-		if fieldName != "" {
-			fromFieldNameSplit := strings.Split(fieldName, ".")
+		if name != "" {
+			fromFieldNameSplit := strings.Split(name, ".")
 
 			// Формат должен быть 'EntityName'.'FieldName',
 			if len(fromFieldNameSplit) != 2 {
-				return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' - 'copy_from'=['%s'] must be 'EntityName.FieldName'", field.entity.Name, field.Name, fieldName))
+				return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' - 'copy_from'=['%s'] must be 'EntityName.FieldName'", field.entity.Name, field.Name, name))
 			}
 
 			// Найти сущность
 			fromEntity := field.entity.meta.GetEntityUnsafe(fromFieldNameSplit[0])
 			if fromEntity == nil {
-				return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' - 'copy_from'='%s' 'EntityName'='%s' was not found", field.entity.Name, field.Name, fieldName, fromFieldNameSplit[0]))
+				return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' - 'copy_from'='%s' 'EntityName'='%s' was not found", field.entity.Name, field.Name, name, fromFieldNameSplit[0]))
 			}
 
 			// Найти поле
 			if fromField := fromEntity.fieldByNameUnsafe(fromFieldNameSplit[1]); fromField == nil {
-				return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' - 'copy_from'='%s' 'FieldName'='%s' was not found", field.entity.Name, field.Name, fieldName, fromFieldNameSplit[1]))
+				return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' - 'copy_from'='%s' 'FieldName'='%s' was not found", field.entity.Name, field.Name, name, fromFieldNameSplit[1]))
 			} else {
-				return field.copyFrom(fromField)
+				return field.copyFromField(fromField)
 			}
 		}
 		return nil
 	}
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if field != nil && field.entity != nil && fieldName != \"\" {}", []interface{}{field, fieldName}).PrintfError()
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if field != nil && field.entity != nil && name != \"\" {}", []interface{}{field, name}).PrintfError()
 }
 
-func (field *Field) copyFrom(from *Field) (err error) {
+func (field *Field) copyFromField(from *Field) (err error) {
 	if field != nil && field.entity != nil && from != nil {
 
 		if from.Status != STATUS_ENABLED {
 			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' - 'copy_from.FieldName'='%s' has not incorrect status='%s'", field.entity.Name, field.Name, from.Name, from.Status))
+		}
+
+		if field.Status == "" {
+			field.Status = from.Status
 		}
 
 		//field.Required = from.Required
@@ -167,6 +167,35 @@ func (field *Field) copyFrom(from *Field) (err error) {
 		if field.Exprs == nil {
 			field.Exprs = from.Exprs
 		}
+
+		return nil
+	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if field != nil && field.entity != nil && from != nil {}", []interface{}{field, from}).PrintfError()
+}
+
+func (field *Field) inheritFromField(from *Field) (err error) {
+	if field != nil && field.entity != nil && from != nil {
+
+		if from.Status != STATUS_ENABLED {
+			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' - 'inherit_from.FieldName'='%s' has not incorrect status='%s'", field.entity.Name, field.Name, from.Name, from.Status))
+		}
+
+		field.Status = from.Status
+		field.Required = from.Required
+		field.KeyType = from.KeyType
+		field.Modify = from.Modify
+		field.InternalType = from.InternalType
+		field.Format = from.Format
+		field.ValidateRule = from.ValidateRule
+
+		field.Alias.copyFrom(from.Alias, true)
+
+		field.DbStorage.copyFrom(from.DbStorage, true)
+
+		field.Tag.copyFrom(from.Tag, true)
+
+		field.Exprs = from.Exprs
+		field.inheritFrom = from
 
 		return nil
 	}
@@ -327,9 +356,9 @@ func (fields Fields) GetValidationRules() map[string]string {
 
 type FieldsMap map[string]*Field
 
-func (fieldsMap FieldsMap) Get(fieldName string) *Field {
+func (fieldsMap FieldsMap) Get(name string) *Field {
 	if fieldsMap != nil {
-		if v, ok := fieldsMap[fieldName]; ok {
+		if v, ok := fieldsMap[name]; ok {
 			return v
 		}
 	}

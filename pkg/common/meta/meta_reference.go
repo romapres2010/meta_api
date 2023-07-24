@@ -17,13 +17,32 @@ const (
 // References - ссылки между сущностями
 type References []*Reference
 
+func (refs References) getUnsafe(name string) *Reference {
+	for _, ref := range refs {
+		if ref.Name == name {
+			return ref
+		}
+	}
+	return nil
+}
+
 // ReferencesMap - ссылки между сущностями
 type ReferencesMap map[string]*Reference
+
+func (referencesMap ReferencesMap) Get(name string) *Reference {
+	if referencesMap != nil {
+		if v, ok := referencesMap[name]; ok {
+			return v
+		}
+	}
+	return nil
+}
 
 // Reference - ссылка между сущностями
 type Reference struct {
 	Status          string        `yaml:"status" json:"status" xml:"status"`                                           // Статус поля ENABLED, DEPRECATED, ...
 	Name            string        `yaml:"name" json:"name" xml:""`                                                     // Имя ключа
+	CopyFromName    string        `yaml:"copy_from,omitempty" json:"copy_from,omitempty" xml:"copy_from,omitempty"`    // Скопировать характеристики с другой сущности
 	Required        bool          `yaml:"required" json:"required" xml:"required"`                                     // Признак, что ссылка обязательная в сущности
 	ToEntityName    string        `yaml:"to_entity" json:"to_entity" xml:"to_entity"`                                  // Имя сущности, на которую ссылаемся
 	ToKeyName       string        `yaml:"to_key" json:"to_key" xml:"to_key"`                                           // Имя ключа, на который ссылаемся
@@ -31,39 +50,35 @@ type Reference struct {
 	Type            ReferenceType `yaml:"type" json:"type" xml:"type"`                                                 // Тип ссылки
 	FieldsName      []string      `yaml:"fields" json:"fields" xml:"fields"`                                           // Поля сущности, которая ссылается, должны совпадать по списку и типу
 	ValidateRule    string        `yaml:"validate_rule" json:"validate_rule" xml:"validate_rule"`                      // Правила валидации поля
-	CopyFrom        string        `yaml:"copy_from,omitempty" json:"copy_from,omitempty" xml:"copy_from,omitempty"`    // Скопировать характеристики с другой сущности
 	Alias           Alias         `yaml:"alias,omitempty" json:"alias,omitempty" xml:"alias,omitempty"`                // Дополнительные имена, коды и описание
 	DbStorage       DbStorage     `yaml:"db_storage,omitempty" json:"db_storage,omitempty" xml:"db_storage,omitempty"` // Параметры хранения в БД
 	Tag             Tag           `yaml:"tag,omitempty" json:"tag,omitempty" xml:"tag,omitempty"`                      // Имена различных тегов для парсинга данных
 
-	entity      *Entity    // Сущность, которая ссылается
-	toEntity    *Entity    // Сущность, на которую ссылаемся
-	toKey       *Key       // Ключ, на который ссылаемся
-	toReference *Reference // reference - зеркального данному Composition-Association
-	field       *Field     // Виртуальное поле, создаваемое для каждой reference
-	fields      Fields     // Поля ключа, после разбора
-	fieldsMap   FieldsMap  // Поля ключа, после разбора для быстрого поиска
-
-	fieldsString string // Форматированный список полей ключа для вывода в сообщениях
+	entity       *Entity    // Сущность, которая ссылается
+	inheritFrom  *Reference // Наследовать характеристики с возможностью переопределения
+	toEntity     *Entity    // Сущность, на которую ссылаемся
+	toKey        *Key       // Ключ, на который ссылаемся
+	toReference  *Reference // reference - зеркального данному Composition-Association
+	field        *Field     // Виртуальное поле, создаваемое для каждой reference
+	fields       Fields     // Поля ключа, после разбора
+	fieldsMap    FieldsMap  // Поля ключа, после разбора для быстрого поиска
+	fieldsString string     // Форматированный список полей ключа для вывода в сообщениях
 }
 
-func (entity *Entity) newRef(name string, fromRef *Reference) (ref *Reference, err error) {
+func (entity *Entity) newReference(name string) *Reference {
 	if entity != nil {
 
-		ref = &Reference{
+		ref := &Reference{
 			Status: STATUS_ENABLED,
 			Name:   name,
+			entity: entity,
 		}
 
-		// Скопировать характеристики с поля
-		if fromRef != nil {
-			return ref, ref.copyFrom(fromRef)
-		}
-
-		return ref, nil
+		return ref
 	}
 
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if entity != nil {}", []interface{}{entity}).PrintfError()
+	_err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if entity != nil {}", []interface{}{entity}).PrintfError()
+	return nil
 }
 
 func (ref *Reference) ToEntity() *Entity {
@@ -153,9 +168,14 @@ func (ref *Reference) GetTagName(format string, useNameAsDefault bool) string {
 func (ref *Reference) init(entity *Entity) error {
 	if entity != nil {
 
-		ref.entity = entity
-		if ref.CopyFrom != "" {
-			if err := ref.copyFromName(ref.CopyFrom); err != nil {
+		ref.entity = entity // TODO - определить место присвоения
+
+		if ref.Status == "" {
+			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Reference '%s' - empty 'status'", ref.entity.Name, ref.Name))
+		}
+
+		if ref.CopyFromName != "" {
+			if err := ref.copyFromReferenceName(ref.CopyFromName); err != nil {
 				return err
 			}
 		}
@@ -234,7 +254,7 @@ func (ref *Reference) init(entity *Entity) error {
 
 			// Найти связанный reference
 			if ref.ToReferenceName != "" {
-				if ref.toReference = ref.toEntity.ReferenceByName(ref.ToReferenceName); ref.toReference == nil {
+				if ref.toReference = ref.toEntity.referenceByNameUnsafe(ref.ToReferenceName); ref.toReference == nil {
 					return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Reference '%s'['%s'] - reference Entity '%s' ToReference '%s' does not exist", ref.entity.Name, ref.Name, ref.fieldsString, ref.ToEntityName, ref.ToReferenceName))
 				}
 
@@ -253,43 +273,47 @@ func (ref *Reference) init(entity *Entity) error {
 	return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Reference '%s' - empty Entity", ref.Name))
 }
 
-func (ref *Reference) copyFromName(fromRefName string) (err error) {
-	if ref != nil && ref.entity != nil && fromRefName != "" {
+func (ref *Reference) copyFromReferenceName(name string) (err error) {
+	if ref != nil && ref.entity != nil && name != "" {
 
-		if fromRefName != "" {
-			fromReferenceNameSplit := strings.Split(fromRefName, ".")
+		if name != "" {
+			fromReferenceNameSplit := strings.Split(name, ".")
 
 			// Формат должен быть 'EntityName'.'ReferenceName',
 			if len(fromReferenceNameSplit) != 2 {
-				return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Reference '%s' - 'copy_from'=['%s'] must be 'EntityName.ReferenceName'", ref.entity.Name, ref.Name, fromRefName))
+				return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Reference '%s' - 'copy_from'=['%s'] must be 'EntityName.ReferenceName'", ref.entity.Name, ref.Name, name))
 			}
 
 			// Найти сущность
 			fromEntity := ref.entity.meta.GetEntityUnsafe(fromReferenceNameSplit[0])
 			if fromEntity == nil {
-				return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Reference '%s' - 'copy_from'='%s' 'EntityName'='%s' was not found", ref.entity.Name, ref.Name, fromRefName, fromReferenceNameSplit[0]))
+				return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Reference '%s' - 'copy_from'='%s' 'EntityName'='%s' was not found", ref.entity.Name, ref.Name, name, fromReferenceNameSplit[0]))
 			}
 
 			// Найти reference
 			fromRef := fromEntity.ReferenceByName(fromReferenceNameSplit[1])
 			if fromRef == nil {
-				return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Reference '%s' - 'copy_from'='%s' 'ReferenceName'='%s' was not found", ref.entity.Name, ref.Name, fromRefName, fromReferenceNameSplit[1]))
+				return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Reference '%s' - 'copy_from'='%s' 'ReferenceName'='%s' was not found", ref.entity.Name, ref.Name, name, fromReferenceNameSplit[1]))
 			} else {
-				return ref.copyFrom(fromRef)
+				return ref.copyFromReference(fromRef)
 			}
 
 		}
 
 		return nil
 	}
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if ref != nil && ref.entity != nil && fromRefName != \"\" {}", []interface{}{ref, fromRefName}).PrintfError()
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if ref != nil && ref.entity != nil && name != \"\" {}", []interface{}{ref, name}).PrintfError()
 }
 
-func (ref *Reference) copyFrom(from *Reference) (err error) {
+func (ref *Reference) copyFromReference(from *Reference) (err error) {
 	if ref != nil && ref.entity != nil && from != nil {
 
 		if from.Status != STATUS_ENABLED {
 			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Reference '%s' - 'copy_from'.ReferenceName'='%s' has not incorrect status='%s'", ref.entity.Name, ref.Name, from.Name, from.Status))
+		}
+
+		if ref.Status == "" {
+			ref.Status = from.Status
 		}
 
 		if ref.Type == "" {
@@ -304,11 +328,59 @@ func (ref *Reference) copyFrom(from *Reference) (err error) {
 			ref.ValidateRule = from.ValidateRule
 		}
 
+		// Для рекурсивных отношений подменим имя сущности на свое
+		if ref.ToEntityName == "" {
+			if from.ToEntityName == from.entity.Name {
+				ref.ToEntityName = ref.entity.Name
+			} else {
+				ref.ToEntityName = from.ToEntityName
+			}
+		}
+
+		if ref.ToKeyName == "" {
+			ref.ToKeyName = from.ToKeyName
+		}
+
+		if ref.ToReferenceName == "" {
+			ref.ToReferenceName = from.ToReferenceName
+		}
+
 		ref.Alias.copyFrom(from.Alias, false)
 
 		ref.DbStorage.copyFrom(from.DbStorage, false)
 
 		ref.Tag.copyFrom(from.Tag, false)
+
+		return nil
+	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if ref != nil && ref.entity != nil && from != nil {}", []interface{}{ref, from}).PrintfError()
+}
+
+func (ref *Reference) inheritFromReference(from *Reference) (err error) {
+	if ref != nil && ref.entity != nil && from != nil {
+
+		if from.Status != STATUS_ENABLED {
+			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Reference '%s' - 'inherit_from'.ReferenceName'='%s' has not incorrect status='%s'", ref.entity.Name, ref.Name, from.Name, from.Status))
+		}
+
+		ref.Status = from.Status
+		ref.Type = from.Type
+		ref.Required = from.Required
+		ref.FieldsName = from.FieldsName
+		ref.ValidateRule = from.ValidateRule
+
+		// Для рекурсивных отношений подменим имя сущности на свое
+		if from.ToEntityName == from.entity.Name {
+			ref.ToEntityName = ref.entity.Name
+		} else {
+			ref.ToEntityName = from.ToEntityName
+		}
+		ref.ToKeyName = from.ToKeyName
+		ref.ToReferenceName = from.ToReferenceName
+
+		ref.Alias.copyFrom(from.Alias, true)
+		ref.DbStorage.copyFrom(from.DbStorage, true)
+		ref.Tag.copyFrom(from.Tag, true)
 
 		return nil
 	}

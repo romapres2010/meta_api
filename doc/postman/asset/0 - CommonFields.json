@@ -150,27 +150,6 @@
         {
             "status": "ENABLED",
             "required": true,
-            "name": "ParentId",
-            "internal_type": "*UIID",
-            "validate_rule": "-",
-            "alias": {
-                "display_name": "ParentId",
-                "full_name": "ParentId (Id родительского объекта)"
-            },
-            "db_storage": {
-                "column_name": "parent_id"
-            },
-            "tag": {
-                "db": "parent_id",
-                "json": "parent_id",
-                "xml": "parent_id",
-                "xls": "Id родительского объекта",
-                "sql": ",type:uuid"
-            }
-        },
-        {
-            "status": "ENABLED",
-            "required": true,
             "name": "Code",
             "internal_type": "string",
             "validate_rule": "required",
@@ -187,6 +166,27 @@
                 "json": "code",
                 "xml": "code",
                 "xls": "Код объекта"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "ParentId",
+            "internal_type": "*UIID",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "ParentId",
+                "full_name": "ParentId (Id родительского объекта)"
+            },
+            "db_storage": {
+                "column_name": "parent_id"
+            },
+            "tag": {
+                "db": "parent_id",
+                "json": "parent_id",
+                "xml": "parent_id",
+                "xls": "Id родительского объекта",
+                "sql": ",type:uuid"
             }
         },
         {
