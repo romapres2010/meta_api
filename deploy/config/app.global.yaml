@@ -220,7 +220,7 @@ http_logger:
         compress: false                     # сжимать архивные лог файлы в zip архив
 
 # конфигурация сервиса БД для API
-api_db_service:
+api_db_storage:
     query_option:
         delimiter: "[]"               # [] разделить для определения спец параметров
         name_format: "[name_format]"  # [name_format] формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
@@ -228,7 +228,7 @@ api_db_service:
         db_where: "[db_where]"        # [db_where] фраза where для встраивания в запрос
         db_limit: "[db_limit]"        # [db_limit] ограничение на выборку данных в запросе
         db_offset: "[db_offset]"      # [db_offset] сдвиг строки, с которой начать выводить данные в запросе
-    storage:
+    storages:
         Utce:
             name: Utce                  # имя подключения
             host: srvk01.borlas.ru      # host БД
@@ -278,6 +278,16 @@ api_service:
         db_order: "[db_order]"                      # [db_order] последовательность сортировки строк в ответе
         validate: "[validate]"                      # [validate] проверка данных
         multi_row: "[multi_row]"                    # [multi_row] признак многострочной обработки
+#    storages:
+#        Utce:
+#            status: ENABLED
+#            name: Utce
+#            type: DB
+#        Msutoir:
+#            status: ENABLED
+#            name: Msutoir
+#            type: DB
+
 
 # конфигурация сервиса обработчиков
 worker_pool_service:
@@ -292,7 +302,7 @@ worker_pool_service:
 # конфигурация сбора метрик
 metrics:
     metrics_namespace: com
-    metrics_subsystem: go_app
+    metrics_subsystem: meta_app
     collect_db_count_vec: true
     collect_db_duration_vec: true
     collect_http_requests_count_vec: true
@@ -302,7 +312,7 @@ metrics:
     collect_http_requests_duration: true
     collect_http_client_call_count_vec: true
     collect_http_client_call_duration_vec: true
-    collect_wp_task_queue_buffer_len_vec: false
-    collect_wp_add_task_wait_count_vec: false
-    collect_wp_worker_process_count_vec: false
-    collect_wp_task_process_duration_ms_by_name: false
+    collect_wp_task_queue_buffer_len_vec: true
+    collect_wp_add_task_wait_count_vec: true
+    collect_wp_worker_process_count_vec: true
+    collect_wp_task_process_duration_ms_by_name: true

@@ -2,19 +2,18 @@ package storagedb
 
 import (
 	"context"
-	"fmt"
 
 	_err "github.com/romapres2010/meta_api/pkg/common/error"
 	_log "github.com/romapres2010/meta_api/pkg/common/logger"
 	_sql "github.com/romapres2010/meta_api/pkg/common/sqlxx"
+
+	storage "github.com/romapres2010/meta_api/pkg/meta_api/storageservice"
 )
 
 // Config конфигурационные настройки
 type Config struct {
 	QueryOption QueryOptionConfig       `yaml:"query_option" json:"query_option"`
-	DbMapCfg    map[string]*_sql.Config `yaml:"storage" json:"storage"`
-
-	//DbSingleCfg *_sql.Config            `yaml:"db_single" json:"db_single"`
+	DbMapCfg    map[string]*_sql.Config `yaml:"storages" json:"storage"`
 }
 
 type QueryOptionConfig struct {
@@ -26,7 +25,7 @@ type QueryOptionConfig struct {
 	DbOffset   string `yaml:"db_offset" json:"db_offset"`     // [db_offset] сдвиг строки, с которой начать выводить данные в запросе
 }
 
-// Service represent API service
+// Service represent DB API services
 type Service struct {
 	ctx    context.Context    // корневой контекст при инициации сервиса
 	cancel context.CancelFunc // функция закрытия глобального контекста
@@ -34,13 +33,18 @@ type Service struct {
 	errCh  chan<- error       // канал ошибок
 	stopCh chan struct{}      // канал подтверждения об успешном закрытии сервиса
 
-	//dbSingle *_sql.DB            // БД
-	dbMap map[string]*_sql.DB // Набор БД для обработки. Сущности могут храниться в разных БД
+	storageServiceMap map[string]storage.Service // Набор сервисов хранения для обработки
+	storageMap        map[string]*Storage        // Сервисы внешнего хранения данных
+}
+
+// Storage represent DB API service
+type Storage struct {
+	db      *_sql.DB // БД для обработки
+	service *Service // родительский сервис
 }
 
 // New create API service
 func New(ctx context.Context, errCh chan<- error, cfg *Config) (*Service, error) {
-	//var err error
 	_log.Info("Creating new API service")
 
 	{ // входные проверки
@@ -63,38 +67,35 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config) (*Service, error)
 		service.ctx, service.cancel = context.WithCancel(ctx)
 	}
 
-	//// Создадим подключение к БД
-	//if cfg.DbSingleCfg != nil {
-	//	if service.dbSingle, err = _sql.New(cfg.DbSingleCfg, nil); err != nil {
-	//		return nil, err
-	//	}
-	//}
-
 	if cfg.DbMapCfg != nil {
-		service.dbMap = make(map[string]*_sql.DB, len(cfg.DbMapCfg))
+		//service.dbMap = make(map[string]*_sql.DB, len(cfg.DbMapCfg))
+		service.storageMap = make(map[string]*Storage, len(cfg.DbMapCfg))
+		service.storageServiceMap = make(map[string]storage.Service, len(cfg.DbMapCfg))
 
 		for dbName, dbConfig := range cfg.DbMapCfg {
 			if db, err := _sql.New(dbConfig, nil); err != nil {
 				return nil, err
 			} else {
-				service.dbMap[dbName] = db
+				//service.dbMap[dbName] = db
+				strg := &Storage{
+					db:      db,
+					service: service,
+				}
+				service.storageMap[dbName] = strg
+				service.storageServiceMap[dbName] = strg
 			}
 		}
 	}
 
-	_log.Info("API service was created")
+	_log.Info("DB API service was created")
 	return service, nil
 }
 
-func (s *Service) GetDb(dbName string) (*_sql.DB, error) {
+func (s *Service) StorageServiceMap() map[string]storage.Service {
 	if s != nil {
-		if db, ok := s.dbMap[dbName]; ok {
-			return db, nil
-		} else {
-			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("DB '%s' - does not registered", dbName)).PrintfError()
-		}
+		return s.storageServiceMap
 	}
-	return nil, nil
+	return nil
 }
 
 // Shutdown shutting down service
@@ -104,14 +105,9 @@ func (s *Service) Shutdown() (err error) {
 
 		defer s.cancel() // закрываем контекст
 
-		//err = s.dbSingle.Close()
-		//if err != nil {
-		//	_err.WithCauseTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, err, "Error close dbSingle").PrintfError()
-		//}
-
-		// Закроем все остальные БД
-		for dbName, db := range s.dbMap {
-			err = db.Close()
+		// Закроем все БД
+		for dbName, strg := range s.storageMap {
+			err = strg.db.Close()
 			if err != nil {
 				_err.WithCauseTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, err, "Error close db:"+dbName).PrintfError()
 			}

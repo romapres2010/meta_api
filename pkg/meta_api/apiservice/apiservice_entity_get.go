@@ -19,7 +19,7 @@ import (
 func (s *Service) GetMarshal(ctx context.Context, entityName string, inFormat string, queryOptions storage.QueryOptions, keyArgs ...interface{}) (exists bool, outBuf []byte, outFormat string, err error) {
 	requestID := _ctx.FromContextHTTPRequestID(ctx) // RequestID передается через context
 
-	if s != nil && s.storage != nil && entityName != "" {
+	if s != nil && s.storageMap != nil && entityName != "" {
 
 		var options *Options
 		var outObject *_meta.Object
@@ -89,12 +89,12 @@ func (s *Service) GetMarshal(ctx context.Context, entityName string, inFormat st
 			}
 		}
 	}
-	return false, nil, inFormat, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storage != nil && entityName != '' {}", []interface{}{s, entityName}).PrintfError()
+	return false, nil, inFormat, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entityName != '' {}", []interface{}{s, entityName}).PrintfError()
 }
 
 // Get извлечь данные в struct - только запрошенные поля
 func (s *Service) Get(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, cascadeUp int, cascadeDown int, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowOut *_meta.Object, err error) {
-	if s != nil && s.storage != nil && entity != nil {
+	if s != nil && s.storageMap != nil && entity != nil {
 
 		tic := time.Now()
 		errors := _err.Errors{}
@@ -152,12 +152,12 @@ func (s *Service) Get(ctx context.Context, requestID uint64, txExternalId uint64
 			return exists, rowOut, nil
 		}
 	}
-	return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storage != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
+	return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
 }
 
 // getUnsafe извлечь данные в struct - только запрошенные поля
 func (s *Service) getUnsafe(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, cascadeUp int, cascadeDown int, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowOut *_meta.Object, err error) {
-	if s != nil && s.storage != nil && entity != nil {
+	if s != nil && s.storageMap != nil && entity != nil {
 
 		tic := time.Now()
 		errors := _err.Errors{}
@@ -278,12 +278,12 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, txExternalId 
 		}
 
 	}
-	return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storage != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
+	return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
 }
 
 // getByKeyUnsafe считать поля ключа
 func (s *Service) getByKeyUnsafe(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, queryOptions storage.QueryOptions, rowIn *_meta.Object, outFields _meta.FieldsMap, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, key *_meta.Key) (exists bool, rowOut *_meta.Object, keyArgs []interface{}, err error) {
-	if s != nil && s.storage != nil && entity != nil && rowIn != nil && key != nil {
+	if s != nil && s.storageMap != nil && entity != nil && rowIn != nil && key != nil {
 
 		tic := time.Now()
 
@@ -313,12 +313,12 @@ func (s *Service) getByKeyUnsafe(ctx context.Context, requestID uint64, txExtern
 
 		return exists, rowOut, keyArgs, nil
 	}
-	return false, nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storage != nil && entity != nil && rowIn != nil  && key != nil {}", []interface{}{s, entity, rowIn, key}).PrintfError()
+	return false, nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && rowIn != nil  && key != nil {}", []interface{}{s, entity, rowIn, key}).PrintfError()
 }
 
 // getCache извлечь данные в struct - все поля
 func (s *Service) getCache(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, keepRLock bool, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowOut *_meta.Object, err error) {
-	if s != nil && s.storage != nil && entity != nil {
+	if s != nil && s.storageMap != nil && entity != nil {
 
 		tic := time.Now()
 		cacheHit := false
@@ -358,23 +358,32 @@ func (s *Service) getCache(ctx context.Context, requestID uint64, txExternalId u
 
 		return exists, rowOut, nil
 	}
-	return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storage != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
+	return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
 }
 
 // getExternal извлечь данные в struct - только запрошенные поля
 func (s *Service) getExternal(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowOut *_meta.Object, err error) {
-	if s != nil && s.storage != nil && entity != nil {
+	if s != nil && s.storageMap != nil && entity != nil {
 
 		tic := time.Now()
 
 		_log.Debug("START: requestID, entityName, keyName, keyArgs", requestID, entity.Name, key.Name, keyArgs)
+
+		if entity.StorageName == "" {
+			return false, nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - empty 'storage_name'", entity.Name))
+		}
+
+		strg, err := s.getStorage(entity.StorageName)
+		if err != nil {
+			return false, nil, err
+		}
 
 		if rowOut, err = s.newRowRestrict(requestID, entity, outFields); err != nil {
 			return false, nil, err
 		}
 
 		// Запрос во внешний сервис
-		exists, err = s.storage.Get(ctx, requestID, txExternalId, rowOut, queryOptions, key, keyArgs...)
+		exists, err = strg.Get(ctx, requestID, txExternalId, rowOut, queryOptions, key, keyArgs...)
 		if err != nil {
 			return false, nil, err
 		}
@@ -388,5 +397,5 @@ func (s *Service) getExternal(ctx context.Context, requestID uint64, txExternalI
 
 		return exists, rowOut, nil
 	}
-	return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storage != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
+	return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
 }

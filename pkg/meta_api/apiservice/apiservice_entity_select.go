@@ -19,7 +19,7 @@ import (
 func (s *Service) SelectMarshal(ctx context.Context, entityName string, inFormat string, queryOptions storage.QueryOptions) (exists bool, outBuf []byte, outFormat string, err error) {
 	requestID := _ctx.FromContextHTTPRequestID(ctx) // RequestID передается через context
 
-	if s != nil && s.storage != nil && entityName != "" {
+	if s != nil && s.storageMap != nil && entityName != "" {
 
 		var options *Options
 		var outObject *_meta.Object
@@ -71,12 +71,12 @@ func (s *Service) SelectMarshal(ctx context.Context, entityName string, inFormat
 		}
 
 	}
-	return false, nil, inFormat, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storage != nil && entityName != '' {}", []interface{}{s, entityName}).PrintfError()
+	return false, nil, inFormat, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entityName != '' {}", []interface{}{s, entityName}).PrintfError()
 }
 
 // Select извлечь данные в slice - только запрошенные поля
 func (s *Service) Select(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, cascadeUp int, cascadeDown int, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowsOut *_meta.Object, err error) {
-	if s != nil && s.storage != nil && entity != nil {
+	if s != nil && s.storageMap != nil && entity != nil {
 
 		tic := time.Now()
 		errors := _err.Errors{}
@@ -129,12 +129,12 @@ func (s *Service) Select(ctx context.Context, requestID uint64, txExternalId uin
 			return exists, rowsOut, nil
 		}
 	}
-	return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storage != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
+	return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
 }
 
 // Select извлечь данные в slice - только запрошенные поля
 func (s *Service) selectUnsafe(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, cascadeUp int, cascadeDown int, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowsOut *_meta.Object, err error) {
-	if s != nil && s.storage != nil && entity != nil {
+	if s != nil && s.storageMap != nil && entity != nil {
 
 		tic := time.Now()
 		errors := _err.Errors{}
@@ -214,12 +214,12 @@ func (s *Service) selectUnsafe(ctx context.Context, requestID uint64, txExternal
 			return exists, rowsOut, nil
 		}
 	}
-	return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storage != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
+	return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
 }
 
 // selectCache извлечь данные в slice - все поля
 func (s *Service) selectCache(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, keepRLock bool, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowsOut *_meta.Object, err error) {
-	if s != nil && s.storage != nil && entity != nil {
+	if s != nil && s.storageMap != nil && entity != nil {
 
 		tic := time.Now()
 
@@ -262,23 +262,32 @@ func (s *Service) selectCache(ctx context.Context, requestID uint64, txExternalI
 
 		return exists, rowsOut, nil
 	}
-	return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storage != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
+	return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
 }
 
 // selectExternal извлечь данные в slice - только запрошенные поля
 func (s *Service) selectExternal(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowsOut *_meta.Object, err error) {
-	if s != nil && s.storage != nil && entity != nil {
+	if s != nil && s.storageMap != nil && entity != nil {
 
 		tic := time.Now()
 
 		_log.Debug("START: requestID, entityName", requestID, entity.Name)
+
+		if entity.StorageName == "" {
+			return false, nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - empty 'storage_name'", entity.Name))
+		}
+
+		strg, err := s.getStorage(entity.StorageName)
+		if err != nil {
+			return false, nil, err
+		}
 
 		if rowsOut, err = s.newSliceRestrict(requestID, entity, outFields); err != nil {
 			return false, nil, err
 		}
 
 		// Запрос во внешний сервис - массив срок с пагинацией
-		exists, err = s.storage.Select(ctx, requestID, txExternalId, rowsOut, queryOptions, key, keyArgs...)
+		exists, err = strg.Select(ctx, requestID, txExternalId, rowsOut, queryOptions, key, keyArgs...)
 		if err != nil {
 			return false, nil, err
 		}
@@ -306,5 +315,5 @@ func (s *Service) selectExternal(ctx context.Context, requestID uint64, txExtern
 
 		return exists, rowsOut, nil
 	}
-	return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storage != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
+	return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
 }

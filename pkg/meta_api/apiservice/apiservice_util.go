@@ -30,7 +30,7 @@ type Options struct {
 }
 
 func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entityName string, inFormat string, queryOptions storage.QueryOptions) (options *Options, err error) {
-	if s != nil && s.storage != nil && entityName != "" && queryOptions != nil {
+	if s != nil && s.storageMap != nil && entityName != "" && queryOptions != nil {
 
 		var (
 			skipCacheOption   = queryOptions[s.cfg.QueryOption.SkipCache]        // принудительно считать из внешнего источника
@@ -144,12 +144,12 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entit
 
 		return options, nil
 	}
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storage != nil && entityName != '' && queryOptions != nil {}", []interface{}{s, entityName, queryOptions}).PrintfError()
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entityName != '' && queryOptions != nil {}", []interface{}{s, entityName, queryOptions}).PrintfError()
 }
 
 // parseQueryOptionsReference - сформировать опции запроса для каскадного вызова
 func (s *Service) parseQueryOptionsReference(ctx context.Context, requestID uint64, entity *_meta.Entity, referenceField *_meta.Field, queryOptionsIn map[string]string) (options *Options, err error) {
-	if s != nil && s.storage != nil && entity != nil && queryOptionsIn != nil && referenceField != nil && referenceField.Reference() != nil {
+	if s != nil && s.storageMap != nil && entity != nil && queryOptionsIn != nil && referenceField != nil && referenceField.Reference() != nil {
 
 		var (
 			fieldsOption     = queryOptionsIn[s.cfg.QueryOption.Fields] // список полей
@@ -232,7 +232,7 @@ func (s *Service) parseQueryOptionsReference(ctx context.Context, requestID uint
 
 		return options, nil
 	}
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storage != nil && entity != nil && queryOptionsIn != nil && referenceField != nil && referenceField.Reference() != nil {}", []interface{}{s, entity, queryOptionsIn, referenceField}).PrintfError()
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && queryOptionsIn != nil && referenceField != nil && referenceField.Reference() != nil {}", []interface{}{s, entity, queryOptionsIn, referenceField}).PrintfError()
 }
 
 // constructFieldsMap сформировать набор полей для ограничения возвращаемых полей

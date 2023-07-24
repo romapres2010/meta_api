@@ -15,7 +15,7 @@ import (
 
 // XlsMarshal извлечь данные и преобразовать в XLS
 func (s *Service) XlsMarshal(ctx context.Context, entityName string, queryOptions storage.QueryOptions, inFile multipart.File) (outBuf []byte, err error) {
-	if s != nil && s.storage != nil && entityName != "" {
+	if s != nil && s.storageMap != nil && entityName != "" {
 
 		var requestID = _ctx.FromContextHTTPRequestID(ctx) // RequestID передается через context
 		var tic = time.Now()
@@ -42,5 +42,5 @@ func (s *Service) XlsMarshal(ctx context.Context, entityName string, queryOption
 		_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
 		return outBuf, nil
 	}
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if s != nil && s.storage != nil && entityName != '' {}", []interface{}{s, entityName}).PrintfError()
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if s != nil && s.storageMap != nil && entityName != '' {}", []interface{}{s, entityName}).PrintfError()
 }

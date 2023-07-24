@@ -22,8 +22,8 @@ func (s *Service) CreateEntityMeta(ctx context.Context, inBuf []byte, format str
 
 	_log.Debug("START: requestID", requestID)
 
-	if s.storage == nil {
-		return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "Empty API Service", []interface{}{s.storage}).PrintfError()
+	if s.storageMap == nil {
+		return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "Empty API Service", []interface{}{s.storageMap}).PrintfError()
 	}
 
 	err = s.unmarshal(requestID, inBuf, entityIn, "CreateEntityMeta: "+entityIn.Name, format)

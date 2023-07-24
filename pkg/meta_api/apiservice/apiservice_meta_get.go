@@ -23,8 +23,8 @@ func (s *Service) GetEntityMeta(ctx context.Context, entityName, format string) 
 
 	_log.Debug("START: requestID, entityName", requestID, entityName)
 
-	if s.storage == nil {
-		return exists, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "Empty API Service", []interface{}{s.storage}).PrintfError()
+	if s.storageMap == nil {
+		return exists, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "Empty API Service", []interface{}{s.storageMap}).PrintfError()
 	}
 
 	entity = s.GetEntity(entityName)

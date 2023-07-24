@@ -17,7 +17,7 @@ import (
 
 // getAssociation извлечь данные в struct - FK 1:M
 func (s *Service) getAssociation(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, row *_meta.Object, associationField *_meta.Field, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, cascadeUp int, cascadeDown int) (exists bool, rowAssociation *_meta.Object, keyArgs []interface{}, err error) {
-	if s != nil && s.storage != nil && entity != nil && row != nil && associationField != nil {
+	if s != nil && s.storageMap != nil && entity != nil && row != nil && associationField != nil {
 
 		// Функция восстановления после паники в reflect
 		defer func() {
@@ -72,12 +72,12 @@ func (s *Service) getAssociation(ctx context.Context, requestID uint64, txExtern
 
 		return exists, rowAssociation, keyArgs, nil
 	}
-	return false, nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storage != nil && entity != nil && row != nil && associationField != nil {}", []interface{}{s, entity, row, associationField}).PrintfError()
+	return false, nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil && associationField != nil {}", []interface{}{s, entity, row, associationField}).PrintfError()
 }
 
 // processGetAssociation проверить наличие - FK M:1
 func (s *Service) processGetAssociation(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, row *_meta.Object, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
-	if s != nil && s.storage != nil && entity != nil && row != nil {
+	if s != nil && s.storageMap != nil && entity != nil && row != nil {
 
 		// Функция восстановления после паники в reflect
 		defer func() {
@@ -174,5 +174,5 @@ func (s *Service) processGetAssociation(ctx context.Context, requestID uint64, t
 
 		return nil
 	}
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storage != nil && entity != nil && row != nil {}", []interface{}{s, entity, row}).PrintfError()
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil {}", []interface{}{s, entity, row}).PrintfError()
 }

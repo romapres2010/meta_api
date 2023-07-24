@@ -22,8 +22,8 @@ func (s *Service) UpdateEntityMeta(ctx context.Context, inBuf []byte, entityName
 
 	_log.Debug("START: requestID, entityName", requestID, entityName)
 
-	if s.storage == nil {
-		return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "Empty API Service", []interface{}{s.storage}).PrintfError()
+	if s.storageMap == nil {
+		return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "Empty API Service", []interface{}{s.storageMap}).PrintfError()
 	}
 
 	err = s.unmarshal(requestID, inBuf, entityIn, "UpdateEntityMeta: "+entityIn.Name, format)

@@ -7,7 +7,6 @@ import (
 	"syscall"
 	"time"
 
-	_cfg "github.com/romapres2010/meta_api/pkg/app/config"
 	_err "github.com/romapres2010/meta_api/pkg/common/error"
 	_httplog "github.com/romapres2010/meta_api/pkg/common/httplog"
 	_httpserver "github.com/romapres2010/meta_api/pkg/common/httpserver"
@@ -15,11 +14,11 @@ import (
 	_log "github.com/romapres2010/meta_api/pkg/common/logger"
 	_wpservice "github.com/romapres2010/meta_api/pkg/common/workerpoolservice"
 
+	_cfg "github.com/romapres2010/meta_api/pkg/app/config"
+	httphandler "github.com/romapres2010/meta_api/pkg/app/httphandler"
 	apiservice "github.com/romapres2010/meta_api/pkg/meta_api/apiservice"
 	apicacheservice "github.com/romapres2010/meta_api/pkg/meta_api/cacheristretto"
 	apidbservice "github.com/romapres2010/meta_api/pkg/meta_api/storagedb"
-
-	httphandler "github.com/romapres2010/meta_api/pkg/app/httphandler"
 )
 
 // Daemon represent top level daemon
@@ -44,8 +43,8 @@ type Daemon struct {
 	wpService      *_wpservice.Service // сервис worker pool
 	wpServiceErrCh chan error          // канал ошибок для сервиса worker pool
 
-	apiDbService      *apidbservice.Service // реализация API сервиса
-	apiDbServiceErrCh chan error            // канал ошибок для API сервиса
+	apiDbStorage      *apidbservice.Service // реализация DB API сервиса
+	apiDbStorageErrCh chan error            // канал ошибок для DB API сервиса
 
 	apiService      *apiservice.Service // реализация API сервиса
 	apiServiceErrCh chan error          // канал ошибок для API сервиса
@@ -74,7 +73,7 @@ func New(ctx context.Context, cfg *_cfg.Config) (*Daemon, error) {
 		httpHandlerErrCh:     make(chan error, 1),
 		httpLoggerErrCh:      make(chan error, 1),
 		wpServiceErrCh:       make(chan error, 1),
-		apiDbServiceErrCh:    make(chan error, 1),
+		apiDbStorageErrCh:    make(chan error, 1),
 		apiServiceErrCh:      make(chan error, 1),
 		apiCacheServiceErrCh: make(chan error, 1),
 	}
@@ -97,10 +96,10 @@ func New(ctx context.Context, cfg *_cfg.Config) (*Daemon, error) {
 	}
 
 	// создаем сервис API PostgreSQL
-	if daemon.cfg.ApiDbServiceCfg != nil {
+	if daemon.cfg.ApiDbStorageCfg != nil {
 
 		// создаем сервис API DB storage
-		if daemon.apiDbService, err = apidbservice.New(daemon.ctx, daemon.apiDbServiceErrCh, daemon.cfg.ApiDbServiceCfg); err != nil {
+		if daemon.apiDbStorage, err = apidbservice.New(daemon.ctx, daemon.apiDbStorageErrCh, daemon.cfg.ApiDbStorageCfg); err != nil {
 			return nil, err
 		}
 
@@ -110,8 +109,16 @@ func New(ctx context.Context, cfg *_cfg.Config) (*Daemon, error) {
 		}
 
 		// создаем сервис API
-		if daemon.apiService, err = apiservice.New(daemon.ctx, daemon.apiServiceErrCh, daemon.cfg.ApiServiceCfg, daemon.apiDbService, daemon.apiCacheService, nil); err != nil {
+		//if daemon.apiService, err = apiservice.New(daemon.ctx, daemon.apiServiceErrCh, daemon.cfg.ApiServiceCfg, daemon.apiDbStorage, daemon.apiCacheService, nil); err != nil {
+		if daemon.apiService, err = apiservice.New(daemon.ctx, daemon.apiServiceErrCh, daemon.cfg.ApiServiceCfg, nil, daemon.apiCacheService, nil); err != nil {
 			return nil, err
+		} else {
+
+			// Регистрируем DB storage
+			if err = daemon.apiService.RegisterStorages(daemon.apiDbStorage.StorageServiceMap()); err != nil {
+				return nil, err
+			}
+
 		}
 
 	} else {
@@ -207,8 +214,8 @@ func (d *Daemon) Shutdown(hardShutdown bool, shutdownTimeout time.Duration) {
 	}
 
 	// Останавливаем API PostgreSQL сервис
-	if d.apiDbService != nil {
-		if myerr := d.apiDbService.Shutdown(); myerr != nil {
+	if d.apiDbStorage != nil {
+		if myerr := d.apiDbStorage.Shutdown(); myerr != nil {
 			_log.ErrorAsInfo(myerr) // дополнительно логируем результат
 		}
 	}

@@ -14,7 +14,7 @@ import (
 	_wpservice "github.com/romapres2010/meta_api/pkg/common/workerpoolservice"
 	apiservice "github.com/romapres2010/meta_api/pkg/meta_api/apiservice"
 	apicacheservice "github.com/romapres2010/meta_api/pkg/meta_api/cacheristretto"
-	apidbservice "github.com/romapres2010/meta_api/pkg/meta_api/storagedb"
+	apidbstorage "github.com/romapres2010/meta_api/pkg/meta_api/storagedb"
 
 	httphandler "github.com/romapres2010/meta_api/pkg/app/httphandler"
 )
@@ -77,7 +77,7 @@ type Config struct {
 
 	ApiServiceCfg      *apiservice.Config      `yaml:"api_service" json:"api_service"`       // конфигурация API сервиса
 	ApiCacheServiceCfg *apicacheservice.Config `yaml:"api_cache" json:"api_cache"`           // конфигурация API Cache сервиса
-	ApiDbServiceCfg    *apidbservice.Config    `yaml:"api_db_service" json:"api_db_service"` // конфигурация API сервиса БД
+	ApiDbStorageCfg    *apidbstorage.Config    `yaml:"api_db_storage" json:"api_db_storage"` // конфигурация API сервиса БД
 
 }
 

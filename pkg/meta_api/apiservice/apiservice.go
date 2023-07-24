@@ -2,6 +2,7 @@ package apiservice
 
 import (
 	"context"
+	"fmt"
 	"reflect"
 	"sync"
 
@@ -39,7 +40,7 @@ type QueryOptionConfig struct {
 	MultiRow         string `yaml:"multi_row" json:"multi_row"`                   // [multi_row] признак многострочной обработки
 }
 
-// Service represent a API service
+// Service represent API service
 type Service struct {
 	ctx    context.Context    // корневой контекст при инициации сервиса
 	cancel context.CancelFunc // функция закрытия глобального контекста
@@ -47,16 +48,16 @@ type Service struct {
 	errCh  chan<- error       // канал ошибок
 	stopCh chan struct{}      // канал подтверждения об успешном закрытии сервиса
 
-	meta      *_meta.Meta            // метаданные сервиса
-	storage   storage.StorageService // Сервис внешнего хранения данных
-	cache     cache.CacheService     // Сервис кеширования данных
-	validator *_validator.Validator  // Валидатор модели данных, настроенный по правилам
+	meta       *_meta.Meta                // метаданные сервиса
+	storageMap map[string]storage.Service // Сервисы внешнего хранения данных
+	cache      cache.CacheService         // Сервис кеширования данных
+	validator  *_validator.Validator      // Валидатор модели данных, настроенный по правилам
 
 	mx sync.RWMutex
 }
 
 // New returns a new Service
-func New(ctx context.Context, errCh chan<- error, cfg *Config, storage storage.StorageService, cache cache.CacheService, gMeta *_meta.Meta) (*Service, error) {
+func New(ctx context.Context, errCh chan<- error, cfg *Config, storageMap map[string]storage.Service, cache cache.CacheService, gMeta *_meta.Meta) (*Service, error) {
 	var err error
 	var requestID = _err.ERR_UNDEFINED_ID
 
@@ -66,9 +67,6 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config, storage storage.S
 		if cfg == nil {
 			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if cfg == nil {}").PrintfError()
 		}
-		if storage == nil {
-			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if storage == nil {}").PrintfError()
-		}
 		if cache == nil {
 			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if cache == nil {}").PrintfError()
 		}
@@ -76,12 +74,18 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config, storage storage.S
 
 	// Создаем новый сервис
 	service := &Service{
-		cfg:     cfg,
-		errCh:   errCh,
-		cache:   cache,
-		storage: storage,
-		stopCh:  make(chan struct{}, 1), // канал подтверждения об успешном закрытии сервиса
-		meta:    _meta.NewMeta(),
+		cfg:    cfg,
+		errCh:  errCh,
+		cache:  cache,
+		stopCh: make(chan struct{}, 1), // канал подтверждения об успешном закрытии сервиса
+		meta:   _meta.NewMeta(),
+	}
+
+	// storage могут регистрироваться позже
+	if storageMap != nil {
+		service.storageMap = storageMap
+	} else {
+		service.storageMap = make(map[string]storage.Service)
 	}
 
 	service.meta.Status = _meta.STATUS_ENABLED
@@ -129,6 +133,41 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config, storage storage.S
 	return service, nil
 }
 
+func (s *Service) getStorage(name string) (storage.Service, error) {
+	if s != nil && s.storageMap != nil && name != "" {
+		if db, ok := s.storageMap[name]; ok {
+			return db, nil
+		} else {
+			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Storage with name '%s' does not registered", name)).PrintfError()
+		}
+	}
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if s != nil && s.storageMap != nil && name != \"\" {}", []interface{}{s, name}).PrintfError()
+}
+
+func (s *Service) RegisterStorages(storageMap map[string]storage.Service) (err error) {
+	if s != nil && s.storageMap != nil && storageMap != nil {
+		for name, strg := range storageMap {
+			if err = s.RegisterStorage(name, strg); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if s != nil && s.storageMap != nil && storageMap != nil {}", []interface{}{s, storageMap}).PrintfError()
+}
+
+func (s *Service) RegisterStorage(name string, storage storage.Service) (err error) {
+	if s != nil && s.storageMap != nil && storage != nil {
+		if _, ok := s.storageMap[name]; ok {
+			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Storage with name '%s' already exists", name))
+		} else {
+			s.storageMap[name] = storage
+		}
+		return nil
+	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if s != nil && s.storageMap != nil && storage != nil {}", []interface{}{s, storage}).PrintfError()
+}
+
 func (s *Service) InitValidator() (err error) {
 	if s != nil {
 		_log.Info("START: Configure validator")
@@ -151,17 +190,6 @@ func (s *Service) initValidatorUnsafe() (err error) {
 
 			// Настроим правила валидации для каждой сущности - настраивать нужно на динамически созданные структуры
 			for _, entity := range s.meta.Entities {
-				//rules, entType := entity.ValidationRulesType()
-				//s.validator.RegisterValidationRules(rules, entType)
-
-				// Настраивать нужно на динамически созданные структуры
-				//var rowPtr interface{}
-				//if _, rowPtr, _, err = entity.NewStructPtr(nil, entity.DefTypeCacheKey()); err != nil {
-				//	return nil
-				//}
-				//row := reflect.ValueOf(rowPtr).Elem().Interface() // собственно структура
-				//rules := entity.ValidationRules()
-				//s.validator.RegisterValidationRules(rules, row)
 
 				_, row, err := entity.NewStruct(nil, entity.DefTypeCacheKey())
 				if err != nil {
@@ -290,6 +318,6 @@ func (s *Service) Shutdown() (err error) {
 
 	defer s.cancel() // закрываем контекст
 
-	_log.Info("API service shutdown successfully")
+	_log.Info("Meta API service shutdown successfully")
 	return
 }

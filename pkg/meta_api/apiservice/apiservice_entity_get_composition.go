@@ -17,7 +17,7 @@ import (
 
 // getComposition извлечь данные в struct - FK 1:M
 func (s *Service) getComposition(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, row *_meta.Object, compositionField *_meta.Field, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, cascadeUp int, cascadeDown int) (exists bool, rowsComposition *_meta.Object, keyArgs []interface{}, err error) {
-	if s != nil && s.storage != nil && entity != nil && row != nil && compositionField != nil {
+	if s != nil && s.storageMap != nil && entity != nil && row != nil && compositionField != nil {
 
 		// Функция восстановления после паники в reflect
 		defer func() {
@@ -73,12 +73,12 @@ func (s *Service) getComposition(ctx context.Context, requestID uint64, txExtern
 
 		return exists, rowsComposition, keyArgs, nil
 	}
-	return false, nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storage != nil && entity != nil && row != nil && compositionField != nil {}", []interface{}{s, entity, row, compositionField}).PrintfError()
+	return false, nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil && compositionField != nil {}", []interface{}{s, entity, row, compositionField}).PrintfError()
 }
 
 // processGetComposition проверить наличие - FK 1:M
 func (s *Service) processGetComposition(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, row *_meta.Object, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
-	if s != nil && s.storage != nil && entity != nil && row != nil {
+	if s != nil && s.storageMap != nil && entity != nil && row != nil {
 
 		// Функция восстановления после паники в reflect
 		defer func() {
@@ -221,5 +221,5 @@ func (s *Service) processGetComposition(ctx context.Context, requestID uint64, t
 
 		return nil
 	}
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storage != nil && entity != nil && row != nil {}", []interface{}{s, entity, row}).PrintfError()
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil {}", []interface{}{s, entity, row}).PrintfError()
 }

@@ -1,6 +1,7 @@
 {
     "status": "ENABLED",
     "name": "AssetClass",
+    "storage_name": "Msutoir",
     "inherit_from": "HierarchicalNamedEntity",
     "skip_cache": true,
     "alias": {

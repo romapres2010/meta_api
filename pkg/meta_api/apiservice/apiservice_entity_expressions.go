@@ -13,7 +13,7 @@ import (
 
 // processFieldsExpressions выполнить расчет полей
 func (s *Service) processFieldsExpressions(requestID uint64, entity *_meta.Entity, rowIn *_meta.Object, rowOut *_meta.Object, action _meta.ExprAction, mess *_mes.Messages) (err error) {
-	if s != nil && s.storage != nil && entity != nil && rowOut != nil {
+	if s != nil && s.storageMap != nil && entity != nil && rowOut != nil {
 
 		tic := time.Now()
 		restrict := len(rowOut.Fields) > 0
@@ -85,13 +85,13 @@ func (s *Service) processFieldsExpressions(requestID uint64, entity *_meta.Entit
 		}
 		return nil
 	}
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storage != nil && entity != nil && rowOut != nil {}", []interface{}{s, entity, rowOut}).PrintfError()
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && rowOut != nil {}", []interface{}{s, entity, rowOut}).PrintfError()
 }
 
 //
 //// processFieldsExpressionsPtr выполнить расчет полей
 //func (s *Service) processFieldsExpressionsPtr(requestID uint64, entity *_meta.Entity, outFields _meta.FieldsMap, rowInPtr interface{}, rowOutPtr interface{}, action _meta.ExprAction, mess *_mes.Messages) (err error) {
-//	if s != nil && s.storage != nil && entity != nil && rowOutPtr != nil {
+//	if s != nil && s.storageMap != nil && entity != nil && rowOutPtr != nil {
 //
 //		tic := time.Now()
 //
@@ -150,5 +150,5 @@ func (s *Service) processFieldsExpressions(requestID uint64, entity *_meta.Entit
 //		}
 //		return nil
 //	}
-//	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storage != nil && entity != nil && rowOutPtr != nil {}", []interface{}{s, entity, rowOutPtr}).PrintfError()
+//	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && rowOutPtr != nil {}", []interface{}{s, entity, rowOutPtr}).PrintfError()
 //}
