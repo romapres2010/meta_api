@@ -54,6 +54,26 @@ type Field struct {
 	indexMap    map[reflect.Type][]int // Одно и то же поле может иметь разный индекс в структурах с разным составом полей
 }
 
+func (entity *Entity) newField(name string, fromField *Field) (field *Field, err error) {
+	if entity != nil {
+
+		field = &Field{
+			Status: STATUS_ENABLED,
+			Order:  len(entity.Fields) + 1,
+			Name:   name,
+		}
+
+		// Скопировать характеристики с поля
+		if fromField != nil {
+			return field, field.copyFrom(fromField)
+		}
+
+		return field, nil
+	}
+
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if entity != nil {}", []interface{}{entity}).PrintfError()
+}
+
 func (field *Field) init(entity *Entity) (err error) {
 	if field != nil && entity != nil {
 		field.entity = entity
@@ -83,11 +103,11 @@ func (field *Field) init(entity *Entity) (err error) {
 		// TODO - если не указан tag db, заполнять из db_name?
 		return nil
 	}
-	return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("field '%s' - empty Entity", field.Name))
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if field != nil && entity != nil {}", []interface{}{field, entity}).PrintfError()
 }
 
 func (field *Field) copyFromName(fieldName string) (err error) {
-	if field.entity != nil {
+	if field != nil && field.entity != nil && fieldName != "" {
 
 		if fieldName != "" {
 			fromFieldNameSplit := strings.Split(fieldName, ".")
@@ -104,84 +124,53 @@ func (field *Field) copyFromName(fieldName string) (err error) {
 			}
 
 			// Найти поле
-			fromField := fromEntity.fieldByNameUnsafe(fromFieldNameSplit[1])
-			if fromField == nil {
+			if fromField := fromEntity.fieldByNameUnsafe(fromFieldNameSplit[1]); fromField == nil {
 				return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' - 'copy_from'='%s' 'FieldName'='%s' was not found", field.entity.Name, field.Name, fieldName, fromFieldNameSplit[1]))
+			} else {
+				return field.copyFrom(fromField)
 			}
-
-			return field.copyFrom(fromField)
-			//if fromField.Status != STATUS_ENABLED {
-			//    return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' - 'copy_from'='%s' 'FieldName'='%s' has not incorrect status='%s'", field.entity.Name, field.Name, fieldName, fromFieldNameSplit[1], fromField.Status))
-			//}
-			//
-			////field.Required = fromField.Required
-			////field.KeyType = fromField.KeyType
-			////field.Modify = fromField.Modify
-			//
-			//if field.InternalType == "" {
-			//    field.InternalType = fromField.InternalType
-			//}
-			//
-			//if field.Format == "" {
-			//    field.Format = fromField.Format
-			//}
-			//
-			//if field.ValidateRule == "" {
-			//    field.ValidateRule = fromField.ValidateRule
-			//}
-			//
-			//field.Alias.copyFrom(fromField.Alias, false)
-			//
-			//field.DbStorage.copyFrom(fromField.DbStorage, false)
-			//
-			//field.Tag.copyFrom(fromField.Tag, false)
-			//
-			//if field.Exprs == nil {
-			//    field.Exprs = fromField.Exprs
-			//}
 		}
-
 		return nil
 	}
-	return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("field '%s' - empty Entity", field.Name))
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if field != nil && field.entity != nil && fieldName != \"\" {}", []interface{}{field, fieldName}).PrintfError()
 }
 
-func (field *Field) copyFrom(fromField *Field) (err error) {
-	if field.entity != nil && fromField != nil {
+func (field *Field) copyFrom(from *Field) (err error) {
+	if field != nil && field.entity != nil && from != nil {
 
-		if fromField.Status != STATUS_ENABLED {
-			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' - 'copy_from.FieldName'='%s' has not incorrect status='%s'", field.entity.Name, field.Name, fromField.Name, fromField.Status))
+		if from.Status != STATUS_ENABLED {
+			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' - 'copy_from.FieldName'='%s' has not incorrect status='%s'", field.entity.Name, field.Name, from.Name, from.Status))
 		}
 
-		//field.Required = fromField.Required
-		//field.KeyType = fromField.KeyType
-		//field.Modify = fromField.Modify
+		//field.Required = from.Required
+		//field.KeyType = from.KeyType
+		//field.Modify = from.Modify
 
 		if field.InternalType == "" {
-			field.InternalType = fromField.InternalType
+			field.InternalType = from.InternalType
 		}
 
 		if field.Format == "" {
-			field.Format = fromField.Format
+			field.Format = from.Format
 		}
 
 		if field.ValidateRule == "" {
-			field.ValidateRule = fromField.ValidateRule
+			field.ValidateRule = from.ValidateRule
 		}
 
-		field.Alias.copyFrom(fromField.Alias, false)
+		field.Alias.copyFrom(from.Alias, false)
 
-		field.DbStorage.copyFrom(fromField.DbStorage, false)
+		field.DbStorage.copyFrom(from.DbStorage, false)
 
-		field.Tag.copyFrom(fromField.Tag, false)
+		field.Tag.copyFrom(from.Tag, false)
 
 		if field.Exprs == nil {
-			field.Exprs = fromField.Exprs
+			field.Exprs = from.Exprs
 		}
 
 		return nil
 	}
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if field.entity != nil && fromField != nil {}", []interface{}{field, fromField}).PrintfError()
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if field != nil && field.entity != nil && from != nil {}", []interface{}{field, from}).PrintfError()
 }
 
 func (field *Field) initExpr() (err error) {
