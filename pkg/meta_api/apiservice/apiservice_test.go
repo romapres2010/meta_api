@@ -147,7 +147,7 @@ var apiService *Service // реализация API сервиса
 
 func initApiService(configFile string) error {
 	var err error
-	var apiDbService *apidbservice.Service         // реализация API сервиса
+	var apiDbStorage *apidbservice.Service         // реализация API сервиса
 	var apiDbServiceErrCh = make(chan error, 1)    // канал ошибок для API сервиса
 	var apiServiceErrCh = make(chan error, 1)      // канал ошибок для API сервиса
 	var apiCacheService *apicacheservice.Service   // реализация API cache сервиса
@@ -178,7 +178,7 @@ func initApiService(configFile string) error {
 	ctx, _ := context.WithCancel(context.Background())
 
 	// создаем сервис API DB storage
-	if apiDbService, err = apidbservice.New(ctx, apiDbServiceErrCh, globalCfg.ApiDbServiceCfg); err != nil {
+	if apiDbStorage, err = apidbservice.New(ctx, apiDbServiceErrCh, globalCfg.ApiDbServiceCfg); err != nil {
 		return err
 	}
 	// создаем сервис API Cache
@@ -186,12 +186,17 @@ func initApiService(configFile string) error {
 		return err
 	}
 	//// создаем сервис API
-	//if apiService, err = New(ctx, apiServiceErrCh, globalCfg.ApiServiceCfg, apiDbService, apiCacheService, model.GlobalMeta()); err != nil {
+	//if apiService, err = New(ctx, apiServiceErrCh, globalCfg.ApiServiceCfg, apiDbStorage, apiCacheService, model.GlobalMeta()); err != nil {
 	//   return err
 	//}
 	// создаем сервис API
-	if apiService, err = New(ctx, apiServiceErrCh, globalCfg.ApiServiceCfg, apiDbService, apiCacheService, nil); err != nil {
+	if apiService, err = New(ctx, apiServiceErrCh, globalCfg.ApiServiceCfg, nil, apiCacheService, nil); err != nil {
 		return err
+	} else {
+		// Регистрируем DB storage
+		if err = apiService.RegisterStorages(apiDbStorage.StorageServiceMap()); err != nil {
+			return err
+		}
 	}
 	return nil
 }

@@ -278,6 +278,22 @@ api_service:
         db_order: "[db_order]"                      # [db_order] последовательность сортировки строк в ответе
         validate: "[validate]"                      # [validate] проверка данных
         multi_row: "[multi_row]"                    # [multi_row] признак многострочной обработки
+    meta_config:
+        global_file: /app/defcfg/meta/global_meta.yaml   # глобальное имя файл с описанием meta, каждая сущность россыпью в каталоге
+        global_dir: /app/defcfg/meta                     # каталог с файлами meta
+        db:
+            name: meta                  # имя подключения
+            host: srvk01.borlas.ru      # host БД
+            port: "5432"                # порт листенера БД
+            dbname: meta     	        # имя БД
+            ssl_mode: disable           # режим SSL
+            user: meta                  # пользователь для подключения к БД
+            pass: meta                  # пароль пользователя
+            conn_max_lifetime: 1000ms   # время жизни подключения в миллисекундах
+            max_open_conns: 16          # максимальное количество открытых подключений
+            max_idle_conns: 8           # максимальное количество простаивающих подключений
+            driver_name: pgx            # имя драйвера "postgres" | "pgx" | "godror"
+
 #    storages:
 #        Utce:
 #            status: ENABLED
