@@ -59,6 +59,7 @@
             },
             "expressions": [
                 {
+                    "status": "ENABLED",
                     "name": "NewUUID",
                     "type": "Calculate",
                     "action": "PUT",

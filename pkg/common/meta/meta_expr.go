@@ -38,21 +38,102 @@ const (
 
 type Exprs []*Expr
 
+func (exs *Exprs) copyFrom(exsFrom Exprs, overwrite bool) {
+	if exsFrom != nil {
+
+		if overwrite {
+			// Удалить все существующие и записать сверху
+			exsTo := make(Exprs, 0, len(exsFrom))
+
+			for _, exFrom := range exsFrom {
+				if exFrom != nil {
+					exTo := &Expr{}
+					exTo.copyFrom(exFrom, true)
+					exsTo = append(exsTo, exTo)
+				}
+			}
+
+			// TODO - дублирование при повторной инициации
+			*(exs) = exsTo
+		} else {
+			// Дописать новые
+			for _, exFrom := range exsFrom {
+				if exFrom != nil {
+					exTo := &Expr{}
+					exTo.copyFrom(exFrom, true)
+					*(exs) = append(*(exs), exTo)
+				}
+			}
+		}
+	}
+}
+
 // Expr - вычисляемое выражение
 type Expr struct {
+	Status     string     `yaml:"status" json:"status" xml:"status"`                               // Статус поля ENABLED, DEPRECATED, ...
 	Name       string     `yaml:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`       // Имя выражения
 	Type       ExprType   `yaml:"type,omitempty" json:"type,omitempty" xml:"type,omitempty"`       // Тип выражения
 	Action     ExprAction `yaml:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"` // В каких условиях срабатывает выражение
 	Code       string     `yaml:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`       // Текст выражения
 	FieldsName []string   `yaml:"fields,omitempty" json:"fields,omitempty" xml:"fields,omitempty"` // Поля сущности, участвующие в выражении
 
-	Fields       Fields    `yaml:"-" json:"-" xml:"-"` // Поля выражения, после разбора
-	FieldsMap    FieldsMap `yaml:"-" json:"-" xml:"-"` // Поля выражения, после разбора для быстрого поиска
-	FieldsString string    `yaml:"-" json:"-" xml:"-"` // Сформатированный список полей выражения
-	Field        *Field    `yaml:"-" json:"-" xml:"-"` // Поле к которой относится выражение
-	Entity       *Entity   `yaml:"-" json:"-" xml:"-"` // Сущность поля к которой относится выражение
+	entity       *Entity     // Сущность поля к которой относится выражение
+	field        *Field      // Поле к которой относится выражение
+	fields       Fields      // Поля выражения, после разбора
+	fieldsMap    FieldsMap   // Поля выражения, после разбора для быстрого поиска
+	fieldsString string      // Форматированный список полей выражения для вывода в логи и ошибки
+	isInit       bool        // признак, что инициация успешная
+	program      *vm.Program // Скомпилированное выражение
+}
 
-	program *vm.Program // Скомпилированное выражение
+func (ex *Expr) copyFrom(from *Expr, overwrite bool) {
+	if from != nil {
+		if ex.Status == "" || overwrite {
+			ex.Status = from.Status
+		}
+
+		if ex.Name == "" || overwrite {
+			ex.Name = from.Name
+		}
+
+		if ex.Type == "" || overwrite {
+			ex.Type = from.Type
+		}
+
+		if ex.Action == "" || overwrite {
+			ex.Action = from.Action
+		}
+
+		if ex.Code == "" || overwrite {
+			ex.Code = from.Code
+		}
+
+		if len(ex.FieldsName) == 0 || overwrite {
+			ex.FieldsName = from.FieldsName
+		}
+
+		//ex.entity = nil
+		ex.field = nil
+		ex.fields = nil
+		ex.fieldsMap = nil
+		ex.fieldsString = ""
+		ex.program = nil
+		ex.isInit = false // требуется инициация
+	}
+}
+
+func (ex *Expr) Entity() *Entity {
+	if ex != nil {
+		return ex.entity
+	}
+	return nil
+}
+
+func (ex *Expr) Field() *Field {
+	if ex != nil {
+		return ex.field
+	}
+	return nil
 }
 
 func nullString() null.String {
@@ -106,24 +187,36 @@ func ptrUUID(uuidValFrom *uuid.UUID) *uuid.UUID {
 	}
 }
 
-func (ex *Expr) init() (err error) {
-	if ex.Entity != nil {
+func (ex *Expr) init(entity *Entity, field *Field) (err error) {
+	if entity != nil {
+
+		ex.entity = entity // TODO - определить место присвоения
 
 		var baseFieldName string
-		if ex.Field != nil {
-			baseFieldName = ex.Field.Name // Выражение может быть привязано к сущности в целом
+
+		if ex.Name == "" {
+			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Expression '%s' - empty 'name'", ex.entity.Name, ex.Name))
+		}
+
+		if ex.Status == "" {
+			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Expression '%s' - empty 'status'", ex.entity.Name, ex.Name))
+		}
+
+		if field != nil {
+			ex.field = field
+			baseFieldName = field.Name // Выражение может быть привязано к сущности в целом
 		}
 
 		if ex.Type != EXPR_CALCULATE && ex.Type != EXPR_VALIDATE && ex.Type != EXPR_FILTER && ex.Type != EXPR_COPY {
-			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - incorrect 'type' '%s'", ex.Entity.Name, baseFieldName, ex.Name, ex.Type))
+			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - incorrect 'type' '%s'", ex.entity.Name, baseFieldName, ex.Name, ex.Type))
 		}
 
 		if ex.Action != EXPR_ACTION_ALL && ex.Action != EXPR_ACTION_GET && ex.Action != EXPR_ACTION_POST_GET && ex.Action != EXPR_ACTION_INSIDE_GET && ex.Action != EXPR_ACTION_PUT && ex.Action != EXPR_ACTION_PRE_PUT && ex.Action != EXPR_ACTION_POST_PUT {
-			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - incorrect 'action' '%s'", ex.Entity.Name, baseFieldName, ex.Name, ex.Action))
+			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - incorrect 'action' '%s'", ex.entity.Name, baseFieldName, ex.Name, ex.Action))
 		}
 
 		if ex.Code == "" {
-			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("field '%s' field '%s' Expression ['%s'] - code", ex.Entity.Name, baseFieldName, ex.Name))
+			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("field '%s' field '%s' Expression ['%s'] - code", ex.entity.Name, baseFieldName, ex.Name))
 		}
 
 		if ex.Name == "" {
@@ -131,6 +224,8 @@ func (ex *Expr) init() (err error) {
 		}
 
 		if ex.Code != "-" { // Не требуется настраивать компилятор
+
+			// TODO - вынести все глобальные опции отдельно
 			TimeNow := expr.Function(
 				"TimeNow",
 				func(params ...any) (any, error) {
@@ -159,7 +254,7 @@ func (ex *Expr) init() (err error) {
 				"PtrUUID",
 				func(params ...any) (any, error) {
 					if val, ok := params[0].(*uuid.UUID); !ok {
-						return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - computation error - incorrect argument type, recieved '%s', expected '%s'", ex.Entity.Name, baseFieldName, ex.Name, reflect.ValueOf(params[0]).Type().String(), reflect.TypeOf((*uuid.UUID)(nil)).String())).PrintfError()
+						return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - computation error - incorrect argument type, recieved '%s', expected '%s'", ex.entity.Name, baseFieldName, ex.Name, reflect.ValueOf(params[0]).Type().String(), reflect.TypeOf((*uuid.UUID)(nil)).String())).PrintfError()
 					} else {
 						return ptrUUID(val), nil
 					}
@@ -187,7 +282,7 @@ func (ex *Expr) init() (err error) {
 				"StringFrom",
 				func(params ...any) (any, error) {
 					if val, ok := params[0].(string); !ok {
-						return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - computation error - incorrect argument type, recieved '%s', expected '%s'", ex.Entity.Name, baseFieldName, ex.Name, reflect.ValueOf(params[0]).Type().String(), reflect.TypeOf((*string)(nil)).Elem().String())).PrintfError()
+						return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - computation error - incorrect argument type, recieved '%s', expected '%s'", ex.entity.Name, baseFieldName, ex.Name, reflect.ValueOf(params[0]).Type().String(), reflect.TypeOf((*string)(nil)).Elem().String())).PrintfError()
 					} else {
 						return null.StringFrom(val), nil
 					}
@@ -207,7 +302,7 @@ func (ex *Expr) init() (err error) {
 				"FloatFrom",
 				func(params ...any) (any, error) {
 					if val, ok := params[0].(float64); !ok {
-						return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - computation error - incorrect argument type, recieved '%s', expected '%s'", ex.Entity.Name, baseFieldName, ex.Name, reflect.ValueOf(params[0]).Type().String(), reflect.TypeOf((*float64)(nil)).Elem().String())).PrintfError()
+						return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - computation error - incorrect argument type, recieved '%s', expected '%s'", ex.entity.Name, baseFieldName, ex.Name, reflect.ValueOf(params[0]).Type().String(), reflect.TypeOf((*float64)(nil)).Elem().String())).PrintfError()
 					} else {
 						return null.FloatFrom(val), nil
 					}
@@ -227,7 +322,7 @@ func (ex *Expr) init() (err error) {
 				"BoolFrom",
 				func(params ...any) (any, error) {
 					if val, ok := params[0].(bool); !ok {
-						return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - computation error - incorrect argument type, recieved '%s', expected '%s'", ex.Entity.Name, baseFieldName, ex.Name, reflect.ValueOf(params[0]).Type().String(), reflect.TypeOf((*bool)(nil)).Elem().String())).PrintfError()
+						return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - computation error - incorrect argument type, recieved '%s', expected '%s'", ex.entity.Name, baseFieldName, ex.Name, reflect.ValueOf(params[0]).Type().String(), reflect.TypeOf((*bool)(nil)).Elem().String())).PrintfError()
 					} else {
 						return null.BoolFrom(val), nil
 					}
@@ -247,7 +342,7 @@ func (ex *Expr) init() (err error) {
 				"IntFrom",
 				func(params ...any) (any, error) {
 					if val, ok := params[0].(int64); !ok {
-						return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - computation error - incorrect argument type, recieved '%s', expected '%s'", ex.Entity.Name, baseFieldName, ex.Name, reflect.ValueOf(params[0]).Type().String(), reflect.TypeOf((*int64)(nil)).Elem().String())).PrintfError()
+						return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - computation error - incorrect argument type, recieved '%s', expected '%s'", ex.entity.Name, baseFieldName, ex.Name, reflect.ValueOf(params[0]).Type().String(), reflect.TypeOf((*int64)(nil)).Elem().String())).PrintfError()
 					} else {
 						return null.IntFrom(val), nil
 					}
@@ -267,7 +362,7 @@ func (ex *Expr) init() (err error) {
 				"TimeFrom",
 				func(params ...any) (any, error) {
 					if val, ok := params[0].(time.Time); !ok {
-						return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - computation error - incorrect argument type, recieved '%s', expected '%s'", ex.Entity.Name, baseFieldName, ex.Name, reflect.ValueOf(params[0]).Type().String(), reflect.TypeOf((*time.Time)(nil)).Elem().String())).PrintfError()
+						return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - computation error - incorrect argument type, recieved '%s', expected '%s'", ex.entity.Name, baseFieldName, ex.Name, reflect.ValueOf(params[0]).Type().String(), reflect.TypeOf((*time.Time)(nil)).Elem().String())).PrintfError()
 					} else {
 						return null.TimeFrom(val), nil
 					}
@@ -293,46 +388,54 @@ func (ex *Expr) init() (err error) {
 				NullTime,
 				TimeFrom,
 			}
+			// TODO - вынести все глобальные опции отдельно
 
 			if ex.program, err = expr.Compile(ex.Code, options...); err != nil {
-				return _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - compilation error", ex.Entity.Name, baseFieldName, ex.Name)).PrintfError()
+				return _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - compilation error", ex.entity.Name, baseFieldName, ex.Name)).PrintfError()
 			}
 		}
 
 		if len(ex.FieldsName) > 0 {
-			ex.FieldsMap = make(FieldsMap, len(ex.FieldsName))
-			ex.Fields = make(Fields, 0, len(ex.FieldsName))
+			ex.fieldsMap = make(FieldsMap, len(ex.FieldsName))
+			ex.fields = make(Fields, 0, len(ex.FieldsName))
 
 			for _, fieldName := range ex.FieldsName {
-				if field := ex.Entity.fieldByNameUnsafe(fieldName); field != nil {
+				if exField := ex.entity.fieldByNameUnsafe(fieldName); exField != nil {
 
-					if field.Status != STATUS_ENABLED {
-						return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - field '%s' must be enabled", ex.Entity.Name, baseFieldName, ex.Name, fieldName))
+					if exField.Status != STATUS_ENABLED {
+						return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - field '%s' must be enabled", ex.entity.Name, baseFieldName, ex.Name, fieldName))
 					}
 
-					if _, ok := ex.FieldsMap[field.Name]; ok {
-						return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s']  - duplicate field '%s'", ex.Entity.Name, baseFieldName, ex.Name, fieldName))
+					if _, ok := ex.fieldsMap[exField.Name]; ok {
+						return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s']  - duplicate field '%s'", ex.entity.Name, baseFieldName, ex.Name, fieldName))
 					} else {
-						ex.FieldsMap[field.Name] = field
+						ex.fieldsMap[exField.Name] = exField
 					}
 
-					ex.Fields = append(ex.Fields, field)
-					ex.FieldsString = ex.FieldsString + ", " + fieldName + "(" + field.InternalType + ")"
+					ex.fields = append(ex.fields, exField)
+					ex.fieldsString = ex.fieldsString + ", " + fieldName + "(" + exField.InternalType + ")"
 
 				} else {
-					return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - field '%s' not found", ex.Entity.Name, baseFieldName, ex.Name, fieldName))
+					return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - field '%s' not found", ex.entity.Name, baseFieldName, ex.Name, fieldName))
 				}
-				ex.FieldsString = strings.TrimLeft(ex.FieldsString, ", ")
+				ex.fieldsString = strings.TrimLeft(ex.fieldsString, ", ")
 			}
 		}
 
+		ex.isInit = true
+
 		return nil
 	}
-	return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("expression - empty Entity or field"))
+	return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Expression '%s' - empty Entity or field", ex.Name))
 }
 
 func (ex *Expr) Run(externalId uint64, env interface{}) (interface{}, error) {
-	if ex != nil && ex.Entity != nil && ex.program != nil {
+	if ex != nil && ex.entity != nil && ex.program != nil {
+
+		if !ex.isInit {
+			return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] was not init", ex.entity.Name, ex.field.Name, ex.Name))
+		}
+
 		//tic := time.Now()
 		if output, err := expr.Run(ex.program, env); err != nil {
 			return nil, _err.WithCauseTyped(_err.ERR_EXPR_COMMON_ERROR, externalId, err).PrintfInfo()
@@ -345,26 +448,30 @@ func (ex *Expr) Run(externalId uint64, env interface{}) (interface{}, error) {
 }
 
 func (ex *Expr) Calculate(externalId uint64, row *Object) (output interface{}, err error) {
-	if ex != nil && ex.Entity != nil && ex.program != nil && row != nil && row.ReflectValue.IsValid() {
+	if ex != nil && ex.entity != nil && ex.program != nil && row != nil && row.ReflectValue.IsValid() {
+
+		if !ex.isInit {
+			return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] was not init", ex.entity.Name, ex.field.Name, ex.Name))
+		}
 
 		// На вход получаем только указатели на struct
 		if row.ReflectValue.Kind() != reflect.Ptr || reflect.Indirect(row.ReflectValue).Kind() != reflect.Struct {
 			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "row.Value must to be pointer to struct", []interface{}{row.ReflectValue.Kind().String(), reflect.Indirect(row.ReflectValue).Kind().String()}).PrintfError()
 		}
 
-		if ex.Field == nil {
-			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' Expression ['%s'] - empty field pointer", ex.Entity.Name, ex.Name))
+		if ex.field == nil {
+			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' Expression ['%s'] - empty field pointer", ex.entity.Name, ex.Name))
 		}
 
 		if ex.Type != EXPR_CALCULATE {
-			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - incorrect 'type' '%s'. Must be 'Calculate'", ex.Entity.Name, ex.Field.Name, ex.Name, ex.Type))
+			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - incorrect 'type' '%s'. Must be 'Calculate'", ex.entity.Name, ex.field.Name, ex.Name, ex.Type))
 		}
 
 		env := make(map[string]interface{})
 
 		// Сформируем набор значений полей для вычисления
-		for _, exprField := range ex.Fields {
-			if exprFieldValue, err := ex.Entity.FieldValue(exprField, row); err != nil {
+		for _, exprField := range ex.fields {
+			if exprFieldValue, err := ex.entity.FieldValue(exprField, row); err != nil {
 				return nil, err
 			} else {
 				// В выражении может быть указано не имя поля, а его таг 'expr'
@@ -378,11 +485,11 @@ func (ex *Expr) Calculate(externalId uint64, row *Object) (output interface{}, e
 		}
 
 		if output == nil {
-			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - empty calculation result, fields ['%s'], values ['%s']", ex.Entity.Name, ex.Field.Name, ex.Name, strings.Join(ex.FieldsName, "','"), ArgsMapToStrings("','", env)))
+			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - empty calculation result, fields ['%s'], values ['%s']", ex.entity.Name, ex.field.Name, ex.Name, strings.Join(ex.FieldsName, "','"), ArgsMapToStrings("','", env)))
 		}
 
 		// Установим поле по результатам расчета
-		if err = ex.Entity.SetFieldValue(ex.Field, row, reflect.ValueOf(output)); err != nil {
+		if err = ex.entity.SetFieldValue(ex.field, row, reflect.ValueOf(output)); err != nil {
 			return nil, err
 		}
 
@@ -393,7 +500,7 @@ func (ex *Expr) Calculate(externalId uint64, row *Object) (output interface{}, e
 }
 
 func (ex *Expr) Copy(externalId uint64, rowIn *Object, rowOut *Object) (output interface{}, err error) {
-	if ex != nil && ex.Entity != nil && ex.program != nil && rowIn != nil && rowIn.ReflectValue.IsValid() && rowOut != nil && rowOut.ReflectValue.IsValid() {
+	if ex != nil && ex.entity != nil && ex.program != nil && rowIn != nil && rowIn.ReflectValue.IsValid() && rowOut != nil && rowOut.ReflectValue.IsValid() {
 
 		// На вход получаем только указатели на struct
 		if rowIn.ReflectValue.Kind() != reflect.Ptr || reflect.Indirect(rowIn.ReflectValue).Kind() != reflect.Struct {
@@ -405,19 +512,19 @@ func (ex *Expr) Copy(externalId uint64, rowIn *Object, rowOut *Object) (output i
 			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "rowOut.Value must to be pointer to struct", []interface{}{rowOut.ReflectValue.Kind().String(), reflect.Indirect(rowOut.ReflectValue).Kind().String()}).PrintfError()
 		}
 
-		if ex.Field == nil {
-			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' Expression ['%s'] - empty field pointer", ex.Entity.Name, ex.Name))
+		if ex.field == nil {
+			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' Expression ['%s'] - empty field pointer", ex.entity.Name, ex.Name))
 		}
 
 		if ex.Type != EXPR_COPY {
-			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - incorrect 'type' '%s'. Must be 'Copy'", ex.Entity.Name, ex.Field.Name, ex.Name, ex.Type))
+			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - incorrect 'type' '%s'. Must be 'Copy'", ex.entity.Name, ex.field.Name, ex.Name, ex.Type))
 		}
 
 		env := make(map[string]interface{})
 
 		// Сформируем набор значений полей для вычисления из исходной структуры
-		for _, exprField := range ex.Fields {
-			if exprFieldValue, err := ex.Entity.FieldValue(exprField, rowIn); err != nil {
+		for _, exprField := range ex.fields {
+			if exprFieldValue, err := ex.entity.FieldValue(exprField, rowIn); err != nil {
 				return nil, err
 			} else {
 				// В выражении может быть указано не имя поля, а его таг 'expr'
@@ -431,7 +538,7 @@ func (ex *Expr) Copy(externalId uint64, rowIn *Object, rowOut *Object) (output i
 		}
 
 		// Установим поле по результатам расчета
-		if err = ex.Entity.SetFieldValue(ex.Field, rowOut, reflect.Indirect(reflect.ValueOf(output))); err != nil {
+		if err = ex.entity.SetFieldValue(ex.field, rowOut, reflect.Indirect(reflect.ValueOf(output))); err != nil {
 			return nil, err
 		}
 
@@ -442,26 +549,26 @@ func (ex *Expr) Copy(externalId uint64, rowIn *Object, rowOut *Object) (output i
 }
 
 func (ex *Expr) CalculatePtr(externalId uint64, structPtrOutValue reflect.Value) (output interface{}, err error) {
-	if ex != nil && ex.Entity != nil && ex.program != nil && structPtrOutValue.IsValid() {
+	if ex != nil && ex.entity != nil && ex.program != nil && structPtrOutValue.IsValid() {
 
 		// На вход получаем только указатели на struct
 		if structPtrOutValue.Kind() != reflect.Ptr || reflect.Indirect(structPtrOutValue).Kind() != reflect.Struct {
 			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "structPtrOutValue must to be pointer to struct", []interface{}{structPtrOutValue.Kind().String(), reflect.Indirect(structPtrOutValue).Kind().String()}).PrintfError()
 		}
 
-		if ex.Field == nil {
-			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' Expression ['%s'] - empty field pointer", ex.Entity.Name, ex.Name))
+		if ex.field == nil {
+			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' Expression ['%s'] - empty field pointer", ex.entity.Name, ex.Name))
 		}
 
 		if ex.Type != EXPR_CALCULATE {
-			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - incorrect 'type' '%s'. Must be 'Calculate'", ex.Entity.Name, ex.Field.Name, ex.Name, ex.Type))
+			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - incorrect 'type' '%s'. Must be 'Calculate'", ex.entity.Name, ex.field.Name, ex.Name, ex.Type))
 		}
 
 		env := make(map[string]interface{})
 
 		// Сформируем набор значений полей для вычисления
-		for _, exprField := range ex.Fields {
-			if exprFieldValue, err := ex.Entity.FieldValuePtr(exprField, structPtrOutValue); err != nil {
+		for _, exprField := range ex.fields {
+			if exprFieldValue, err := ex.entity.FieldValuePtr(exprField, structPtrOutValue); err != nil {
 				return nil, err
 			} else {
 				// В выражении может быть указано не имя поля, а его таг 'expr'
@@ -475,7 +582,7 @@ func (ex *Expr) CalculatePtr(externalId uint64, structPtrOutValue reflect.Value)
 		}
 
 		// Установим поле по результатам расчета
-		if err = ex.Entity.SetFieldValuePtr(ex.Field, structPtrOutValue, reflect.Indirect(reflect.ValueOf(output))); err != nil {
+		if err = ex.entity.SetFieldValuePtr(ex.field, structPtrOutValue, reflect.Indirect(reflect.ValueOf(output))); err != nil {
 			return nil, err
 		}
 
@@ -486,7 +593,7 @@ func (ex *Expr) CalculatePtr(externalId uint64, structPtrOutValue reflect.Value)
 }
 
 func (ex *Expr) CopyPtr(externalId uint64, structPtrInValue reflect.Value, structPtrOutValue reflect.Value) (output interface{}, err error) {
-	if ex != nil && ex.Entity != nil && ex.program != nil && structPtrInValue.IsValid() && structPtrOutValue.IsValid() {
+	if ex != nil && ex.entity != nil && ex.program != nil && structPtrInValue.IsValid() && structPtrOutValue.IsValid() {
 
 		// На вход получаем только указатели на struct
 		if structPtrOutValue.Kind() != reflect.Ptr || reflect.Indirect(structPtrOutValue).Kind() != reflect.Struct {
@@ -498,19 +605,19 @@ func (ex *Expr) CopyPtr(externalId uint64, structPtrInValue reflect.Value, struc
 			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "structPtrOutValue must to be pointer to struct", []interface{}{structPtrOutValue.Kind().String(), reflect.Indirect(structPtrOutValue).Kind().String()}).PrintfError()
 		}
 
-		if ex.Field == nil {
-			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' Expression ['%s'] - empty field pointer", ex.Entity.Name, ex.Name))
+		if ex.field == nil {
+			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' Expression ['%s'] - empty field pointer", ex.entity.Name, ex.Name))
 		}
 
 		if ex.Type != EXPR_COPY {
-			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - incorrect 'type' '%s'. Must be 'Copy'", ex.Entity.Name, ex.Field.Name, ex.Name, ex.Type))
+			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - incorrect 'type' '%s'. Must be 'Copy'", ex.entity.Name, ex.field.Name, ex.Name, ex.Type))
 		}
 
 		env := make(map[string]interface{})
 
 		// Сформируем набор значений полей для вычисления
-		for _, exprField := range ex.Fields {
-			if exprFieldValue, err := ex.Entity.FieldValuePtr(exprField, structPtrInValue); err != nil {
+		for _, exprField := range ex.fields {
+			if exprFieldValue, err := ex.entity.FieldValuePtr(exprField, structPtrInValue); err != nil {
 				return nil, err
 			} else {
 				// В выражении может быть указано не имя поля, а его таг 'expr'
@@ -524,7 +631,7 @@ func (ex *Expr) CopyPtr(externalId uint64, structPtrInValue reflect.Value, struc
 		}
 
 		// Установим поле по результатам расчета
-		if err = ex.Entity.SetFieldValuePtr(ex.Field, structPtrOutValue, reflect.Indirect(reflect.ValueOf(output))); err != nil {
+		if err = ex.entity.SetFieldValuePtr(ex.field, structPtrOutValue, reflect.Indirect(reflect.ValueOf(output))); err != nil {
 			return nil, err
 		}
 

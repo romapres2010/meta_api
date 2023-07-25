@@ -24,41 +24,41 @@ type Tag struct {
 	ExprName string `yaml:"-" json:"-" xml:"-"` // Имя для выполнения выражений
 }
 
-func (tag *Tag) copyFrom(tagFrom Tag, overwrite bool) {
+func (tag *Tag) copyFrom(from Tag, overwrite bool) {
 	if tag.Db == "" || overwrite {
-		tag.Db = tagFrom.Db
+		tag.Db = from.Db
 	}
 
 	if tag.Json == "" || overwrite {
-		tag.Json = tagFrom.Json
+		tag.Json = from.Json
 	}
 
 	if tag.Xml == "" || overwrite {
-		tag.Xml = tagFrom.Xml
+		tag.Xml = from.Xml
 	}
 
 	if tag.XmlSpace == "" || overwrite {
-		tag.XmlSpace = tagFrom.XmlSpace
+		tag.XmlSpace = from.XmlSpace
 	}
 
 	if tag.Yaml == "" || overwrite {
-		tag.Yaml = tagFrom.Yaml
+		tag.Yaml = from.Yaml
 	}
 
 	if tag.Xls == "" || overwrite {
-		tag.Xls = tagFrom.Xls
+		tag.Xls = from.Xls
 	}
 
 	if tag.Expr == "" || overwrite {
-		tag.Expr = tagFrom.Expr
+		tag.Expr = from.Expr
 	}
 
 	if tag.Sql == "" || overwrite {
-		tag.Sql = tagFrom.Sql
+		tag.Sql = from.Sql
 	}
 
 	if tag.XlsSheet == "" || overwrite {
-		tag.XlsSheet = tagFrom.XlsSheet
+		tag.XlsSheet = from.XlsSheet
 	}
 }
 

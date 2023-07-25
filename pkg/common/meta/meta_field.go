@@ -21,15 +21,16 @@ const FIELD_KEY_TYPE_FKM1 = "FKM1"
 const FIELD_NOT_FOUND = "FIELD_NOT_FOUND"
 
 type Field struct {
-	Status       string `yaml:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`                      // Статус поля ENABLED, DEPRECATED, ...
-	Order        int    `yaml:"order,omitempty" json:"order,omitempty" xml:"order,omitempty"`                         // Порядковый номер поля в сущности
-	Required     bool   `yaml:"required,omitempty" json:"required,omitempty" xml:"required,omitempty"`                // Признак, что поле обязательное в сущности, это не означает что оно должно быть заполнено
-	Name         string `yaml:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`                            // Имя поля
-	CopyFromName string `yaml:"copy_from,omitempty" json:"copy_from,omitempty" xml:"copy_from,omitempty"`             // Скопировать характеристики поля с другой сущности
-	InternalType string `yaml:"internal_type,omitempty" json:"internal_type,omitempty" xml:"internal_type,omitempty"` // Тип поля - внутренний
-	Format       string `yaml:"format,omitempty" json:"format,omitempty" xml:"format,omitempty"`                      // Формат поля
-	ValidateRule string `yaml:"validate_rule,omitempty" json:"validate_rule,omitempty" xml:"validate_rule,omitempty"` // Правила валидации поля
-	System       bool   `yaml:"system,omitempty" json:"system,omitempty" xml:"system,omitempty"`                      // Признак, системного поля
+	Status          string `yaml:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`                      // Статус поля ENABLED, DEPRECATED, ...
+	Order           int    `yaml:"order,omitempty" json:"order,omitempty" xml:"order,omitempty"`                         // Порядковый номер поля в сущности
+	Required        bool   `yaml:"required,omitempty" json:"required,omitempty" xml:"required,omitempty"`                // Признак, что поле обязательное в сущности, это не означает что оно должно быть заполнено
+	Name            string `yaml:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`                            // Имя поля
+	InheritFromName string `yaml:"inherit_from,omitempty" json:"inherit_from,omitempty" xml:"inherit_from,omitempty"`    // Наследовать характеристики
+	CopyFromName    string `yaml:"copy_from,omitempty" json:"copy_from,omitempty" xml:"copy_from,omitempty"`             // Скопировать характеристики поля с другой сущности
+	InternalType    string `yaml:"internal_type,omitempty" json:"internal_type,omitempty" xml:"internal_type,omitempty"` // Тип поля - внутренний
+	Format          string `yaml:"format,omitempty" json:"format,omitempty" xml:"format,omitempty"`                      // Формат поля
+	ValidateRule    string `yaml:"validate_rule,omitempty" json:"validate_rule,omitempty" xml:"validate_rule,omitempty"` // Правила валидации поля
+	System          bool   `yaml:"system,omitempty" json:"system,omitempty" xml:"system,omitempty"`                      // Признак, системного поля
 
 	// DEPRECATED
 	KeyType string `yaml:"key_type,omitempty" json:"key_type,omitempty" xml:"key_type,omitempty"` // Тип поля - ключа PK, PK_AUTO, UK, FK1M, FKM1
@@ -41,11 +42,13 @@ type Field struct {
 	Exprs     Exprs     `yaml:"expressions,omitempty" json:"expressions,omitempty" xml:"expressions,omitempty"` // Выражение для вычисления или проверки
 
 	entity      *Entity                // Сущность к которой относится поле
-	inheritFrom *Field                 // Наследовать характеристики с возможностью переопределения
+	copyFrom    *Field                 // Копировать характеристики с возможностью переопределения
+	inheritFrom *Field                 // Наследовать характеристики
 	reference   *Reference             // Поле может быть виртуальным, например как ссылка на родительскую сущность
 	references  References             // Поле может входить в состав нескольких ссылок
 	reflectType reflect.Type           // Go тип данных поля
 	indexMap    map[reflect.Type][]int // Одно и то же поле может иметь разный индекс в структурах с разным составом полей
+	isInit      bool                   // признак, что инициация успешная
 }
 
 func (entity *Entity) newField(name string) *Field {
@@ -67,6 +70,10 @@ func (entity *Entity) newField(name string) *Field {
 
 func (field *Field) init(entity *Entity) (err error) {
 	if field != nil && entity != nil {
+
+		if field.isInit {
+			return nil
+		}
 
 		field.entity = entity // TODO - определить место присвоения
 
@@ -97,6 +104,9 @@ func (field *Field) init(entity *Entity) (err error) {
 		}
 
 		// TODO - если не указан tag db, заполнять из db_name?
+
+		field.isInit = true
+
 		return nil
 	}
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if field != nil && entity != nil {}", []interface{}{field, entity}).PrintfError()
@@ -164,9 +174,18 @@ func (field *Field) copyFromField(from *Field) (err error) {
 
 		field.Tag.copyFrom(from.Tag, false)
 
-		if field.Exprs == nil {
-			field.Exprs = from.Exprs
-		}
+		field.Exprs.copyFrom(from.Exprs, false)
+
+		field.copyFrom = from
+		field.CopyFromName = from.entity.Name + "." + from.Name
+
+		field.InheritFromName = ""
+		field.inheritFrom = nil
+		field.reference = nil
+		field.references = nil
+		field.reflectType = nil
+		field.indexMap = nil
+		field.isInit = false
 
 		return nil
 	}
@@ -194,8 +213,18 @@ func (field *Field) inheritFromField(from *Field) (err error) {
 
 		field.Tag.copyFrom(from.Tag, true)
 
-		field.Exprs = from.Exprs
+		field.Exprs.copyFrom(from.Exprs, true)
+
 		field.inheritFrom = from
+		field.InheritFromName = from.entity.Name + "." + from.Name
+
+		field.CopyFromName = ""
+		field.copyFrom = nil
+		field.reference = nil
+		field.references = nil
+		field.reflectType = nil
+		field.indexMap = nil
+		field.isInit = false
 
 		return nil
 	}
@@ -207,9 +236,7 @@ func (field *Field) initExpr() (err error) {
 
 		for _, expr := range field.Exprs {
 			if expr != nil {
-				expr.Field = field
-				expr.Entity = field.entity
-				if err = expr.init(); err != nil {
+				if err = expr.init(field.entity, field); err != nil {
 					return err
 				}
 			}

@@ -41,20 +41,23 @@ func (keysMap KeysMap) Get(name string) *Key {
 
 // Key - ключ сущности
 type Key struct {
-	Status       string    `yaml:"status" json:"status" xml:"status"`                                           // Статус поля ENABLED, DEPRECATED, ...
-	Name         string    `yaml:"name" json:"name" xml:"name"`                                                 // Имя ключа
-	CopyFromName string    `yaml:"copy_from,omitempty" json:"copy_from,omitempty" xml:"copy_from,omitempty"`    // Скопировать характеристики с другой сущности
-	Type         KeyType   `yaml:"type" json:"type" xml:"type"`                                                 // Тип ключа
-	FieldsName   []string  `yaml:"fields" json:"fields" xml:"fields"`                                           // Поля ключа
-	Alias        Alias     `yaml:"alias,omitempty" json:"alias,omitempty" xml:"alias,omitempty"`                // Дополнительные имена, коды и описание
-	DbStorage    DbStorage `yaml:"db_storage,omitempty" json:"db_storage,omitempty" xml:"db_storage,omitempty"` // Параметры хранения в БД
-	Modify       Modify    `yaml:"modify,omitempty" json:"modify,omitempty" xml:"modify,omitempty"`             // Разрешенные операции с полями ключа
+	Status          string    `yaml:"status" json:"status" xml:"status"`                                                 // Статус поля ENABLED, DEPRECATED, ...
+	Name            string    `yaml:"name" json:"name" xml:"name"`                                                       // Имя ключа
+	InheritFromName string    `yaml:"inherit_from,omitempty" json:"inherit_from,omitempty" xml:"inherit_from,omitempty"` // Наследовать характеристики
+	CopyFromName    string    `yaml:"copy_from,omitempty" json:"copy_from,omitempty" xml:"copy_from,omitempty"`          // Скопировать характеристики с другой сущности
+	Type            KeyType   `yaml:"type" json:"type" xml:"type"`                                                       // Тип ключа
+	FieldsName      []string  `yaml:"fields" json:"fields" xml:"fields"`                                                 // Поля ключа
+	Alias           Alias     `yaml:"alias,omitempty" json:"alias,omitempty" xml:"alias,omitempty"`                      // Дополнительные имена, коды и описание
+	DbStorage       DbStorage `yaml:"db_storage,omitempty" json:"db_storage,omitempty" xml:"db_storage,omitempty"`       // Параметры хранения в БД
+	Modify          Modify    `yaml:"modify,omitempty" json:"modify,omitempty" xml:"modify,omitempty"`                   // Разрешенные операции с полями ключа
 
 	entity       *Entity   // Сущность к которой относится ключ
-	inheritFrom  *Key      // Наследовать характеристики с возможностью переопределения
+	copyFrom     *Key      // Копировать характеристики с возможностью переопределения
+	inheritFrom  *Key      // Наследовать характеристики
 	fields       Fields    // Поля ключа, после разбора
 	fieldsMap    FieldsMap // Поля ключа, после разбора для быстрого поиска
-	fieldsString string    // Сформатированный список полей ключа
+	fieldsString string    // Форматированный список полей ключа
+	isInit       bool      // признак, что инициация успешная
 }
 
 func (entity *Entity) newKey(name string) *Key {
@@ -112,7 +115,15 @@ func (key *Key) FieldsMap() FieldsMap {
 func (key *Key) init(entity *Entity) error {
 	if entity != nil {
 
+		if key.isInit {
+			return nil
+		}
+
 		key.entity = entity // TODO - определить место присвоения
+
+		if key.Name == "" {
+			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Key '%s' - empty 'name'", key.entity.Name, key.Name))
+		}
 
 		if key.Status == "" {
 			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Key '%s' - empty 'status'", key.entity.Name, key.Name))
@@ -130,10 +141,6 @@ func (key *Key) init(entity *Entity) error {
 
 		if len(key.FieldsName) == 0 {
 			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Key '%s' - empty fields list", key.entity.Name, key.Name))
-		}
-
-		if key.Name == "" {
-			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Key '%s' - empty 'name'", key.entity.Name, key.Name))
 		}
 
 		key.fieldsMap = make(FieldsMap, len(key.FieldsName))
@@ -160,6 +167,9 @@ func (key *Key) init(entity *Entity) error {
 			}
 			key.fieldsString = strings.TrimLeft(key.fieldsString, ", ")
 		}
+
+		key.isInit = true
+
 		return nil
 	}
 	return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Key '%s' - empty Entity", key.Name))
@@ -220,6 +230,18 @@ func (key *Key) copyFromKey(from *Key) (err error) {
 
 		key.DbStorage.copyFrom(from.DbStorage, false)
 
+		key.copyFrom = from
+		key.CopyFromName = from.entity.Name + "." + from.Name
+
+		//key.entity = nil
+		key.InheritFromName = ""
+		key.inheritFrom = nil
+		key.fields = nil
+		key.fieldsMap = nil
+		key.fieldsString = ""
+		key.isInit = false
+		key.isInit = false
+
 		return nil
 	}
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if key != nil && key.entity != nil && from != nil {}", []interface{}{key, from}).PrintfError()
@@ -238,6 +260,17 @@ func (key *Key) inheritFromKey(from *Key) (err error) {
 		key.Modify = from.Modify
 		key.Alias.copyFrom(from.Alias, true)
 		key.DbStorage.copyFrom(from.DbStorage, true)
+
+		key.inheritFrom = from
+		key.InheritFromName = from.entity.Name + "." + from.Name
+
+		//key.entity = nil
+		key.CopyFromName = ""
+		key.copyFrom = nil
+		key.fields = nil
+		key.fieldsMap = nil
+		key.fieldsString = ""
+		key.isInit = false
 
 		return nil
 	}

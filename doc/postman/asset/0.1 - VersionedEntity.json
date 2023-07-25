@@ -81,6 +81,7 @@
             },
             "expressions": [
                 {
+                    "status": "ENABLED",
                     "name": "TimeNow",
                     "type": "Calculate",
                     "action": "PUT",
@@ -134,6 +135,7 @@
             },
             "expressions": [
                 {
+                    "status": "ENABLED",
                     "name": "TimeNow",
                     "type": "Calculate",
                     "action": "PUT",

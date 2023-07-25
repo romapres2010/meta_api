@@ -156,7 +156,7 @@ func (s *Service) processGetComposition(ctx context.Context, requestID uint64, t
 							// Реверсивная reference должна быть типа Association
 							if toReference.Type == _meta.REFERENCE_TYPE_ASSOCIATION {
 
-								// toReference.Field - поле зеркального данному Composition-Association
+								// toReference.field - поле зеркального данному Composition-Association
 								if associationField := toReference.Field(); associationField != nil {
 
 									var rowAssociation *_meta.Object
@@ -208,7 +208,7 @@ func (s *Service) processGetComposition(ctx context.Context, requestID uint64, t
 					//} else {
 					//	// Если все аргументы были пустыми, то нормальная ситуация для опционального ключа
 					//	if !_meta.ArgsAllEmpty(keyArgs) {
-					//		mes := _mes.NewTypedMessage(requestID, _mes.MES_API_REFERENCE_DOES_NOT_EXISTS_ERROR, entity.Name, compositionField.Name, reference.FieldsString(), toEntity.Name, toKey.Name, toKey.FieldsString(), _meta.ArgsToString("','", keyArgs...))
+					//		mes := _mes.NewTypedMessage(requestID, _mes.MES_API_REFERENCE_DOES_NOT_EXISTS_ERROR, entity.Name, compositionField.Name, reference.fieldsString(), toEntity.Name, toKey.Name, toKey.fieldsString(), _meta.ArgsToString("','", keyArgs...))
 					//		mess.AddMessage(&mes)
 					//	}
 				}

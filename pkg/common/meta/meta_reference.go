@@ -40,22 +40,24 @@ func (referencesMap ReferencesMap) Get(name string) *Reference {
 
 // Reference - ссылка между сущностями
 type Reference struct {
-	Status          string        `yaml:"status" json:"status" xml:"status"`                                           // Статус поля ENABLED, DEPRECATED, ...
-	Name            string        `yaml:"name" json:"name" xml:""`                                                     // Имя ключа
-	CopyFromName    string        `yaml:"copy_from,omitempty" json:"copy_from,omitempty" xml:"copy_from,omitempty"`    // Скопировать характеристики с другой сущности
-	Required        bool          `yaml:"required" json:"required" xml:"required"`                                     // Признак, что ссылка обязательная в сущности
-	ToEntityName    string        `yaml:"to_entity" json:"to_entity" xml:"to_entity"`                                  // Имя сущности, на которую ссылаемся
-	ToKeyName       string        `yaml:"to_key" json:"to_key" xml:"to_key"`                                           // Имя ключа, на который ссылаемся
-	ToReferenceName string        `yaml:"to_reference" json:"to_reference" xml:"to_reference"`                         // Имя reference - зеркального данному Composition-Association
-	Type            ReferenceType `yaml:"type" json:"type" xml:"type"`                                                 // Тип ссылки
-	FieldsName      []string      `yaml:"fields" json:"fields" xml:"fields"`                                           // Поля сущности, которая ссылается, должны совпадать по списку и типу
-	ValidateRule    string        `yaml:"validate_rule" json:"validate_rule" xml:"validate_rule"`                      // Правила валидации поля
-	Alias           Alias         `yaml:"alias,omitempty" json:"alias,omitempty" xml:"alias,omitempty"`                // Дополнительные имена, коды и описание
-	DbStorage       DbStorage     `yaml:"db_storage,omitempty" json:"db_storage,omitempty" xml:"db_storage,omitempty"` // Параметры хранения в БД
-	Tag             Tag           `yaml:"tag,omitempty" json:"tag,omitempty" xml:"tag,omitempty"`                      // Имена различных тегов для парсинга данных
+	Status          string        `yaml:"status" json:"status" xml:"status"`                                                 // Статус поля ENABLED, DEPRECATED, ...
+	Name            string        `yaml:"name" json:"name" xml:""`                                                           // Имя ключа
+	InheritFromName string        `yaml:"inherit_from,omitempty" json:"inherit_from,omitempty" xml:"inherit_from,omitempty"` // Наследовать характеристики
+	CopyFromName    string        `yaml:"copy_from,omitempty" json:"copy_from,omitempty" xml:"copy_from,omitempty"`          // Скопировать характеристики с другой сущности
+	Required        bool          `yaml:"required" json:"required" xml:"required"`                                           // Признак, что ссылка обязательная в сущности
+	ToEntityName    string        `yaml:"to_entity" json:"to_entity" xml:"to_entity"`                                        // Имя сущности, на которую ссылаемся
+	ToKeyName       string        `yaml:"to_key" json:"to_key" xml:"to_key"`                                                 // Имя ключа, на который ссылаемся
+	ToReferenceName string        `yaml:"to_reference" json:"to_reference" xml:"to_reference"`                               // Имя reference - зеркального данному Composition-Association
+	Type            ReferenceType `yaml:"type" json:"type" xml:"type"`                                                       // Тип ссылки
+	FieldsName      []string      `yaml:"fields" json:"fields" xml:"fields"`                                                 // Поля сущности, которая ссылается, должны совпадать по списку и типу
+	ValidateRule    string        `yaml:"validate_rule" json:"validate_rule" xml:"validate_rule"`                            // Правила валидации поля
+	Alias           Alias         `yaml:"alias,omitempty" json:"alias,omitempty" xml:"alias,omitempty"`                      // Дополнительные имена, коды и описание
+	DbStorage       DbStorage     `yaml:"db_storage,omitempty" json:"db_storage,omitempty" xml:"db_storage,omitempty"`       // Параметры хранения в БД
+	Tag             Tag           `yaml:"tag,omitempty" json:"tag,omitempty" xml:"tag,omitempty"`                            // Имена различных тегов для парсинга данных
 
 	entity       *Entity    // Сущность, которая ссылается
-	inheritFrom  *Reference // Наследовать характеристики с возможностью переопределения
+	copyFrom     *Reference // Скопировать характеристики с возможностью переопределения
+	inheritFrom  *Reference // Наследовать характеристики
 	toEntity     *Entity    // Сущность, на которую ссылаемся
 	toKey        *Key       // Ключ, на который ссылаемся
 	toReference  *Reference // reference - зеркального данному Composition-Association
@@ -63,6 +65,7 @@ type Reference struct {
 	fields       Fields     // Поля ключа, после разбора
 	fieldsMap    FieldsMap  // Поля ключа, после разбора для быстрого поиска
 	fieldsString string     // Форматированный список полей ключа для вывода в сообщениях
+	isInit       bool       // признак, что инициация успешная
 }
 
 func (entity *Entity) newReference(name string) *Reference {
@@ -168,7 +171,15 @@ func (ref *Reference) GetTagName(format string, useNameAsDefault bool) string {
 func (ref *Reference) init(entity *Entity) error {
 	if entity != nil {
 
+		if ref.isInit {
+			return nil
+		}
+
 		ref.entity = entity // TODO - определить место присвоения
+
+		if ref.Name == "" {
+			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Reference '%s' - empty 'name'", ref.entity.Name, ref.Name))
+		}
 
 		if ref.Status == "" {
 			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Reference '%s' - empty 'status'", ref.entity.Name, ref.Name))
@@ -186,10 +197,6 @@ func (ref *Reference) init(entity *Entity) error {
 
 		if len(ref.FieldsName) == 0 {
 			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Reference '%s' - empty fields list", ref.entity.Name, ref.Name))
-		}
-
-		if ref.Name == "" {
-			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Reference '%s' - empty 'name'", ref.entity.Name, ref.Name))
 		}
 
 		ref.Tag.init()
@@ -267,6 +274,8 @@ func (ref *Reference) init(entity *Entity) error {
 			ref.toEntity.addReferenceBy(ref)
 
 		} // Проверим наличие связанной сущности правильность типов полей
+
+		ref.isInit = true
 
 		return nil
 	}
@@ -351,6 +360,21 @@ func (ref *Reference) copyFromReference(from *Reference) (err error) {
 
 		ref.Tag.copyFrom(from.Tag, false)
 
+		ref.copyFrom = from
+		ref.CopyFromName = from.entity.Name + "." + from.Name
+
+		//ref.entity = nil
+		ref.InheritFromName = ""
+		ref.inheritFrom = nil
+		ref.toEntity = nil
+		ref.toKey = nil
+		ref.toReference = nil
+		//ref.field = nil TODO - не работает?
+		ref.fields = nil
+		ref.fieldsMap = nil
+		ref.fieldsString = ""
+		ref.isInit = false
+
 		return nil
 	}
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if ref != nil && ref.entity != nil && from != nil {}", []interface{}{ref, from}).PrintfError()
@@ -381,6 +405,21 @@ func (ref *Reference) inheritFromReference(from *Reference) (err error) {
 		ref.Alias.copyFrom(from.Alias, true)
 		ref.DbStorage.copyFrom(from.DbStorage, true)
 		ref.Tag.copyFrom(from.Tag, true)
+
+		ref.inheritFrom = from
+		ref.InheritFromName = from.entity.Name + "." + from.Name
+
+		//ref.entity = nil
+		ref.CopyFromName = ""
+		ref.copyFrom = nil
+		ref.toEntity = nil
+		ref.toKey = nil
+		ref.toReference = nil
+		//ref.field = nil TODO - не работает?
+		ref.fields = nil
+		ref.fieldsMap = nil
+		ref.fieldsString = ""
+		ref.isInit = false // требуется инициация
 
 		return nil
 	}

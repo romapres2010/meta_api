@@ -137,6 +137,7 @@
             },
             "expressions": [
                 {
+                    "status": "ENABLED",
                     "name": "ParentFullCode calculation",
                     "type": "Calculate",
                     "action": "POST_GET",
@@ -170,6 +171,7 @@
             },
             "expressions": [
                 {
+                    "status": "ENABLED",
                     "name": "FullCode calculation",
                     "type": "Calculate",
                     "action": "PUT",

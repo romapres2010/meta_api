@@ -53,12 +53,13 @@ type Entity struct {
 
 	validationRules map[string]string // Правила проверки
 
-	inheritFrom             *Entity    // Наследовать характеристики с возможностью переопределения
+	inheritFrom             []*Entity  // Наследовать характеристики с возможностью переопределения
 	inheritTo               []*Entity  // Сущности, которые от нас наследованы
 	meta                    *Meta      // Метаданные в состав которых входит сущность
 	typeCache               *TypeCache // кэш типов для создания объектов
 	defTypeCacheKey         string     // ключ кэша для полного набора полей, включает через ',' все разрешенные поля
 	defTypeCacheKeyEmptyTag string     // ключ кэша для полного набора полей (без tag), включает через ',' все разрешенные поля
+	isInit                  bool       // признак, что инициация успешная
 
 	// Системные поля
 	xmlNameField      *Field // специальное "XMLName" поле для парсинга XML
@@ -380,7 +381,7 @@ func (entity *Entity) ReferenceByName(name string) *Reference {
 }
 
 //// AllKeyFieldsMap - ограниченный набор полей - только ключа
-//func (entity *Entity) AllKeyFieldsMap() FieldsMap {
+//func (entity *Entity) AllKeyFieldsMap() fieldsMap {
 //	if entity != nil {
 //		return entity.keyFieldsMap
 //	}
@@ -388,7 +389,7 @@ func (entity *Entity) ReferenceByName(name string) *Reference {
 //}
 
 //// PKFieldsMap - ограниченный набор полей - только PK
-//func (entity *Entity) PKFieldsMap() FieldsMap {
+//func (entity *Entity) PKFieldsMap() fieldsMap {
 //	if entity != nil {
 //		if entity.PKKey != nil {
 //			return entity.PKKey.fieldsMap
@@ -529,9 +530,13 @@ func (entity *Entity) inheritFromName(name string) (err error) {
 				} // По всем объектам родительской сущности
 
 				// Все сущности наследованные от данной
+				entity.inheritFrom = append(entity.inheritFrom, fromEntity)
 				fromEntity.inheritTo = append(fromEntity.inheritTo, entity)
 			}
 		}
+
+		entity.isInit = false
+
 		return nil
 	}
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if entity != nil && name != \"\" {}", []interface{}{entity, name}).PrintfError()
