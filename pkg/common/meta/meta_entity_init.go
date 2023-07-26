@@ -22,10 +22,6 @@ func (entity *Entity) init(meta *Meta) (err error) {
 			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - empty 'status'", entity.Name))
 		}
 
-		//if entity.StorageName == "" {
-		//	return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - empty 'storage_name'", entity.Name))
-		//}
-
 		if entity.InheritFromName != "" {
 			if err = entity.inheritFromName(entity.InheritFromName); err != nil {
 				return err

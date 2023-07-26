@@ -3,6 +3,7 @@ package apiservice
 import (
 	"context"
 	"fmt"
+	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
 	"reflect"
 	"sync"
 
@@ -270,25 +271,63 @@ func (s *Service) getEntityUnsafe(entityName string) *_meta.Entity {
 	return nil
 }
 
-func (s *Service) SetEntity(entity *_meta.Entity) error {
+//func (s *Service) SetEntity(entity *_meta.Entity) error {
+//	if s != nil && s.meta != nil {
+//
+//		_log.Info("START: entityName", entity.Name)
+//		s.mx.Lock()
+//		defer s.mx.Unlock()
+//		_log.Info("START - after lock: entityName", entity.Name)
+//
+//		if err := s.meta.Set(entity, true, true); err != nil {
+//			return err
+//		}
+//
+//		if s.cache != nil {
+//			s.cache.Clear(entity)
+//		}
+//
+//		return nil
+//	}
+//	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if s != nil && s.meta != nil {}", []interface{}{s}).PrintfError()
+//}
+
+func (s *Service) setEntityFromDefinitionUnsafe(definition *_meta.Definition) (entity *_meta.Entity, err error) {
 	if s != nil && s.meta != nil {
 
-		_log.Info("START: entityName", entity.Name)
-		s.mx.Lock()
-		defer s.mx.Unlock()
-		_log.Info("START - after lock: entityName", entity.Name)
+		_log.Info("START: entityName", definition.Name)
 
-		if err := s.meta.Set(entity, true, true); err != nil {
-			return err
+		// Сохраним предыдущее состояние, если ошибка, то восстановим
+		copyMeta := s.meta.Backup()
+
+		// Функция восстановления после паники
+		defer func() {
+			r := recover()
+			if r != nil {
+				s.meta.Restore(copyMeta)
+				err = _recover.GetRecoverError(r, _err.ERR_UNDEFINED_ID, "setEntityFromDefinitionUnsafe", entity.Name)
+			}
+		}()
+
+		entity, err = s.meta.SetEntityFromDefinitionUnsafe(definition, true, true)
+		if err != nil {
+			s.meta.Restore(copyMeta)
+			return nil, err
+		}
+
+		// Полность инициируем всю meta
+		if err = s.meta.InitUnsafe(); err != nil {
+			s.meta.Restore(copyMeta)
+			return nil, err
 		}
 
 		if s.cache != nil {
 			s.cache.Clear(entity)
 		}
 
-		return nil
+		return entity, nil
 	}
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if s != nil && s.meta != nil {}", []interface{}{s}).PrintfError()
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if s != nil && s.meta != nil {}", []interface{}{s}).PrintfError()
 }
 
 func (s *Service) setEntityUnsafe(entity *_meta.Entity) error {

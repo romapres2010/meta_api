@@ -2,6 +2,7 @@ package apiservice
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -26,6 +27,7 @@ func (s *Service) UpdateEntityMeta(ctx context.Context, inBuf []byte, entityName
 		return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "Empty API Service", []interface{}{s.storageMap}).PrintfError()
 	}
 
+	// Тестовый парсинг - определить ошибки во входных данных
 	err = s.unmarshal(requestID, inBuf, entityIn, "UpdateEntityMeta: "+entityIn.Name, format)
 	if err != nil {
 		return false, nil, err
@@ -44,7 +46,26 @@ func (s *Service) UpdateEntityMeta(ctx context.Context, inBuf []byte, entityName
 		defer s.metaUnLock()
 		_log.Info("Lock meta", entityIn.Name)
 
-		if err = s.setEntityUnsafe(entityIn); err != nil {
+		// Подготовим текст definition в формате json для возврата
+		var definitionBuf []byte
+		definitionBuf, err = json.Marshal(entityIn)
+		if err != nil {
+			myerr = _err.WithCauseTyped(_err.ERR_JSON_MARSHAL_ERROR, requestID, err, entityIn).PrintfError()
+			return false, nil, myerr
+		}
+
+		// Заполним определение сущности
+		definition := &_meta.Definition{
+			Name:           entityIn.Name,
+			Source:         "REST",
+			Format:         format,
+			Buf:            inBuf,
+			Json:           (*json.RawMessage)(&definitionBuf),
+			SourceFileName: "",
+		}
+
+		entityOut, err = s.setEntityFromDefinitionUnsafe(definition)
+		if err != nil {
 			return false, nil, err
 		}
 
@@ -53,7 +74,6 @@ func (s *Service) UpdateEntityMeta(ctx context.Context, inBuf []byte, entityName
 			return false, nil, err
 		}
 
-		entityOut = entityIn
 	}
 
 	if entityOut == nil {

@@ -37,7 +37,7 @@ type Entity struct {
 	structFields    Fields    // Поля сущности, только допустимые к обработке
 	structFieldsMap FieldsMap // Поля сущности, только допустимые к обработке
 
-	Definition Definition `yaml:"definition,omitempty" json:"definition,omitempty" xml:"definition,omitempty"` // Определение сущности
+	Definition *Definition `yaml:"definition,omitempty" json:"definition,omitempty" xml:"definition,omitempty"` // Определение сущности
 
 	dbNameMap    FieldsMap // Для быстрого поиска и проверки дублей мета модели
 	jsonNameMap  FieldsMap // Для быстрого поиска и проверки дублей мета модели
@@ -103,13 +103,13 @@ func (entity *Entity) clear() {
 		entity.Keys = nil
 		entity.References = nil
 		entity.Fields = nil
-		entity.Definition = Definition{}
+		//entity.Definition = Definition{}
+		entity.Definition = nil
 
 		entity.clearInternal()
 	}
 }
 
-// TODO - создать clearInternal для Field, Key, Reference
 func (entity *Entity) clearInternal() {
 	if entity != nil {
 		entity.pkKey = nil

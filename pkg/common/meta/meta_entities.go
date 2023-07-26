@@ -4,7 +4,7 @@ type Entities []*Entity
 
 type EntityMap map[string]*Entity
 
-func NewEntityMap() EntityMap {
+func newEntityMap() EntityMap {
 	return make(EntityMap)
 }
 
