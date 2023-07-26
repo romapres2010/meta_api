@@ -294,16 +294,6 @@ api_service:
             max_idle_conns: 8           # максимальное количество простаивающих подключений
             driver_name: pgx            # имя драйвера "postgres" | "pgx" | "godror"
 
-#    storages:
-#        Utce:
-#            status: ENABLED
-#            name: Utce
-#            type: DB
-#        Msutoir:
-#            status: ENABLED
-#            name: Msutoir
-#            type: DB
-
 
 # конфигурация сервиса обработчиков
 worker_pool_service:

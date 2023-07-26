@@ -84,6 +84,22 @@ func (entity *Entity) newReference(name string) *Reference {
 	return nil
 }
 
+func (ref *Reference) clearInternal() {
+	if ref != nil {
+		//ref.field = nil TODO - не работает - проблема с автоматически создаваемыми полями для Reference
+		//ref.entity = nil
+		ref.copyFrom = nil
+		ref.inheritFrom = nil
+		ref.toEntity = nil
+		ref.toKey = nil
+		ref.toReference = nil
+		ref.fields = nil
+		ref.fieldsMap = nil
+		ref.fieldsString = ""
+		ref.isInit = false
+	}
+}
+
 func (ref *Reference) ToEntity() *Entity {
 	if ref != nil {
 		return ref.toEntity
@@ -360,20 +376,25 @@ func (ref *Reference) copyFromReference(from *Reference) (err error) {
 
 		ref.Tag.copyFrom(from.Tag, false)
 
-		ref.copyFrom = from
+		// Очистить все внутренние поля и сбросить признак инициации
+		ref.clearInternal()
 		ref.CopyFromName = from.entity.Name + "." + from.Name
-
-		//ref.entity = nil
 		ref.InheritFromName = ""
-		ref.inheritFrom = nil
-		ref.toEntity = nil
-		ref.toKey = nil
-		ref.toReference = nil
-		//ref.field = nil TODO - не работает?
-		ref.fields = nil
-		ref.fieldsMap = nil
-		ref.fieldsString = ""
-		ref.isInit = false
+
+		//ref.copyFrom = from
+		//ref.CopyFromName = from.entity.Name + "." + from.Name
+		//
+		////ref.entity = nil
+		//ref.InheritFromName = ""
+		//ref.inheritFrom = nil
+		//ref.toEntity = nil
+		//ref.toKey = nil
+		//ref.toReference = nil
+		////ref.field = nil TODO - не работает?
+		//ref.fields = nil
+		//ref.fieldsMap = nil
+		//ref.fieldsString = ""
+		//ref.isInit = false
 
 		return nil
 	}
@@ -406,20 +427,25 @@ func (ref *Reference) inheritFromReference(from *Reference) (err error) {
 		ref.DbStorage.copyFrom(from.DbStorage, true)
 		ref.Tag.copyFrom(from.Tag, true)
 
-		ref.inheritFrom = from
+		// Очистить все внутренние поля и сбросить признак инициации
+		ref.clearInternal()
+		ref.CopyFromName = ""
 		ref.InheritFromName = from.entity.Name + "." + from.Name
 
-		//ref.entity = nil
-		ref.CopyFromName = ""
-		ref.copyFrom = nil
-		ref.toEntity = nil
-		ref.toKey = nil
-		ref.toReference = nil
-		//ref.field = nil TODO - не работает?
-		ref.fields = nil
-		ref.fieldsMap = nil
-		ref.fieldsString = ""
-		ref.isInit = false // требуется инициация
+		//ref.inheritFrom = from
+		//ref.InheritFromName = from.entity.Name + "." + from.Name
+		//
+		////ref.entity = nil
+		//ref.CopyFromName = ""
+		//ref.copyFrom = nil
+		//ref.toEntity = nil
+		//ref.toKey = nil
+		//ref.toReference = nil
+		////ref.field = nil TODO - не работает?
+		//ref.fields = nil
+		//ref.fieldsMap = nil
+		//ref.fieldsString = ""
+		//ref.isInit = false // требуется инициация
 
 		return nil
 	}

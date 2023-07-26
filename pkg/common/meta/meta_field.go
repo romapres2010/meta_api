@@ -68,6 +68,18 @@ func (entity *Entity) newField(name string) *Field {
 	return nil
 }
 
+func (field *Field) clearInternal() {
+	if field != nil {
+		field.inheritFrom = nil
+		field.copyFrom = nil
+		field.reference = nil
+		field.references = nil
+		field.reflectType = nil
+		field.indexMap = nil
+		field.isInit = false
+	}
+}
+
 func (field *Field) init(entity *Entity) (err error) {
 	if field != nil && entity != nil {
 
@@ -176,16 +188,21 @@ func (field *Field) copyFromField(from *Field) (err error) {
 
 		field.Exprs.copyFrom(from.Exprs, false)
 
-		field.copyFrom = from
+		// Очистить все внутренние поля и сбросить признак инициации
+		field.clearInternal()
 		field.CopyFromName = from.entity.Name + "." + from.Name
-
 		field.InheritFromName = ""
-		field.inheritFrom = nil
-		field.reference = nil
-		field.references = nil
-		field.reflectType = nil
-		field.indexMap = nil
-		field.isInit = false
+
+		//field.copyFrom = from
+		//field.CopyFromName = from.entity.Name + "." + from.Name
+		//
+		//field.InheritFromName = ""
+		//field.inheritFrom = nil
+		//field.reference = nil
+		//field.references = nil
+		//field.reflectType = nil
+		//field.indexMap = nil
+		//field.isInit = false
 
 		return nil
 	}
@@ -215,16 +232,21 @@ func (field *Field) inheritFromField(from *Field) (err error) {
 
 		field.Exprs.copyFrom(from.Exprs, true)
 
-		field.inheritFrom = from
+		// Очистить все внутренние поля и сбросить признак инициации
+		field.clearInternal()
+		field.CopyFromName = ""
 		field.InheritFromName = from.entity.Name + "." + from.Name
 
-		field.CopyFromName = ""
-		field.copyFrom = nil
-		field.reference = nil
-		field.references = nil
-		field.reflectType = nil
-		field.indexMap = nil
-		field.isInit = false
+		//field.inheritFrom = from
+		//field.InheritFromName = from.entity.Name + "." + from.Name
+		//
+		//field.CopyFromName = ""
+		//field.copyFrom = nil
+		//field.reference = nil
+		//field.references = nil
+		//field.reflectType = nil
+		//field.indexMap = nil
+		//field.isInit = false
 
 		return nil
 	}
