@@ -3,13 +3,13 @@ package apiservice
 import (
 	"context"
 	"fmt"
-	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
 	"reflect"
 	"sync"
 
 	_err "github.com/romapres2010/meta_api/pkg/common/error"
 	_log "github.com/romapres2010/meta_api/pkg/common/logger"
 	_meta "github.com/romapres2010/meta_api/pkg/common/meta"
+	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
 	_validator "github.com/romapres2010/meta_api/pkg/common/validator"
 
 	cache "github.com/romapres2010/meta_api/pkg/meta_api/cacheservice"
@@ -240,17 +240,6 @@ func (s *Service) metaRUnLock() {
 	}
 }
 
-//func (s *Service) Meta() *_meta.Meta {
-//	if s != nil {
-//		s.mx.RLock()
-//		defer s.mx.RUnlock()
-//
-//		return s.meta
-//	}
-//	_ = _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if s != nil {}", []interface{}{s}).PrintfError()
-//	return nil
-//}
-
 func (s *Service) GetEntity(entityName string) *_meta.Entity {
 	if s != nil && s.meta != nil {
 		s.mx.RLock()
@@ -270,27 +259,6 @@ func (s *Service) getEntityUnsafe(entityName string) *_meta.Entity {
 	_ = _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if s != nil && s.meta != nil {}", []interface{}{s}).PrintfError()
 	return nil
 }
-
-//func (s *Service) SetEntity(entity *_meta.Entity) error {
-//	if s != nil && s.meta != nil {
-//
-//		_log.Info("START: entityName", entity.Name)
-//		s.mx.Lock()
-//		defer s.mx.Unlock()
-//		_log.Info("START - after lock: entityName", entity.Name)
-//
-//		if err := s.meta.Set(entity, true, true); err != nil {
-//			return err
-//		}
-//
-//		if s.cache != nil {
-//			s.cache.Clear(entity)
-//		}
-//
-//		return nil
-//	}
-//	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if s != nil && s.meta != nil {}", []interface{}{s}).PrintfError()
-//}
 
 func (s *Service) setEntityFromDefinitionUnsafe(definition *_meta.Definition) (entity *_meta.Entity, err error) {
 	if s != nil && s.meta != nil {

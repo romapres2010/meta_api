@@ -86,6 +86,17 @@ type Expr struct {
 	program      *vm.Program // Скомпилированное выражение
 }
 
+func (ex *Expr) clearInternal() {
+	if ex != nil {
+		ex.field = nil
+		ex.fields = nil
+		ex.fieldsMap = nil
+		ex.fieldsString = ""
+		ex.program = nil
+		ex.isInit = false
+	}
+}
+
 func (ex *Expr) copyFrom(from *Expr, overwrite bool) {
 	if from != nil {
 		if ex.Status == "" || overwrite {
@@ -112,13 +123,7 @@ func (ex *Expr) copyFrom(from *Expr, overwrite bool) {
 			ex.FieldsName = from.FieldsName
 		}
 
-		//ex.entity = nil
-		ex.field = nil
-		ex.fields = nil
-		ex.fieldsMap = nil
-		ex.fieldsString = ""
-		ex.program = nil
-		ex.isInit = false // требуется инициация
+		ex.clearInternal()
 	}
 }
 
