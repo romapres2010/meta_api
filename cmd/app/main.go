@@ -29,19 +29,19 @@ var (
 
 // Глобальные переменные, в которые парсятся входные флаги
 var (
-	argsConfigFile string
-	//argsMetaConfigFile     string
-	argsLogFile        string
-	argsLogLevel       string
-	argsHTTPListenSpec string
-	argsHTTPUser       string
-	argsHTTPPass       string
-	argsJwtKey         string
-	argsPgHost         string
-	argsPgPort         string
-	argsPgDBName       string
-	argsPgUser         string
-	argsPgPass         string
+	argsConfigFile           string
+	argsMetaEntityConfigFile string
+	argsLogFile              string
+	argsLogLevel             string
+	argsHTTPListenSpec       string
+	argsHTTPUser             string
+	argsHTTPPass             string
+	argsJwtKey               string
+	argsPgHost               string
+	argsPgPort               string
+	argsPgDBName             string
+	argsPgUser               string
+	argsPgPass               string
 )
 
 // Входные флаги программы
@@ -51,6 +51,12 @@ var flags = []cli.Flag{
 		Usage:       "Config file name",
 		Required:    false,
 		Destination: &argsConfigFile,
+	},
+	cli.StringFlag{
+		Name:        "meta_entity_cfg",
+		Usage:       "Meta entity config file name",
+		Required:    false,
+		Destination: &argsMetaEntityConfigFile,
 	},
 	cli.StringFlag{
 		Name:        "listen, l",
@@ -151,31 +157,33 @@ func main() {
 
 		// Создаем конфигурацию и подставляем данные из строки запуска и переменных окружения
 		var globalCfg = &_cfg.Config{
-			ArgsConfigFile:     argsConfigFile,
-			ArgsHTTPListenSpec: argsHTTPListenSpec,
-			ArgsHTTPUser:       argsHTTPUser,
-			ArgsHTTPPass:       argsHTTPPass,
-			ArgsJwtKey:         argsJwtKey,
-			ArgsLogLevel:       argsLogLevel,
-			ArgsLogFile:        argsLogFile,
-			ArgsPgHost:         argsPgHost,
-			ArgsPgPort:         argsPgPort,
-			ArgsPgDBName:       argsPgDBName,
-			ArgsPgUser:         argsPgUser,
-			ArgsPgPass:         argsPgPass,
+			ArgsConfigFile:           argsConfigFile,
+			ArgsMetaEntityConfigFile: argsMetaEntityConfigFile,
+			ArgsHTTPListenSpec:       argsHTTPListenSpec,
+			ArgsHTTPUser:             argsHTTPUser,
+			ArgsHTTPPass:             argsHTTPPass,
+			ArgsJwtKey:               argsJwtKey,
+			ArgsLogLevel:             argsLogLevel,
+			ArgsLogFile:              argsLogFile,
+			ArgsPgHost:               argsPgHost,
+			ArgsPgPort:               argsPgPort,
+			ArgsPgDBName:             argsPgDBName,
+			ArgsPgUser:               argsPgUser,
+			ArgsPgPass:               argsPgPass,
 
-			EnvConfigFile:     os.Getenv(_cfg.ENV_APP_CONFIG_FILE),
-			EnvHTTPListenSpec: os.Getenv(_cfg.ENV_APP_HTTP_LISTEN_SPEC),
-			EnvHTTPUser:       os.Getenv(_cfg.ENV_APP_HTTP_USER),
-			EnvHTTPPass:       os.Getenv(_cfg.ENV_APP_HTTP_PASS),
-			EnvJwtKey:         os.Getenv(_cfg.ENV_APP_JWT_KEY),
-			EnvLogLevel:       os.Getenv(_cfg.ENV_APP_LOG_LEVEL),
-			EnvLogFile:        os.Getenv(_cfg.ENV_APP_LOG_FILE),
-			EnvPgHost:         os.Getenv(_cfg.ENV_APP_PG_HOST),
-			EnvPgPort:         os.Getenv(_cfg.ENV_APP_PG_PORT),
-			EnvPgDBName:       os.Getenv(_cfg.ENV_APP_PG_DBNAME),
-			EnvPgUser:         os.Getenv(_cfg.ENV_APP_PG_USER),
-			EnvPgPass:         os.Getenv(_cfg.ENV_APP_PG_PASS),
+			EnvConfigFile:           os.Getenv(_cfg.ENV_APP_CONFIG_FILE),
+			EnvMetaEntityConfigFile: os.Getenv(_cfg.ENV_APP_META_ENTITY_CONFIG_FILE),
+			EnvHTTPListenSpec:       os.Getenv(_cfg.ENV_APP_HTTP_LISTEN_SPEC),
+			EnvHTTPUser:             os.Getenv(_cfg.ENV_APP_HTTP_USER),
+			EnvHTTPPass:             os.Getenv(_cfg.ENV_APP_HTTP_PASS),
+			EnvJwtKey:               os.Getenv(_cfg.ENV_APP_JWT_KEY),
+			EnvLogLevel:             os.Getenv(_cfg.ENV_APP_LOG_LEVEL),
+			EnvLogFile:              os.Getenv(_cfg.ENV_APP_LOG_FILE),
+			EnvPgHost:               os.Getenv(_cfg.ENV_APP_PG_HOST),
+			EnvPgPort:               os.Getenv(_cfg.ENV_APP_PG_PORT),
+			EnvPgDBName:             os.Getenv(_cfg.ENV_APP_PG_DBNAME),
+			EnvPgUser:               os.Getenv(_cfg.ENV_APP_PG_USER),
+			EnvPgPass:               os.Getenv(_cfg.ENV_APP_PG_PASS),
 		}
 
 		{ // Считаем конфиг из файла

@@ -3,8 +3,11 @@ package apiservice
 import (
 	"context"
 	"fmt"
+	"os"
 	"reflect"
 	"sync"
+
+	"gopkg.in/yaml.v3"
 
 	_err "github.com/romapres2010/meta_api/pkg/common/error"
 	_log "github.com/romapres2010/meta_api/pkg/common/logger"
@@ -18,9 +21,17 @@ import (
 
 // Config конфигурационные настройки
 type Config struct {
-	PopulateCacheOnStart bool              `yaml:"populate_cahe_on_start" json:"populate_cahe_on_start"`
+	EntityConfigFile     string            `yaml:"entity_config_file" json:"entity_config_file"`
+	PopulateCacheOnStart bool              `yaml:"populate_cache_on_start" json:"populate_cache_on_start"`
 	QueryOption          QueryOptionConfig `yaml:"query_option" json:"query_option"`
+	EntityConfig         EntityConfig      `yaml:"entity_config" json:"entity_config"`
 	Meta                 *_meta.Meta       `yaml:"meta" json:"meta"`
+}
+
+// EntityConfig конфигурационные настройки сущностей
+type EntityConfig struct {
+	EntityDirName string             `yaml:"source_dir" json:"source_dir"`
+	Definition    []_meta.Definition `yaml:"definition,omitempty" json:"definition,omitempty" xml:"definition,omitempty"` // Определение сущностей
 }
 
 type QueryOptionConfig struct {
@@ -92,6 +103,25 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config, storageMap map[st
 	service.meta.Status = _meta.STATUS_ENABLED
 	service.meta.Name = "API Service meta"
 
+	if cfg.EntityConfigFile != "" {
+		if err = cfg.loadYamlConfig(); err != nil {
+			return nil, err
+		}
+
+		// Считать все definition и создать Entity
+		for _, definition := range cfg.EntityConfig.Definition {
+
+			if err = definition.LoadFromFile(cfg.EntityConfig.EntityDirName); err != nil {
+				return nil, err
+			}
+
+			if _, err = service.setEntityFromDefinitionUnsafe(&definition); err != nil {
+				return nil, err
+			}
+
+		}
+	}
+
 	if gMeta != nil {
 		// copy of gMeta
 		for _, entity := range gMeta.Entities {
@@ -132,6 +162,54 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config, storageMap map[st
 
 	_log.Info("API service was created")
 	return service, nil
+}
+
+// loadYamlConfig load configuration file
+func (cfg *Config) loadYamlConfig() error {
+	if cfg != nil && cfg.EntityConfigFile != "" {
+		var err error
+		var fileInfo os.FileInfo
+		var file *os.File
+		var fileName = cfg.EntityConfigFile
+
+		if fileName == "" {
+			return _err.NewTyped(_err.ERR_EMPTY_CONFIG_FILE, _err.ERR_UNDEFINED_ID).PrintfError()
+		}
+		_log.Info("Loading meta config from file: FileName", fileName)
+
+		// Считать информацию о файле
+		fileInfo, err = os.Stat(fileName)
+		if os.IsNotExist(err) {
+			return _err.NewTyped(_err.ERR_CONFIG_FILE_NOT_EXISTS, _err.ERR_UNDEFINED_ID, fileName).PrintfError()
+		}
+
+		_log.Info("Meta config file exist: FileName, FileInfo", fileName, fileInfo)
+
+		{ // Считать конфигурацию из файла
+			file, err = os.Open(fileName)
+			if err != nil {
+				return err
+			}
+			defer func() {
+				if file != nil {
+					err = file.Close()
+					if err != nil {
+						_ = _err.WithCauseTyped(_err.ERR_COMMON_ERROR, _err.ERR_UNDEFINED_ID, err, "config.loadYamlConfig -> os.File.Close()").PrintfError()
+					}
+				}
+			}()
+
+			decoder := yaml.NewDecoder(file)
+			err = decoder.Decode(&cfg.EntityConfig)
+
+			if err != nil {
+				return _err.WithCauseTyped(_err.ERR_CONFIG_FILE_LOAD_ERROR, _err.ERR_UNDEFINED_ID, err, fileName).PrintfError()
+			}
+		} // Считать конфигурацию из файла
+
+		return nil
+	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if cfg != nil {}").PrintfError()
 }
 
 func (s *Service) getStorage(name string) (storage.Service, error) {

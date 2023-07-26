@@ -103,7 +103,6 @@ func (entity *Entity) clear() {
 		entity.Keys = nil
 		entity.References = nil
 		entity.Fields = nil
-		//entity.Definition = Definition{}
 		entity.Definition = nil
 
 		entity.clearInternal()

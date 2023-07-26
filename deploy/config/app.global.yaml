@@ -202,7 +202,6 @@ http_service:
             method: "PUT"                               # HTTP метод: GET, POST, ...
             handler_name: "ApiUpdateEntityMetaHandler"  # Имя функции обработчика
 
-
 # конфигурация сервиса логирования HTTP трафика (опциональный сервис)
 http_logger:
     enable: false                          # состояние логирования 'true', 'false'
@@ -262,7 +261,8 @@ api_cache:
     ignore_internal_cost: false # cost of internally storing the value should be ignored
 
 api_service:
-    populate_cahe_on_start: false    # наполнить cache при старте из БД
+    entity_config_file: /app/defcfg/meta/global_entities.yaml  # глобальное имя файл с описанием meta, каждая сущность россыпью в каталоге
+    populate_cache_on_start: false                   # наполнить cache при старте из БД
     query_option:
         delimiter: "[]"                             # [] разделить для определения спец параметров
         tx: "[tx]"                                  # [tx] идентификатор внешней транзакции
@@ -278,9 +278,7 @@ api_service:
         db_order: "[db_order]"                      # [db_order] последовательность сортировки строк в ответе
         validate: "[validate]"                      # [validate] проверка данных
         multi_row: "[multi_row]"                    # [multi_row] признак многострочной обработки
-    meta_config:
-        global_file: /app/defcfg/meta/global_meta.yaml   # глобальное имя файл с описанием meta, каждая сущность россыпью в каталоге
-        global_dir: /app/defcfg/meta                     # каталог с файлами meta
+    entity_config:
         db:
             name: meta                  # имя подключения
             host: srvk01.borlas.ru      # host БД

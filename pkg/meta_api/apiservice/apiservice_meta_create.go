@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"encoding/json"
-
 	_ctx "github.com/romapres2010/meta_api/pkg/common/ctx"
 	_err "github.com/romapres2010/meta_api/pkg/common/error"
 	_log "github.com/romapres2010/meta_api/pkg/common/logger"
@@ -41,21 +39,21 @@ func (s *Service) CreateEntityMeta(ctx context.Context, inBuf []byte, format str
 		defer s.metaUnLock()
 		_log.Info("Lock meta", entityIn.Name)
 
-		// Подготовим текст definition в формате json для возврата
-		var definitionBuf []byte
-		definitionBuf, err = json.Marshal(entityIn)
-		if err != nil {
-			myerr = _err.WithCauseTyped(_err.ERR_JSON_MARSHAL_ERROR, requestID, err, entityIn).PrintfError()
-			return false, nil, myerr
-		}
+		//// Подготовим текст definition в формате json для возврата
+		//var definitionBuf []byte
+		//definitionBuf, err = json.Marshal(entityIn)
+		//if err != nil {
+		//	myerr = _err.WithCauseTyped(_err.ERR_JSON_MARSHAL_ERROR, requestID, err, entityIn).PrintfError()
+		//	return false, nil, myerr
+		//}
 
 		// Заполним определение сущности
 		definition := &_meta.Definition{
-			Name:           entityIn.Name,
-			Source:         "REST",
-			Format:         format,
-			Buf:            inBuf,
-			Json:           (*json.RawMessage)(&definitionBuf),
+			Name:   entityIn.Name,
+			Source: "REST",
+			Format: format,
+			Buf:    inBuf,
+			//Json:           (*json.RawMessage)(&definitionBuf),
 			SourceFileName: "",
 		}
 

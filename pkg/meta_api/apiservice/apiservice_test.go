@@ -73,7 +73,7 @@ func (cfg *GlobalConfig) LoadYamlConfig(fileName string) error {
 				if file != nil {
 					err = file.Close()
 					if err != nil {
-						_ = _err.WithCauseTyped(_err.ERR_COMMON_ERROR, _err.ERR_UNDEFINED_ID, err, "config.LoadYamlConfig -> os.File.Close()").PrintfError()
+						_ = _err.WithCauseTyped(_err.ERR_COMMON_ERROR, _err.ERR_UNDEFINED_ID, err, "config.loadYamlConfig -> os.File.Close()").PrintfError()
 					}
 				}
 			}()

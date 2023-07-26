@@ -1,0 +1,18 @@
+source_dir: "./../../cfg/entities/"
+definition:
+    -   name: VersionedEntity
+        source: File
+        format: json
+        source_file: "VersionedEntity.json"
+    -   name: NamedEntity
+        source: File
+        format: json
+        source_file: "NamedEntity.json"
+    -   name: HierarchicalNamedEntity
+        source: File
+        format: json
+        source_file: "HierarchicalNamedEntity.json"
+    -   name:   AssetClass
+        source: File
+        format: json
+        source_file: "AssetClass.json"
