@@ -42,17 +42,17 @@ func (s *Service) GetMarshal(ctx context.Context, entityName string, inFormat st
 			return false, nil, inFormat, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to retrieve", options.Entity.Name)).PrintfError()
 		}
 
-		if options.Entity.PKKey == nil {
+		if options.Entity.PKKey() == nil {
 			return false, nil, inFormat, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' Key with 'key.type'='PK' was not defined", options.Entity.Name))
 		}
 
-		if len(options.Entity.PKKey.Fields()) != len(keyArgs) {
-			return false, nil, inFormat, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' Key '%s' with 'key.type'='PK' - incorrect number of arguments, expected '%v' recieved '%v'", options.Entity.Name, options.Entity.PKKey.Name, len(options.Entity.PKKey.Fields()), len(keyArgs)))
+		if len(options.Entity.PKKey().Fields()) != len(keyArgs) {
+			return false, nil, inFormat, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' Key '%s' with 'key.type'='PK' - incorrect number of arguments, expected '%v' recieved '%v'", options.Entity.Name, options.Entity.PKKey().Name, len(options.Entity.PKKey().Fields()), len(keyArgs)))
 		}
 
 		// Найти в cache или считать из внешнего сервиса
-		//if exists, outObject, err = s.getUnsafe(ctx, requestID, options.TxExternalId, options.Entity, options.Fields, queryOptions, options.UseCache, options.EmbedError, options.Validate, options.OutTrace, keepRLock, options.CascadeUp, options.CascadeDown, options.Entity.PKKey, keyArgs...); err != nil {
-		if exists, outObject, err = s.Get(ctx, requestID, options.TxExternalId, options.Entity, options.Fields, queryOptions, options.UseCache, options.EmbedError, options.Validate, options.OutTrace, keepRLock, options.CascadeUp, options.CascadeDown, options.Entity.PKKey, keyArgs...); err != nil {
+		//if exists, outObject, err = s.getUnsafe(ctx, requestID, options.TxExternalId, options.Entity, options.Fields, queryOptions, options.UseCache, options.EmbedError, options.Validate, options.OutTrace, keepRLock, options.CascadeUp, options.CascadeDown, options.Entity.pkKey, keyArgs...); err != nil {
+		if exists, outObject, err = s.Get(ctx, requestID, options.TxExternalId, options.Entity, options.Fields, queryOptions, options.UseCache, options.EmbedError, options.Validate, options.OutTrace, keepRLock, options.CascadeUp, options.CascadeDown, options.Entity.PKKey(), keyArgs...); err != nil {
 			if outObject == nil { // структуры с встроенной ошибкой нет - возвращаем просто ошибки
 				return false, nil, inFormat, err
 			}

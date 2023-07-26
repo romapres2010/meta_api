@@ -296,7 +296,7 @@ func (s *Service) setEntityUnsafe(entity *_meta.Entity) error {
 
 		_log.Info("START: entityName", entity.Name)
 
-		if err := s.meta.SetUnsafe(entity, true, true); err != nil {
+		if err := s.meta.SetEntityUnsafe(entity, true, true); err != nil {
 			return err
 		}
 

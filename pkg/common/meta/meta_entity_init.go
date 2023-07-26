@@ -34,10 +34,10 @@ func (entity *Entity) init(meta *Meta) (err error) {
 
 		countFields := len(entity.Fields) + len(entity.References) + 1
 		entity.fieldsMap = make(FieldsMap, countFields)
-		entity.StructFields = make(Fields, 0, countFields)
+		entity.structFields = make(Fields, 0, countFields)
 		entity.structFieldsMap = make(FieldsMap, countFields)
-		entity.AssociationMap = make(FieldsMap, len(entity.References))
-		entity.CompositionMap = make(FieldsMap, len(entity.References))
+		entity.associationMap = make(FieldsMap, len(entity.References))
+		entity.compositionMap = make(FieldsMap, len(entity.References))
 		entity.dbNameMap = make(FieldsMap, countFields)
 		entity.jsonNameMap = make(FieldsMap, countFields)
 		entity.xmlNameMap = make(FieldsMap, countFields)
@@ -268,7 +268,7 @@ func (entity *Entity) initFieldsExpr() error {
 		if err := field.initExpr(); err != nil {
 			return err
 		}
-		entity.FieldsExpr = append(entity.FieldsExpr, field.Exprs...)
+		entity.fieldsExpr = append(entity.fieldsExpr, field.Exprs...)
 	}
 
 	return nil
@@ -287,7 +287,7 @@ func (entity *Entity) initField(field *Field) error {
 
 		if field.reflectType != nil {
 			entity.structFieldsMap[field.Name] = field
-			entity.StructFields = append(entity.StructFields, field)
+			entity.structFields = append(entity.structFields, field)
 		}
 
 		return nil
@@ -383,7 +383,7 @@ func (entity *Entity) initKeys() error {
 
 				// поддерживается только PK с одним полем для целей кеширования
 				if key.Type == KEY_TYPE_PK {
-					entity.PKKey = key
+					entity.pkKey = key
 				}
 
 				entity.keysMap[key.Name] = key
@@ -424,7 +424,7 @@ func (entity *Entity) initAddReferencesField() error {
 							Tag:          ref.Tag,   // tag для разбора берем с отношения
 						}
 						entity.Fields = append(entity.Fields, refField)
-						entity.AssociationMap[refField.Name] = refField
+						entity.associationMap[refField.Name] = refField
 						ref.field = refField
 
 					} else if ref.Type == REFERENCE_TYPE_COMPOSITION {
@@ -442,7 +442,7 @@ func (entity *Entity) initAddReferencesField() error {
 							Tag:          ref.Tag,   // tag для разбора берем с отношения
 						}
 						entity.Fields = append(entity.Fields, refField)
-						entity.CompositionMap[refField.Name] = refField
+						entity.compositionMap[refField.Name] = refField
 						ref.field = refField
 					} else {
 						return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Reference '%s' - incorrect or empty 'type' '%s'", entity.Name, ref.Name, ref.Type))

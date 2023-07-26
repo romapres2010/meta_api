@@ -12,7 +12,39 @@ import (
 )
 
 const STATUS_ENABLED = "ENABLED"
+const STATUS_DISABLE = "DISABLE"
 const STATUS_DEPRECATED = "DEPRECATED"
+
+// Definition - определение сущности
+type Definition struct {
+	Name       string `yaml:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`                      // Имя сущности
+	Source     string `yaml:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`                // Источник определения сущности REST, File, DB
+	Format     string `yaml:"format,omitempty" json:"format,omitempty" xml:"format,omitempty"`                // Тип определения JSON, YAML, XML
+	Buf        []byte `yaml:"buf,omitempty" json:"buf,omitempty" xml:"buf,omitempty"`                         // Текст определения
+	SourceFile string `yaml:"source_file,omitempty" json:"source_file,omitempty" xml:"source_file,omitempty"` // Внешний файл с определением
+}
+
+func (definition *Definition) check() error {
+	if definition != nil {
+		if definition.Name == "" {
+			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' definition - empty entity name", definition.Name)).PrintfError()
+		}
+
+		if !(definition.Format == "json" || definition.Format == "yaml" || definition.Format == "xml") {
+			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' definition - allowed only 'format'='json', 'yaml', 'xml' '%s'", definition.Name, definition.Format)).PrintfError()
+		}
+
+		if !(definition.Source == "REST" || definition.Source == "File" || definition.Source == "DB") {
+			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' definition - allowed only 'source'='REST', 'File', 'DB' '%s'", definition.Name, definition.Source)).PrintfError()
+		}
+
+		if len(definition.Buf) == 0 {
+			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' definition - empty definition buffer", definition.Name)).PrintfError()
+		}
+
+	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if definition != nil {}", []interface{}{definition}).PrintfError()
+}
 
 // Alias - дополнительные имена и описание
 type Alias struct {
@@ -187,7 +219,7 @@ func (meta *Meta) Init() error {
 	return nil
 }
 
-func (meta *Meta) SetUnsafe(entity *Entity, doReplace bool, doInit bool) error {
+func (meta *Meta) SetEntityUnsafe(entity *Entity, doReplace bool, doInit bool) error {
 	if meta != nil && entity != nil {
 
 		if entity.Name == "" {
@@ -242,7 +274,7 @@ func (meta *Meta) Set(entity *Entity, doReplace bool, doInit bool) error {
 		defer meta.mx.Unlock()
 		_log.Info("START - after lock: entityName, doReplace, doInit", entity.Name, doReplace, doInit)
 
-		return meta.SetUnsafe(entity, doReplace, doInit)
+		return meta.SetEntityUnsafe(entity, doReplace, doInit)
 	}
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if meta != nil && entity != nil {}", []interface{}{meta, entity}).PrintfError()
 }

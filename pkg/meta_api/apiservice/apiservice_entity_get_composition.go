@@ -98,7 +98,7 @@ func (s *Service) processGetComposition(ctx context.Context, requestID uint64, t
 		}
 
 		// По всем виртуальным поля
-		for _, compositionField := range entity.CompositionMap {
+		for _, compositionField := range entity.CompositionMap() {
 
 			reference := compositionField.Reference()
 			if reference == nil {

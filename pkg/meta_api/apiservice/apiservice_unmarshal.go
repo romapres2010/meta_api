@@ -38,7 +38,7 @@ func (s *Service) unmarshal(requestID uint64, buf []byte, val any, name string, 
 			return _err.WithCauseTyped(_err.ERR_YAML_UNMARSHAL_ERROR, requestID, err).PrintfError()
 		}
 	default:
-		return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "Allowed only 'format'='json', 'yaml', 'xml'", format).PrintfError()
+		return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "Allowed only 'format'='json', 'yaml', 'xml'", format).PrintfError()
 	}
 	_metrics.IncUnMarshalingDurationVec(format+": "+name, time.Now().Sub(tic))
 

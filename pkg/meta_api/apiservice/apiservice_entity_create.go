@@ -454,24 +454,24 @@ func (s *Service) createExternalSingle(ctx context.Context, requestID uint64, tx
 		//}
 		//
 		//// Считать из внешнего сервиса после создания по PK, если PK не существует, то выше уже вернули полностью строку
-		//if entity.PKKey != nil {
+		//if entity.pkKey != nil {
 		//	var queryOptions = make(storage.QueryOptions)
 		//	var pkArgs []interface{}
 		//	var exists bool
 		//
 		//	// Подготовим список значений PK
-		//	if pkArgs, err = entity.KeyFieldsValuePtr(entity.PKKey, reflect.ValueOf(rowOutPKPtr)); err != nil {
-		//		return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', PK Key '%s' - error get fields value", entity.Name, entity.PKKey.Name))
+		//	if pkArgs, err = entity.KeyFieldsValuePtr(entity.pkKey, reflect.ValueOf(rowOutPKPtr)); err != nil {
+		//		return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', PK Key '%s' - error get fields value", entity.Name, entity.pkKey.Name))
 		//	}
 		//
 		//	// Запросим данные по PK
-		//	if exists, rowOutPtr, err = s.getExternal(ctx, requestID, txExternalId, entity, outFields, queryOptions, entity.PKKey, pkArgs...); err != nil {
+		//	if exists, rowOutPtr, err = s.getExternal(ctx, requestID, txExternalId, entity, outFields, queryOptions, entity.pkKey, pkArgs...); err != nil {
 		//		return nil, err
 		//	}
 		//
 		//	// ситуация крайне странная
 		//	if !exists {
-		//		return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', PK Key '%s' - error get new created row by PK['%s']", entity.Name, entity.PKKey.Name, _meta.ArgsToString(pkArgs)))
+		//		return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', PK Key '%s' - error get new created row by PK['%s']", entity.Name, entity.pkKey.Name, _meta.ArgsToString(pkArgs)))
 		//	}
 		//} else {
 		//	rowOutPtr = rowOutPKPtr // если PK не существует, то выше уже вернули полностью строку

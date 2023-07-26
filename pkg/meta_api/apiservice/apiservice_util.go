@@ -243,7 +243,7 @@ func (s *Service) constructFieldsMap(requestID uint64, entity *_meta.Entity, fie
 		if isRestrictFieldsTag {
 			var errDetail []string // ошибки агрегируем, чтобы потом отдать все сразу
 
-			fieldsMap = make(_meta.FieldsMap, len(entity.StructFields)) // максимальное количество равно всем полям структуры
+			fieldsMap = make(_meta.FieldsMap, len(entity.StructFields())) // максимальное количество равно всем полям структуры
 
 			for _, fieldName := range fieldsName {
 

@@ -29,7 +29,7 @@ func (s *Service) processFieldsExpressions(requestID uint64, entity *_meta.Entit
 		_log.Debug("START: requestID, entityName, action", requestID, entity.Name, action)
 
 		// по всем выражениям, зарегистрированных на полях
-		for _, expr := range entity.FieldsExpr {
+		for _, expr := range entity.FieldsExpr() {
 			if expr.Field() != nil {
 
 				// Лишние поля не считаем
@@ -105,7 +105,7 @@ func (s *Service) processFieldsExpressions(requestID uint64, entity *_meta.Entit
 //
 //		_log.Debug("START: requestID, entityName, action", requestID, entity.Name, action)
 //
-//		for _, expr := range entity.FieldsExpr {
+//		for _, expr := range entity.fieldsExpr {
 //			if expr.field != nil {
 //				// Лишние поля не считаем
 //				if _, ok := outFields[expr.field.Name]; !ok {
