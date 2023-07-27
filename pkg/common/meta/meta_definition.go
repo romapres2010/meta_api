@@ -147,6 +147,10 @@ func (entity *Entity) setFromDefinition(definition *Definition) (err error) {
 			return err
 		}
 
+		if definition.Name != entity.Name {
+			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Definition '%s' - 'definition.name'='%s' does not corespond 'definition.source_file.entity_name'='%s'", definition.Name, definition.Name, entity.Name))
+		}
+
 		{ // Подготовим текст definition в формате json для возврата
 			var definitionBuf []byte
 			definitionBuf, err = json.Marshal(entity)

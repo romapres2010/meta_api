@@ -115,7 +115,7 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config, storageMap map[st
 				return nil, err
 			}
 
-			if _, err = service.setEntityFromDefinitionUnsafe(&definition, true, false, false); err != nil {
+			if _, err = service.setEntityFromDefinitionUnsafe(&definition, false, false, false); err != nil {
 				return nil, err
 			}
 		}
