@@ -12,11 +12,11 @@ import (
 )
 
 // processFieldsExpressions выполнить расчет полей
-func (s *Service) processFieldsExpressions(requestID uint64, entity *_meta.Entity, rowIn *_meta.Object, rowOut *_meta.Object, action _meta.ExprAction, mess *_mes.Messages) (err error) {
-	if s != nil && s.storageMap != nil && entity != nil && rowOut != nil {
+func (s *Service) processFieldsExpressions(requestID uint64, entity *_meta.Entity, rowIn *_meta.Object, row *_meta.Object, action _meta.ExprAction, mess *_mes.Messages) (err error) {
+	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity {
 
 		tic := time.Now()
-		restrict := len(rowOut.Fields) > 0
+		restrict := len(row.Fields) > 0
 
 		// Функция восстановления после паники в reflect
 		defer func() {
@@ -34,7 +34,7 @@ func (s *Service) processFieldsExpressions(requestID uint64, entity *_meta.Entit
 
 				// Лишние поля не считаем
 				if restrict {
-					if _, ok := rowOut.Fields[expr.Field().Name]; !ok {
+					if _, ok := row.Fields[expr.Field().Name]; !ok {
 						continue
 					}
 				}
@@ -62,14 +62,14 @@ func (s *Service) processFieldsExpressions(requestID uint64, entity *_meta.Entit
 
 				if expr.Type == _meta.EXPR_CALCULATE {
 					// Вычислим поля
-					if output, err := expr.Calculate(requestID, rowOut); err != nil {
+					if output, err := expr.Calculate(requestID, row); err != nil {
 						mess.AddTypedMessageErr(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, err, entity.Name, expr.Field().Name, expr.Name)
 					} else {
 						_log.Debug("Success calculate: entityName, fieldName, action, output", entity.Name, expr.Name, action, output)
 					}
 				} else if expr.Type == _meta.EXPR_COPY && rowIn != nil {
 					// Скопируем поля из входной структуры, если ее нет - то не считать ошибкой
-					if output, err := expr.Copy(requestID, rowIn, rowOut); err != nil {
+					if output, err := expr.Copy(requestID, rowIn, row); err != nil {
 						mess.AddTypedMessageErr(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, err, entity.Name, expr.Field().Name, expr.Name)
 					} else {
 						_log.Debug("Success copy: entityName, fieldName, action, output", entity.Name, expr.Name, action, output)
@@ -85,7 +85,7 @@ func (s *Service) processFieldsExpressions(requestID uint64, entity *_meta.Entit
 		}
 		return nil
 	}
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && rowOut != nil {}", []interface{}{s, entity, rowOut}).PrintfError()
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity {}", []interface{}{s, entity, row}).PrintfError()
 }
 
 //

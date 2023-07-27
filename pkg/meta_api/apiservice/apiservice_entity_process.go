@@ -15,7 +15,7 @@ import (
 // processGetPtr - обработка одной строки, включая валидацию
 func (s *Service) processGet(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, rowIn *_meta.Object, rowOut *_meta.Object, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, action _meta.ExprAction, cascadeUp int, cascadeDown int, mess *_mes.Messages, errors *_err.Errors) (err error) {
 
-	if s != nil && entity != nil && rowOut != nil {
+	if s != nil && entity != nil && rowOut != nil && entity == rowOut.Entity {
 
 		tic := time.Now()
 		_log.Debug("START: requestID, entityName", requestID, entity.Name)
@@ -75,13 +75,13 @@ func (s *Service) processGet(ctx context.Context, requestID uint64, txExternalId
 		}
 	}
 
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil && rowOut != nil {}", []interface{}{s, entity, rowOut}).PrintfError()
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil && rowOut != nil && entity == rowOut.Entity {}", []interface{}{s, entity, rowOut}).PrintfError()
 }
 
 // processPost - рекурсивная пост обработка, включая валидацию и вычисление полей
 func (s *Service) processPost(requestID uint64, entity *_meta.Entity, rowIn *_meta.Object, object *_meta.Object, embedError bool, validate bool, outTrace bool, action _meta.ExprAction, mess *_mes.Messages, errors *_err.Errors) (err error) {
 
-	if s != nil && entity != nil && object != nil {
+	if s != nil && entity != nil && object != nil && entity == object.Entity {
 
 		tic := time.Now()
 
@@ -161,5 +161,5 @@ func (s *Service) processPost(requestID uint64, entity *_meta.Entity, rowIn *_me
 		return nil
 	}
 
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil && object != nil {}", []interface{}{s, entity, object}).PrintfError()
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil && object != nil && entity == object.Entity {}", []interface{}{s, entity, object}).PrintfError()
 }
