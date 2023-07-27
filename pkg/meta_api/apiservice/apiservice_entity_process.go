@@ -91,7 +91,7 @@ func (s *Service) processPost(requestID uint64, entity *_meta.Entity, rowIn *_me
 
 			for _, row := range object.Objects {
 				localErrors := _err.Errors{}
-				if err = s.processPost(requestID, entity, rowIn, row, embedError, validate, outTrace, action, mess, &localErrors); err != nil {
+				if err = s.processPost(requestID, row.Entity, rowIn, row, embedError, validate, outTrace, action, mess, &localErrors); err != nil {
 					errors.Append(requestID, err)
 				} else {
 					if !embedError { // Не встраиваем ошибки в тело данных
@@ -116,7 +116,7 @@ func (s *Service) processPost(requestID uint64, entity *_meta.Entity, rowIn *_me
 			// Обработать Association
 			for _, row := range object.AssociationMap {
 				localErrors := _err.Errors{}
-				if err = s.processPost(requestID, entity, rowIn, row, embedError, validate, outTrace, action, mess, &localErrors); err != nil {
+				if err = s.processPost(requestID, row.Entity, rowIn, row, embedError, validate, outTrace, action, mess, &localErrors); err != nil {
 					errors.Append(requestID, err)
 				} else {
 					if !embedError { // Не встраиваем ошибки в тело данных
@@ -128,7 +128,7 @@ func (s *Service) processPost(requestID uint64, entity *_meta.Entity, rowIn *_me
 			// Обработать Composition
 			for _, row := range object.CompositionMap {
 				localErrors := _err.Errors{}
-				if err = s.processPost(requestID, entity, rowIn, row, embedError, validate, outTrace, action, mess, &localErrors); err != nil {
+				if err = s.processPost(requestID, row.Entity, rowIn, row, embedError, validate, outTrace, action, mess, &localErrors); err != nil {
 					errors.Append(requestID, err)
 				} else {
 					if !embedError { // Не встраиваем ошибки в тело данных
@@ -148,7 +148,7 @@ func (s *Service) processPost(requestID uint64, entity *_meta.Entity, rowIn *_me
 						errors.AppendErrors(requestID, mesErrors)
 					}
 
-					// TODO - вместо перезатерания ошибок - дописать новые
+					// TODO - вместо затирания ошибок - дописать новые
 					if err = entity.SetErrorValue(object, errors); err != nil {
 						return err
 					}
