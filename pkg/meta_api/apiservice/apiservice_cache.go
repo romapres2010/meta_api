@@ -132,7 +132,7 @@ func (s *Service) cacheSetRowUnsafeByKey(entity *_meta.Entity, key *_meta.Key, r
 			}
 
 			if len(keyArgs) > 0 {
-				//cacheHit := s.cache.SetEntityUnsafe(entity, key, row, keyArgs...)
+				//cacheHit := s.cache.setEntityUnsafe(entity, key, row, keyArgs...)
 				cacheHit := s.cache.Set(entity, key, row, keyArgs...)
 				if !cacheHit {
 					_log.Info("DO NOT add Entity in cache - cache rejected: entityName, keyArgs", entity.Name, keyArgs)

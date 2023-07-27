@@ -115,10 +115,12 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config, storageMap map[st
 				return nil, err
 			}
 
-			if _, err = service.setEntityFromDefinitionUnsafe(&definition); err != nil {
+			if _, err = service.setEntityFromDefinitionUnsafe(&definition, true, false, false); err != nil {
 				return nil, err
 			}
-
+		}
+		if err = service.metaInitUnsafe(); err != nil {
+			return nil, err
 		}
 	}
 
@@ -183,7 +185,7 @@ func (cfg *Config) loadYamlConfig() error {
 			return _err.NewTyped(_err.ERR_CONFIG_FILE_NOT_EXISTS, _err.ERR_UNDEFINED_ID, fileName).PrintfError()
 		}
 
-		_log.Info("Meta config file exist: FileName, FileInfo", fileName, fileInfo)
+		_log.Debug("Meta config file exist: FileName, FileInfo", fileName, fileInfo)
 
 		{ // Считать конфигурацию из файла
 			file, err = os.Open(fileName)
@@ -338,10 +340,42 @@ func (s *Service) getEntityUnsafe(entityName string) *_meta.Entity {
 	return nil
 }
 
-func (s *Service) setEntityFromDefinitionUnsafe(definition *_meta.Definition) (entity *_meta.Entity, err error) {
+func (s *Service) metaInitUnsafe() (err error) {
 	if s != nil && s.meta != nil {
 
-		_log.Info("START: entityName", definition.Name)
+		_log.Info("Init full meta")
+
+		// Сохраним предыдущее состояние, если ошибка, то восстановим
+		copyMeta := s.meta.Backup()
+
+		// Функция восстановления после паники
+		defer func() {
+			r := recover()
+			if r != nil {
+				s.meta.Restore(copyMeta)
+				err = _recover.GetRecoverError(r, _err.ERR_UNDEFINED_ID, "metaInitUnsafe", s.meta.Name)
+			}
+		}()
+
+		// Полность инициируем всю meta
+		if err = s.meta.InitUnsafe(); err != nil {
+			s.meta.Restore(copyMeta)
+			return err
+		}
+
+		if s.cache != nil {
+			s.cache.ClearAll()
+		}
+
+		return nil
+	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if s != nil && s.meta != nil {}", []interface{}{s}).PrintfError()
+}
+
+func (s *Service) setEntityFromDefinitionUnsafe(definition *_meta.Definition, doEntityReplace bool, doEntityInit bool, doMetaInit bool) (entity *_meta.Entity, err error) {
+	if s != nil && s.meta != nil {
+
+		_log.Info("Register entity from definition: definition.Name, definition.Format, definition.Source, definition.SourceFileName", definition.Name, definition.Format, definition.Source, definition.SourceFileName)
 
 		// Сохраним предыдущее состояние, если ошибка, то восстановим
 		copyMeta := s.meta.Backup()
@@ -355,20 +389,22 @@ func (s *Service) setEntityFromDefinitionUnsafe(definition *_meta.Definition) (e
 			}
 		}()
 
-		entity, err = s.meta.SetEntityFromDefinitionUnsafe(definition, true, true)
+		entity, err = s.meta.SetEntityFromDefinitionUnsafe(definition, doEntityReplace, doEntityInit)
 		if err != nil {
-			s.meta.Restore(copyMeta)
-			return nil, err
-		}
-
-		// Полность инициируем всю meta
-		if err = s.meta.InitUnsafe(); err != nil {
 			s.meta.Restore(copyMeta)
 			return nil, err
 		}
 
 		if s.cache != nil {
 			s.cache.Clear(entity)
+		}
+
+		// Полность инициируем всю meta
+		if doMetaInit {
+			if err = s.meta.InitUnsafe(); err != nil {
+				s.meta.Restore(copyMeta)
+				return nil, err
+			}
 		}
 
 		return entity, nil
@@ -376,23 +412,23 @@ func (s *Service) setEntityFromDefinitionUnsafe(definition *_meta.Definition) (e
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if s != nil && s.meta != nil {}", []interface{}{s}).PrintfError()
 }
 
-func (s *Service) setEntityUnsafe(entity *_meta.Entity) error {
-	if s != nil && s.meta != nil {
-
-		_log.Info("START: entityName", entity.Name)
-
-		if err := s.meta.SetEntityUnsafe(entity, true, true); err != nil {
-			return err
-		}
-
-		if s.cache != nil {
-			s.cache.Clear(entity)
-		}
-
-		return nil
-	}
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if s != nil && s.meta != nil {}", []interface{}{s}).PrintfError()
-}
+//func (s *Service) setEntityUnsafe(entity *_meta.Entity) error {
+//	if s != nil && s.meta != nil {
+//
+//		_log.Info("START: entityName", entity.Name)
+//
+//		if err := s.meta.setEntityUnsafe(entity, true, true); err != nil {
+//			return err
+//		}
+//
+//		if s.cache != nil {
+//			s.cache.Clear(entity)
+//		}
+//
+//		return nil
+//	}
+//	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if s != nil && s.meta != nil {}", []interface{}{s}).PrintfError()
+//}
 
 // Shutdown shutting down service
 func (s *Service) Shutdown() (err error) {

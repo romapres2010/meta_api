@@ -37,7 +37,7 @@ func (definition *Definition) LoadFromFile(sourceDir string) error {
 
 		fileName := sourceDir + definition.SourceFileName
 
-		_log.Info("Loading entity definition from file: Entity, FileName", definition.Name, fileName)
+		_log.Info("Loading entity definition from file: Entity, sourceDir, SourceFileName", definition.Name, sourceDir, definition.SourceFileName)
 
 		// Считать информацию о файле
 		fileInfo, err := os.Stat(fileName)
@@ -45,7 +45,7 @@ func (definition *Definition) LoadFromFile(sourceDir string) error {
 			return _err.NewTyped(_err.ERR_CONFIG_FILE_NOT_EXISTS, _err.ERR_UNDEFINED_ID, fileName).PrintfError()
 		}
 
-		_log.Info("Entity definition file exist: FileName, FileInfo", fileName, fileInfo)
+		_log.Debug("Entity definition file exist: FileName, FileInfo", fileName, fileInfo)
 
 		file, err := os.Open(fileName)
 		if err != nil {

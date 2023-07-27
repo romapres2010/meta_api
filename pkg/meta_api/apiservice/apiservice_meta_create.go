@@ -12,12 +12,11 @@ import (
 )
 
 // CreateEntityMeta создать метаданные entity
-func (s *Service) CreateEntityMeta(ctx context.Context, inBuf []byte, format string) (result bool, outBuf []byte, myerr error) {
+func (s *Service) CreateEntityMeta(ctx context.Context, inBuf []byte, format string) (result bool, outBuf []byte, err error) {
 
-	var requestID = _ctx.FromContextHTTPRequestID(ctx) // RequestID передается через context
-	var err error
-	var tic = time.Now()
-	var entityIn = &_meta.Entity{}
+	requestID := _ctx.FromContextHTTPRequestID(ctx) // RequestID передается через context
+	tic := time.Now()
+	entityIn := &_meta.Entity{}
 	var entityOut *_meta.Entity
 
 	_log.Debug("START: requestID", requestID)
@@ -39,25 +38,16 @@ func (s *Service) CreateEntityMeta(ctx context.Context, inBuf []byte, format str
 		defer s.metaUnLock()
 		_log.Info("Lock meta", entityIn.Name)
 
-		//// Подготовим текст definition в формате json для возврата
-		//var definitionBuf []byte
-		//definitionBuf, err = json.Marshal(entityIn)
-		//if err != nil {
-		//	myerr = _err.WithCauseTyped(_err.ERR_JSON_MARSHAL_ERROR, requestID, err, entityIn).PrintfError()
-		//	return false, nil, myerr
-		//}
-
 		// Заполним определение сущности
 		definition := &_meta.Definition{
-			Name:   entityIn.Name,
-			Source: "REST",
-			Format: format,
-			Buf:    inBuf,
-			//Json:           (*json.RawMessage)(&definitionBuf),
+			Name:           entityIn.Name,
+			Source:         "REST",
+			Format:         format,
+			Buf:            inBuf,
 			SourceFileName: "",
 		}
 
-		entityOut, err = s.setEntityFromDefinitionUnsafe(definition)
+		entityOut, err = s.setEntityFromDefinitionUnsafe(definition, true, true, true)
 		if err != nil {
 			return false, nil, err
 		}
