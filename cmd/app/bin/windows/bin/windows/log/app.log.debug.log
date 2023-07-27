@@ -1,0 +1,515 @@
+2023-07-27 10:42:51.573810    info    logger/logger.go:203    SetGlobalConfig() - Logger settings applied: cfg['{true DEBUG ./bin/windows/log/app.log {true false false error false [{true  INFO lumberjack  console 0xc0001d7740 {msg level ts log caller  stacktrace false 
+ lower iso8601 2006-01-02 15:04:05.000000 ms short     }} {true ERROR  lumberjack  console 0xc0001d7830 {msg level ts log caller  stacktrace false 
+ lower iso8601 2006-01-02 15:04:05.000000 ms short     }} {true   stdout  console <nil> {msg level ts log caller  stacktrace false 
+ lower iso8601 2006-01-02 15:04:05.000000 ms short     }} {false ERROR  stderr  console <nil> {msg level ts log caller  stacktrace false 
+ lower iso8601 2006-01-02 15:04:05.000000 ms short     }}] <nil>}}']
+2023-07-27 10:42:51.576547    info    app/main.go:212    main.func1() - Configuration: 
+['
+memory_limit: 2000000000
+config_file: ./../../cfg/app.global.yaml
+shutdown_timeout: 30s
+args_config_file: ""
+args_meta_config_file: ""
+args_http_listen_spec: ""
+args_http_user: ""
+args_http_pass: ""
+args_jwt_key: ""
+args_log_level: ""
+args_log_file: ""
+args_pg_host: ""
+args_pg_port: ""
+args_pg_dbname: ""
+args_pg_user: ""
+args_pg_pass: ""
+env_config_file: ./../../cfg/app.global.yaml
+env_meta_config_file: ./../../cfg/entities/global_entities.yaml
+env_http_listen_spec: 127.0.0.1:3000
+env_http_user: ""
+env_http_pass: ""
+env_jwt_key: ""
+env_log_level: DEBUG
+env_log_file: ./bin/windows/log/app.log
+env_pg_host: localhost
+env_pg_port: "5436"
+env_pg_dbname: postgres
+env_pg_user: postgres
+env_pg_pass: postgres
+logger:
+    enable: true
+    global_level: DEBUG
+    global_filename: ./bin/windows/log/app.log
+    zap:
+        enable: true
+        disable_caller: false
+        disable_stacktrace: false
+        stacktrace_level: error
+        development: false
+        core:
+            - enable: true
+              min_level: ""
+              max_level: INFO
+              log_to: lumberjack
+              logging_path: ""
+              encoding: console
+              file:
+                filename: .debug.log
+                max_size: 10
+                max_age: 7
+                max_backups: 10
+                local_time: true
+                compress: false
+              encoder_config:
+                message_key: msg
+                level_key: level
+                time_key: ts
+                name_key: log
+                caller_key: caller
+                function_key: ""
+                stacktrace_key: stacktrace
+                skip_line_ending: false
+                line_ending: |4+
+                encode_level: lower
+                encode_time: iso8601
+                encode_time_custom: "2006-01-02 15:04:05.000000"
+                encode_duration: ms
+                encode_caller: short
+                console_separator: '    '
+            - enable: true
+              min_level: ERROR
+              max_level: ""
+              log_to: lumberjack
+              logging_path: ""
+              encoding: console
+              file:
+                filename: .error.log
+                max_size: 10
+                max_age: 7
+                max_backups: 10
+                local_time: true
+                compress: false
+              encoder_config:
+                message_key: msg
+                level_key: level
+                time_key: ts
+                name_key: log
+                caller_key: caller
+                function_key: ""
+                stacktrace_key: stacktrace
+                skip_line_ending: false
+                line_ending: |4+
+                encode_level: lower
+                encode_time: iso8601
+                encode_time_custom: "2006-01-02 15:04:05.000000"
+                encode_duration: ms
+                encode_caller: short
+                console_separator: '    '
+            - enable: true
+              min_level: ""
+              max_level: ""
+              log_to: stdout
+              logging_path: ""
+              encoding: console
+              file: null
+              encoder_config:
+                message_key: msg
+                level_key: level
+                time_key: ts
+                name_key: log
+                caller_key: caller
+                function_key: ""
+                stacktrace_key: stacktrace
+                skip_line_ending: false
+                line_ending: |4+
+                encode_level: lower
+                encode_time: iso8601
+                encode_time_custom: "2006-01-02 15:04:05.000000"
+                encode_duration: ms
+                encode_caller: short
+                console_separator: '    '
+            - enable: false
+              min_level: ERROR
+              max_level: ""
+              log_to: stderr
+              logging_path: ""
+              encoding: console
+              file: null
+              encoder_config:
+                message_key: msg
+                level_key: level
+                time_key: ts
+                name_key: log
+                caller_key: caller
+                function_key: ""
+                stacktrace_key: stacktrace
+                skip_line_ending: false
+                line_ending: |4+
+                encode_level: lower
+                encode_time: iso8601
+                encode_time_custom: "2006-01-02 15:04:05.000000"
+                encode_duration: ms
+                encode_caller: short
+                console_separator: '    '
+        sampling: null
+http_server:
+    listen_spec: 127.0.0.1:3000
+    read_timeout: 1h0m0s
+    write_timeout: 1h0m0s
+    idle_timeout: 1h0m0s
+    shutdown_timeout: 30s
+    max_header_bytes: 262144
+    use_go_profile: false
+    use_tls: false
+    tls_cert_file: ""
+    tls_key_file: ""
+    tls_min_version: 0
+    tls_max_version: 0
+http_service:
+    auth_type: NONE
+    max_body_bytes: 0
+    use_hsts: false
+    use_jwt: false
+    jwt_expires_at: 0
+    msad_server: ""
+    msad_port: 0
+    msad_base_dn: ""
+    msad_security: 0
+    use_buf_pool: false
+    buf_pooled_size: 65536
+    buf_pooled_max_size: 131072
+    log_error_to_http_header: true
+    log_error_to_http_body: true
+    http_header_max_size: 512
+    handlers:
+        ApiCreateEntityMetaHandler:
+            enabled: true
+            application: app
+            module: system
+            service: entity_meta_create
+            version: v1.0.0
+            full_path: /app/system/entity_meta
+            params: '{format}'
+            method: POST
+            handler_name: ApiCreateEntityMetaHandler
+        ApiCreateHandler:
+            enabled: true
+            application: app
+            module: system
+            service: entity_create
+            version: v1.0.0
+            full_path: /app/system/entities
+            params: '{entity}/{format}'
+            method: POST
+            handler_name: ApiCreateHandler
+        ApiGetEntityMetaHandler:
+            enabled: true
+            application: app
+            module: system
+            service: entity_meta_get
+            version: v1.0.0
+            full_path: /app/system/entity_meta
+            params: '{entity}/{format}'
+            method: GET
+            handler_name: ApiGetEntityMetaHandler
+        ApiGetHandler:
+            enabled: true
+            application: app
+            module: system
+            service: entity_get
+            version: v1.0.0
+            full_path: /app/system/entities
+            params: '{entity}/{id}/{format}'
+            method: GET
+            handler_name: ApiGetHandler
+        ApiSelectHandler:
+            enabled: true
+            application: app
+            module: system
+            service: entity_select
+            version: v1.0.0
+            full_path: /app/system/entities
+            params: '{entity}/{format}'
+            method: GET
+            handler_name: ApiSelectHandler
+        ApiUpdateEntityMetaHandler:
+            enabled: true
+            application: app
+            module: system
+            service: entity_meta_update
+            version: v1.0.0
+            full_path: /app/system/entity_meta
+            params: '{entity}/{format}'
+            method: PUT
+            handler_name: ApiUpdateEntityMetaHandler
+        ApiXlsHandler:
+            enabled: true
+            application: app
+            module: system
+            service: entity_select_xls
+            version: v1.0.0
+            full_path: /app/system/xls
+            params: '{entity}'
+            method: POST
+            handler_name: ApiXlsHandler
+        HealthHandler:
+            enabled: true
+            application: app
+            module: system
+            service: health
+            version: v1.0.0
+            full_path: /app/system/health
+            params: ""
+            method: GET
+            handler_name: HealthHandler
+        ReadyHandler:
+            enabled: true
+            application: app
+            module: system
+            service: ready
+            version: v1.0.0
+            full_path: /app/system/ready
+            params: ""
+            method: GET
+            handler_name: ReadyHandler
+        WpHandlerFactorial:
+            enabled: true
+            application: app
+            module: system
+            service: ready
+            version: v1.0.0
+            full_path: /app/system/wp_factorial
+            params: ""
+            method: POST
+            handler_name: WpHandlerFactorial
+http_handler: {}
+http_logger:
+    enable: false
+    log_in_req: true
+    log_out_req: true
+    log_in_resp: true
+    log_out_resp: true
+    log_body: true
+    file:
+        filename: /app/log/app_http.log
+        max_size: 10
+        max_age: 7
+        max_backups: 10
+        local_time: true
+        compress: false
+worker_pool_service:
+    total_timeout: 100ms
+    shutdown_timeout: 30s
+    worker_pool:
+        task_queue_size: 0
+        task_timeout: 20ms
+        worker_concurrency: 8
+        worker_timeout: 30ms
+metrics:
+    metrics_namespace: com
+    metrics_subsystem: meta_app
+    collect_db_count_vec: true
+    collect_db_duration_vec: true
+    collect_http_requests_count_vec: true
+    collect_http_error_requests_count_vec: true
+    collect_http_requests_duration_vec: true
+    collect_http_active_requests_count: true
+    collect_http_requests_duration: true
+    collect_http_client_call_count_vec: true
+    collect_http_client_call_duration_vec: true
+    collect_calc_count_vec: false
+    collect_calc_duration_vec: false
+    collect_marshaling_duration_vec: false
+    collect_un_marshaling_duration_vec: false
+    collect_wp_task_queue_buffer_len_vec: true
+    collect_wp_add_task_wait_count_vec: true
+    collect_wp_worker_process_count_vec: true
+    collect_wp_task_process_duration_ms_by_name: true
+api_service:
+    entity_config_file: ./../../cfg/entities/global_entities.yaml
+    populate_cache_on_start: false
+    query_option:
+        delimiter: '[]'
+        fields: '[fields]'
+        skip_cache: '[skip_cache]'
+        use_cache: '[use_cache]'
+        embed_error: '[embed_error]'
+        cascade_up: '[cascade_up]'
+        cascade_down: '[cascade_down]'
+        tx: '[tx]'
+        ignore_extra_field: '[ignore_extra_field]'
+        name_format: '[name_format]'
+        out_format: '[out_format]'
+        out_trace: ""
+        db_order: '[db_order]'
+        validate: '[validate]'
+        multi_row: '[multi_row]'
+    entity_config:
+        source_dir: ""
+    meta: null
+api_cache:
+    num_counters: 10000000
+    max_cost: 1000000000
+    buffer_items: 64
+    metrics: false
+    ignore_internal_cost: false
+api_db_storage:
+    query_option:
+        name_format: '[name_format]'
+        delimiter: '[]'
+        db_order: '[db_order]'
+        db_where: '[db_where]'
+        db_limit: '[db_limit]'
+        db_offset: '[db_offset]'
+    storages:
+        Msutoir:
+            name: Msutoir
+            host: srvk01.borlas.ru
+            port: "5432"
+            dbname: msutoir
+            ssl_mode: disable
+            user: msutoir
+            pass: msutoir
+            conn_max_lifetime: 1s
+            max_open_conns: 16
+            max_idle_conns: 8
+            driver_name: pgx
+        Utce:
+            name: Utce
+            host: srvk01.borlas.ru
+            port: "5432"
+            dbname: postgres
+            ssl_mode: disable
+            user: msutoir
+            pass: msutoir
+            conn_max_lifetime: 1s
+            max_open_conns: 16
+            max_idle_conns: 8
+            driver_name: pgx
+']
+2023-07-27 10:42:51.592595    info    metrics/metrics.go:93    New() - Creating new metrics service
+2023-07-27 10:42:51.593427    info    metrics/metrics.go:129    New() - Dependency: ['
+app_name
+  github.com/antonmedv/expr:  v1.12.6
+  github.com/beorn7/perks:  v1.0.1
+  github.com/cespare/xxhash/v2:  v2.2.0
+  github.com/cpuguy83/go-md2man/v2:  v2.0.2
+  github.com/dgraph-io/ristretto:  v0.1.1
+  github.com/dgrijalva/jwt-go:  v3.2.0&#43;incompatible
+  github.com/dustin/go-humanize:  v1.0.1
+  github.com/gabriel-vasile/mimetype:  v1.4.2
+  github.com/go-playground/locales:  v0.14.1
+  github.com/go-playground/universal-translator:  v0.18.1
+  github.com/go-playground/validator/v10:  v10.14.1
+  github.com/golang/glog:  v1.1.1
+  github.com/golang/protobuf:  v1.5.3
+  github.com/google/uuid:  v1.3.0
+  github.com/gorilla/mux:  v1.8.0
+  github.com/jackc/pgx:  v3.6.2&#43;incompatible
+  github.com/jmoiron/sqlx:  v1.3.5
+  github.com/leodido/go-urn:  v1.2.4
+  github.com/lib/pq:  v1.10.9
+  github.com/matttproud/golang_protobuf_extensions:  v1.0.4
+  github.com/mohae/deepcopy:  v0.0.0-20170929034955-c48cc78d4826
+  github.com/pkg/errors:  v0.9.1
+  github.com/povilasv/prommod:  v0.0.12
+  github.com/prometheus/client_golang:  v1.16.0
+  github.com/prometheus/client_model:  v0.4.0
+  github.com/prometheus/common:  v0.44.0
+  github.com/richardlehane/mscfb:  v1.0.4
+  github.com/richardlehane/msoleps:  v1.0.3
+  github.com/russross/blackfriday/v2:  v2.1.0
+  github.com/tidwall/gjson:  v1.14.4
+  github.com/tidwall/match:  v1.1.1
+  github.com/tidwall/pretty:  v1.2.1
+  github.com/ugorji/go/codec:  v1.2.11
+  github.com/urfave/cli:  v1.22.14
+  github.com/xuri/efp:  v0.0.0-20230422071738-01f4e37c47e9
+  github.com/xuri/excelize/v2:  v2.7.1
+  github.com/xuri/nfp:  v0.0.0-20230503010013-3f38cdbb0b83
+  go.uber.org/atomic:  v1.11.0
+  go.uber.org/multierr:  v1.11.0
+  go.uber.org/zap:  v1.24.0
+  golang.org/x/crypto:  v0.11.0
+  golang.org/x/net:  v0.12.0
+  golang.org/x/sys:  v0.10.0
+  golang.org/x/text:  v0.11.0
+  google.golang.org/protobuf:  v1.31.0
+  gopkg.in/asn1-ber.v1:  v1.0.0-20181015200546-f715ec2f112d
+  gopkg.in/guregu/null.v4:  v4.0.0
+  gopkg.in/korylprince/go-ad-auth.v2:  v2.2.0
+  gopkg.in/ldap.v3:  v3.1.0
+  gopkg.in/natefinch/lumberjack.v2:  v2.2.1
+  gopkg.in/yaml.v3:  v3.0.1']
+2023-07-27 10:42:51.595603    info    app/main.go:221    main.func1() - Set Memory Limit: MemoryLimit['2000000000']
+2023-07-27 10:42:51.596138    info    daemon/daemon.go:60    New() - Create new daemon
+2023-07-27 10:42:51.596138    info    httplog/httplog.go:42    New() - Creating new HTTP traffic logger
+2023-07-27 10:42:51.596138    info    httplog/httplog.go:72    (*Logger).SetConfig() - Set HTTP logger config: cfg['{false true true true true true 0xc0001d7b00}']
+2023-07-27 10:42:51.596673    info    storagedb/storage_db.go:48    New() - Creating new API service
+2023-07-27 10:42:51.596673    info    sqlxx/sqlxx.go:91    New() - Testing connect to DB server: name, host, port, dbname, sslmode, user['Msutoir', 'srvk01.borlas.ru', '5432', 'msutoir', 'disable', 'msutoir']
+2023-07-27 10:42:51.656568    info    sqlxx/sqlxx.go:110    New() - Success connect to DB server: name, host, port, dbname, sslmode, user['Msutoir', 'srvk01.borlas.ru', '5432', 'msutoir', 'disable', 'msutoir']
+2023-07-27 10:42:51.657002    info    sqlxx/sqlxx.go:91    New() - Testing connect to DB server: name, host, port, dbname, sslmode, user['Utce', 'srvk01.borlas.ru', '5432', 'postgres', 'disable', 'msutoir']
+2023-07-27 10:42:51.716901    info    sqlxx/sqlxx.go:110    New() - Success connect to DB server: name, host, port, dbname, sslmode, user['Utce', 'srvk01.borlas.ru', '5432', 'postgres', 'disable', 'msutoir']
+2023-07-27 10:42:51.717600    info    storagedb/storage_db.go:90    New() - DB API service was created
+2023-07-27 10:42:51.717600    info    cacheristretto/cache_ristretto.go:57    New() - Creating new Ristretto Cache service
+2023-07-27 10:42:51.720310    info    cacheristretto/cache_ristretto.go:92    New() - Ristretto Cache service was created
+2023-07-27 10:42:51.720839    info    apiservice/apiservice.go:76    New() - Creating new API service
+2023-07-27 10:42:51.720839    info    apiservice/apiservice.go:180    (*Config).loadYamlConfig() - Loading meta config from file: FileName['./../../cfg/entities/global_entities.yaml']
+2023-07-27 10:42:51.721394    debug    apiservice/apiservice.go:188    (*Config).loadYamlConfig() - Meta config file exist: FileName, FileInfo['./../../cfg/entities/global_entities.yaml', '&{global_entities.yaml 32 {2200703657 31047773} {3376412126 31047773} {591429888 31047622} 0 1479 0 0 {0 0} G:\Projects\go\meta_api\cmd\app\cfg\entities\global_entities.yaml 0 0 0 false}']
+2023-07-27 10:42:51.721933    info    meta/meta_definition.go:40    (*Definition).LoadFromFile() - Loading entity definition from file: Entity, sourceDir, SourceFileName['CommonFields', './../../cfg/entities/', '0 - CommonFields2.json']
+2023-07-27 10:42:51.722465    debug    meta/meta_definition.go:48    (*Definition).LoadFromFile() - Entity definition file exist: FileName, FileInfo['./../../cfg/entities/0 - CommonFields2.json', '&{0 - CommonFields2.json 32 {2200373662 31047773} {2515859899 31047773} {4206397184 31047621} 0 14774 0 0 {0 0} G:\Projects\go\meta_api\cmd\app\cfg\entities\0 - CommonFields2.json 0 0 0 false}']
+2023-07-27 10:42:51.722465    info    apiservice/apiservice.go:378    (*Service).setEntityFromDefinitionUnsafe() - Register entity from definition: definition.Name, definition.Format, definition.Source, definition.SourceFileName['CommonFields', 'json', 'File', '0 - CommonFields2.json']
+2023-07-27 10:42:51.722992    debug    meta/meta_init.go:92    (*Meta).SetEntityFromDefinitionUnsafe() - START: entityName, doReplace, doInit['CommonFields', 'false', 'false']
+2023-07-27 10:42:51.722992    debug    meta/meta_utl.go:126    unmarshal() - START: name['setFromDefinition: CommonFields']
+2023-07-27 10:42:51.724070    debug    meta/meta_utl.go:148    unmarshal() - SUCCESS: name, duration['setFromDefinition: CommonFields', '1.0782ms']
+2023-07-27 10:42:51.724070    debug    meta/meta_init.go:121    (*Meta).setEntityUnsafe() - START: entityName, doReplace, doInit['CommonFields', 'false', 'false']
+2023-07-27 10:42:51.724589    debug    cacheristretto/cache_ristretto.go:187    (*Service).Clear() - START: entityName['CommonFields']
+2023-07-27 10:42:51.724616    debug    cacheristretto/cache_ristretto.go:191    (*Service).Clear() - START - after Lock: entityName['CommonFields']
+2023-07-27 10:42:51.748196    debug    cacheristretto/cache_ristretto.go:193    (*Service).Clear() - START - after Clear: entityName['CommonFields']
+2023-07-27 10:42:51.748245    info    meta/meta_definition.go:40    (*Definition).LoadFromFile() - Loading entity definition from file: Entity, sourceDir, SourceFileName['VersionedEntity', './../../cfg/entities/', '0.1 - VersionedEntity2.json']
+2023-07-27 10:42:51.748245    debug    meta/meta_definition.go:48    (*Definition).LoadFromFile() - Entity definition file exist: FileName, FileInfo['./../../cfg/entities/0.1 - VersionedEntity2.json', '&{0.1 - VersionedEntity2.json 32 {2200403657 31047773} {2515639910 31047773} {4103711744 31047386} 0 6003 0 0 {0 0} G:\Projects\go\meta_api\cmd\app\cfg\entities\0.1 - VersionedEntity2.json 0 0 0 false}']
+2023-07-27 10:42:51.748782    info    apiservice/apiservice.go:378    (*Service).setEntityFromDefinitionUnsafe() - Register entity from definition: definition.Name, definition.Format, definition.Source, definition.SourceFileName['VersionedEntity', 'json', 'File', '0.1 - VersionedEntity2.json']
+2023-07-27 10:42:51.748782    debug    meta/meta_init.go:92    (*Meta).SetEntityFromDefinitionUnsafe() - START: entityName, doReplace, doInit['VersionedEntity', 'false', 'false']
+2023-07-27 10:42:51.748782    debug    meta/meta_utl.go:126    unmarshal() - START: name['setFromDefinition: VersionedEntity']
+2023-07-27 10:42:51.748782    debug    meta/meta_utl.go:148    unmarshal() - SUCCESS: name, duration['setFromDefinition: VersionedEntity', '0s']
+2023-07-27 10:42:51.749772    debug    meta/meta_init.go:121    (*Meta).setEntityUnsafe() - START: entityName, doReplace, doInit['VersionedEntity', 'false', 'false']
+2023-07-27 10:42:51.749772    debug    cacheristretto/cache_ristretto.go:187    (*Service).Clear() - START: entityName['VersionedEntity']
+2023-07-27 10:42:51.749772    debug    cacheristretto/cache_ristretto.go:191    (*Service).Clear() - START - after Lock: entityName['VersionedEntity']
+2023-07-27 10:42:51.754362    debug    cacheristretto/cache_ristretto.go:193    (*Service).Clear() - START - after Clear: entityName['VersionedEntity']
+2023-07-27 10:42:51.754362    info    meta/meta_definition.go:40    (*Definition).LoadFromFile() - Loading entity definition from file: Entity, sourceDir, SourceFileName['NamedEntity', './../../cfg/entities/', '0.2 - NamedEntity2.json']
+2023-07-27 10:42:51.754362    debug    meta/meta_definition.go:48    (*Definition).LoadFromFile() - Entity definition file exist: FileName, FileInfo['./../../cfg/entities/0.2 - NamedEntity2.json', '&{0.2 - NamedEntity2.json 32 {2200433662 31047773} {2515829902 31047773} {4103711744 31047386} 0 3945 0 0 {0 0} G:\Projects\go\meta_api\cmd\app\cfg\entities\0.2 - NamedEntity2.json 0 0 0 false}']
+2023-07-27 10:42:51.754362    info    apiservice/apiservice.go:378    (*Service).setEntityFromDefinitionUnsafe() - Register entity from definition: definition.Name, definition.Format, definition.Source, definition.SourceFileName['NamedEntity', 'json', 'File', '0.2 - NamedEntity2.json']
+2023-07-27 10:42:51.755360    debug    meta/meta_init.go:92    (*Meta).SetEntityFromDefinitionUnsafe() - START: entityName, doReplace, doInit['NamedEntity', 'false', 'false']
+2023-07-27 10:42:51.755360    debug    meta/meta_utl.go:126    unmarshal() - START: name['setFromDefinition: NamedEntity']
+2023-07-27 10:42:51.755360    debug    meta/meta_utl.go:148    unmarshal() - SUCCESS: name, duration['setFromDefinition: NamedEntity', '0s']
+2023-07-27 10:42:51.755360    debug    meta/meta_init.go:121    (*Meta).setEntityUnsafe() - START: entityName, doReplace, doInit['NamedEntity', 'false', 'false']
+2023-07-27 10:42:51.755360    debug    cacheristretto/cache_ristretto.go:187    (*Service).Clear() - START: entityName['NamedEntity']
+2023-07-27 10:42:51.755360    debug    cacheristretto/cache_ristretto.go:191    (*Service).Clear() - START - after Lock: entityName['NamedEntity']
+2023-07-27 10:42:51.760366    debug    cacheristretto/cache_ristretto.go:193    (*Service).Clear() - START - after Clear: entityName['NamedEntity']
+2023-07-27 10:42:51.760366    info    meta/meta_definition.go:40    (*Definition).LoadFromFile() - Loading entity definition from file: Entity, sourceDir, SourceFileName['HierarchicalNamedEntity', './../../cfg/entities/', '0.3 - HierarchicalNamedEntity2.json']
+2023-07-27 10:42:51.760366    debug    meta/meta_definition.go:48    (*Definition).LoadFromFile() - Entity definition file exist: FileName, FileInfo['./../../cfg/entities/0.3 - HierarchicalNamedEntity2.json', '&{0.3 - HierarchicalNamedEntity2.json 32 {2200573672 31047773} {2515799937 31047773} {281495296 31047624} 0 5829 0 0 {0 0} G:\Projects\go\meta_api\cmd\app\cfg\entities\0.3 - HierarchicalNamedEntity2.json 0 0 0 false}']
+2023-07-27 10:42:51.761363    info    apiservice/apiservice.go:378    (*Service).setEntityFromDefinitionUnsafe() - Register entity from definition: definition.Name, definition.Format, definition.Source, definition.SourceFileName['HierarchicalNamedEntity', 'json', 'File', '0.3 - HierarchicalNamedEntity2.json']
+2023-07-27 10:42:51.761363    debug    meta/meta_init.go:92    (*Meta).SetEntityFromDefinitionUnsafe() - START: entityName, doReplace, doInit['HierarchicalNamedEntity', 'false', 'false']
+2023-07-27 10:42:51.761363    debug    meta/meta_utl.go:126    unmarshal() - START: name['setFromDefinition: HierarchicalNamedEntity']
+2023-07-27 10:42:51.762360    debug    meta/meta_utl.go:148    unmarshal() - SUCCESS: name, duration['setFromDefinition: HierarchicalNamedEntity', '996.6µs']
+2023-07-27 10:42:51.762360    debug    meta/meta_init.go:121    (*Meta).setEntityUnsafe() - START: entityName, doReplace, doInit['HierarchicalNamedEntity', 'false', 'false']
+2023-07-27 10:42:51.762360    debug    cacheristretto/cache_ristretto.go:187    (*Service).Clear() - START: entityName['HierarchicalNamedEntity']
+2023-07-27 10:42:51.762360    debug    cacheristretto/cache_ristretto.go:191    (*Service).Clear() - START - after Lock: entityName['HierarchicalNamedEntity']
+2023-07-27 10:42:51.765373    debug    cacheristretto/cache_ristretto.go:193    (*Service).Clear() - START - after Clear: entityName['HierarchicalNamedEntity']
+2023-07-27 10:42:51.765373    info    meta/meta_definition.go:40    (*Definition).LoadFromFile() - Loading entity definition from file: Entity, sourceDir, SourceFileName['AssetClass', './../../cfg/entities/', '1 - asset_class2.json']
+2023-07-27 10:42:51.765373    debug    meta/meta_definition.go:48    (*Definition).LoadFromFile() - Entity definition file exist: FileName, FileInfo['./../../cfg/entities/1 - asset_class2.json', '&{1 - asset_class2.json 32 {2200593703 31047773} {2515789938 31047773} {2104235008 31047402} 0 1904 0 0 {0 0} G:\Projects\go\meta_api\cmd\app\cfg\entities\1 - asset_class2.json 0 0 0 false}']
+2023-07-27 10:42:51.766361    info    apiservice/apiservice.go:378    (*Service).setEntityFromDefinitionUnsafe() - Register entity from definition: definition.Name, definition.Format, definition.Source, definition.SourceFileName['AssetClass', 'json', 'File', '1 - asset_class2.json']
+2023-07-27 10:42:51.766361    debug    meta/meta_init.go:92    (*Meta).SetEntityFromDefinitionUnsafe() - START: entityName, doReplace, doInit['AssetClass', 'false', 'false']
+2023-07-27 10:42:51.766361    debug    meta/meta_utl.go:126    unmarshal() - START: name['setFromDefinition: AssetClass']
+2023-07-27 10:42:51.766361    debug    meta/meta_utl.go:148    unmarshal() - SUCCESS: name, duration['setFromDefinition: AssetClass', '0s']
+2023-07-27 10:42:51.767359    debug    meta/meta_init.go:121    (*Meta).setEntityUnsafe() - START: entityName, doReplace, doInit['AssetClass', 'false', 'false']
+2023-07-27 10:42:51.767359    debug    cacheristretto/cache_ristretto.go:187    (*Service).Clear() - START: entityName['AssetClass']
+2023-07-27 10:42:51.767359    debug    cacheristretto/cache_ristretto.go:191    (*Service).Clear() - START - after Lock: entityName['AssetClass']
+2023-07-27 10:42:51.771378    debug    cacheristretto/cache_ristretto.go:193    (*Service).Clear() - START - after Clear: entityName['AssetClass']
+2023-07-27 10:42:51.771378    info    meta/meta_definition.go:40    (*Definition).LoadFromFile() - Loading entity definition from file: Entity, sourceDir, SourceFileName['AssetCriticality', './../../cfg/entities/', '2 - asset_criticality2.json']
+2023-07-27 10:42:51.772361    debug    meta/meta_definition.go:48    (*Definition).LoadFromFile() - Entity definition file exist: FileName, FileInfo['./../../cfg/entities/2 - asset_criticality2.json', '&{2 - asset_criticality2.json 32 {2200603670 31047773} {2515769903 31047773} {2084235008 31047402} 0 1532 0 0 {0 0} G:\Projects\go\meta_api\cmd\app\cfg\entities\2 - asset_criticality2.json 0 0 0 false}']
+2023-07-27 10:42:51.772361    info    apiservice/apiservice.go:378    (*Service).setEntityFromDefinitionUnsafe() - Register entity from definition: definition.Name, definition.Format, definition.Source, definition.SourceFileName['AssetCriticality', 'json', 'File', '2 - asset_criticality2.json']
+2023-07-27 10:42:51.772361    debug    meta/meta_init.go:92    (*Meta).SetEntityFromDefinitionUnsafe() - START: entityName, doReplace, doInit['AssetCriticality', 'false', 'false']
+2023-07-27 10:42:51.772361    debug    meta/meta_utl.go:126    unmarshal() - START: name['setFromDefinition: AssetCriticality']
+2023-07-27 10:42:51.773360    debug    meta/meta_utl.go:148    unmarshal() - SUCCESS: name, duration['setFromDefinition: AssetCriticality', '999µs']
+2023-07-27 10:42:51.774360    info    app/main.go:245    main() - Server was shutdown
+2023-07-27 10:42:51.774360    info    app/main.go:248    main() - Logger was shutting down
+2023-07-27 10:42:51.774360    info    logger/logger.go:155    gClose() - Logger - close all

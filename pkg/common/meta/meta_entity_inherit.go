@@ -11,6 +11,10 @@ func (entity *Entity) inheritFromName(name string) (err error) {
 
 		if name != "" {
 
+			//if entity.Name == "Asset" {
+			//	_log.Debug("if name == \"Asset\" {")
+			//}
+
 			entityNames := strings.Split(name, ",")
 
 			for _, entityName := range entityNames {
@@ -78,7 +82,7 @@ func (entity *Entity) inheritFromName(name string) (err error) {
 							}
 
 						}
-					} // Наследуем key
+					} // Наследуем keyentity = {*meta.Entity | 0xc000075c00}
 
 					{ // Наследуем reference
 						for _, from := range fromEntity.References {

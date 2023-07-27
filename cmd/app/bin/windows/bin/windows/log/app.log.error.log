@@ -1,0 +1,5 @@
+2023-07-27 10:42:51.773360    error    app/main.go:241    main() - errID=[1], extID=[0], code=[ERROR], message=[Definition 'AssetCriticality' - 'definition.name'='AssetCriticality' does not corespond 'definition.source_file.entity_name'='AssetСriticality']
+main.main
+	G:/Projects/go/meta_api/cmd/app/main.go:241
+runtime.main
+	G:/Go/src/runtime/proc.go:250

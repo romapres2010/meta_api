@@ -391,7 +391,7 @@ func (entity *Entity) keyByNameUnsafe(name string) *Key {
 	//if entity.keysMap != nil {
 	//	return entity.keysMap.Get(name)
 	//} else
-	if entity.Fields != nil {
+	if entity.Keys != nil {
 		return entity.Keys.getUnsafe(name)
 	} else {
 		return nil
@@ -402,7 +402,7 @@ func (entity *Entity) referenceByNameUnsafe(name string) *Reference {
 	//if entity.referencesMap != nil {
 	//	return entity.referencesMap.Get(name)
 	//} else
-	if entity.Fields != nil {
+	if entity.References != nil {
 		return entity.References.getUnsafe(name)
 	} else {
 		return nil
