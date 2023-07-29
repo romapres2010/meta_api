@@ -21,6 +21,7 @@ const (
 	EXPR_VALIDATE  ExprType = "Validate"
 	EXPR_FILTER    ExprType = "Filter"
 	EXPR_COPY      ExprType = "Copy"
+	EXPR_CONVERT   ExprType = "CONVERT"
 )
 
 // TODO - заменить на битовую матрицу
@@ -553,27 +554,32 @@ func (ex *Expr) Copy(externalId uint64, rowIn *Object, rowOut *Object) (output i
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if ex != nil && ex.Entity != nil && ex.program != nil && rowIn != nil && rowIn.Value.IsValid() && && rowOut != nil && rowOut.Value.IsValid() {}", []interface{}{ex, rowIn, rowOut}).PrintfError()
 }
 
-func (ex *Expr) CalculatePtr(externalId uint64, structPtrOutValue reflect.Value) (output interface{}, err error) {
-	if ex != nil && ex.entity != nil && ex.program != nil && structPtrOutValue.IsValid() {
+func (ex *Expr) Convert(externalId uint64, rowIn *Object, rowOut *Object) (output interface{}, err error) {
+	if ex != nil && ex.entity != nil && ex.program != nil && rowIn != nil && rowIn.ReflectValue.IsValid() && rowOut != nil && rowOut.ReflectValue.IsValid() {
 
 		// На вход получаем только указатели на struct
-		if structPtrOutValue.Kind() != reflect.Ptr || reflect.Indirect(structPtrOutValue).Kind() != reflect.Struct {
-			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "structPtrOutValue must to be pointer to struct", []interface{}{structPtrOutValue.Kind().String(), reflect.Indirect(structPtrOutValue).Kind().String()}).PrintfError()
+		if rowIn.ReflectValue.Kind() != reflect.Ptr || reflect.Indirect(rowIn.ReflectValue).Kind() != reflect.Struct {
+			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "rowIn.Value must to be pointer to struct", []interface{}{rowIn.ReflectValue.Kind().String(), reflect.Indirect(rowIn.ReflectValue).Kind().String()}).PrintfError()
+		}
+
+		// На вход получаем только указатели на struct
+		if rowOut.ReflectValue.Kind() != reflect.Ptr || reflect.Indirect(rowOut.ReflectValue).Kind() != reflect.Struct {
+			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "rowOut.Value must to be pointer to struct", []interface{}{rowOut.ReflectValue.Kind().String(), reflect.Indirect(rowOut.ReflectValue).Kind().String()}).PrintfError()
 		}
 
 		if ex.field == nil {
 			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' Expression ['%s'] - empty field pointer", ex.entity.Name, ex.Name))
 		}
 
-		if ex.Type != EXPR_CALCULATE {
-			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - incorrect 'type' '%s'. Must be 'Calculate'", ex.entity.Name, ex.field.Name, ex.Name, ex.Type))
+		if ex.Type != EXPR_CONVERT {
+			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - incorrect 'type' '%s'. Must be 'Convert'", ex.entity.Name, ex.field.Name, ex.Name, ex.Type))
 		}
 
 		env := make(map[string]interface{})
 
-		// Сформируем набор значений полей для вычисления
+		// Сформируем набор значений полей для вычисления из исходной структуры
 		for _, exprField := range ex.fields {
-			if exprFieldValue, err := ex.entity.FieldValuePtr(exprField, structPtrOutValue); err != nil {
+			if exprFieldValue, err := ex.entity.FieldValue(exprField, rowIn); err != nil {
 				return nil, err
 			} else {
 				// В выражении может быть указано не имя поля, а его таг 'expr'
@@ -587,61 +593,105 @@ func (ex *Expr) CalculatePtr(externalId uint64, structPtrOutValue reflect.Value)
 		}
 
 		// Установим поле по результатам расчета
-		if err = ex.entity.SetFieldValuePtr(ex.field, structPtrOutValue, reflect.Indirect(reflect.ValueOf(output))); err != nil {
+		if err = ex.entity.SetFieldValue(ex.field, rowOut, reflect.Indirect(reflect.ValueOf(output))); err != nil {
 			return nil, err
 		}
 
 		return output, nil
 
 	}
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if ex != nil && ex.Entity != nil && ex.program != nil && structPtrOutValue.IsValid() {}", []interface{}{ex}).PrintfError()
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if ex != nil && ex.Entity != nil && ex.program != nil && rowIn != nil && rowIn.Value.IsValid() && && rowOut != nil && rowOut.Value.IsValid() {}", []interface{}{ex, rowIn, rowOut}).PrintfError()
 }
 
-func (ex *Expr) CopyPtr(externalId uint64, structPtrInValue reflect.Value, structPtrOutValue reflect.Value) (output interface{}, err error) {
-	if ex != nil && ex.entity != nil && ex.program != nil && structPtrInValue.IsValid() && structPtrOutValue.IsValid() {
-
-		// На вход получаем только указатели на struct
-		if structPtrOutValue.Kind() != reflect.Ptr || reflect.Indirect(structPtrOutValue).Kind() != reflect.Struct {
-			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "structPtrOutValue must to be pointer to struct", []interface{}{structPtrOutValue.Kind().String(), reflect.Indirect(structPtrOutValue).Kind().String()}).PrintfError()
-		}
-
-		// На вход получаем только указатели на struct
-		if structPtrInValue.Kind() != reflect.Ptr || reflect.Indirect(structPtrOutValue).Kind() != reflect.Struct {
-			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "structPtrOutValue must to be pointer to struct", []interface{}{structPtrOutValue.Kind().String(), reflect.Indirect(structPtrOutValue).Kind().String()}).PrintfError()
-		}
-
-		if ex.field == nil {
-			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' Expression ['%s'] - empty field pointer", ex.entity.Name, ex.Name))
-		}
-
-		if ex.Type != EXPR_COPY {
-			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - incorrect 'type' '%s'. Must be 'Copy'", ex.entity.Name, ex.field.Name, ex.Name, ex.Type))
-		}
-
-		env := make(map[string]interface{})
-
-		// Сформируем набор значений полей для вычисления
-		for _, exprField := range ex.fields {
-			if exprFieldValue, err := ex.entity.FieldValuePtr(exprField, structPtrInValue); err != nil {
-				return nil, err
-			} else {
-				// В выражении может быть указано не имя поля, а его таг 'expr'
-				env[exprField.GetTag("expr", true)] = exprFieldValue.Interface()
-			}
-		}
-
-		// вызовем расчет
-		if output, err = ex.Run(externalId, env); err != nil {
-			return nil, err
-		}
-
-		// Установим поле по результатам расчета
-		if err = ex.entity.SetFieldValuePtr(ex.field, structPtrOutValue, reflect.Indirect(reflect.ValueOf(output))); err != nil {
-			return nil, err
-		}
-
-		return output, nil
-
-	}
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if ex != nil && ex.Entity != nil && ex.program != nil && structPtrInValue.IsValid() && structPtrOutValue.IsValid() {}", []interface{}{ex}).PrintfError()
-}
+//func (ex *Expr) CalculatePtr(externalId uint64, structPtrOutValue reflect.Value) (output interface{}, err error) {
+//	if ex != nil && ex.entity != nil && ex.program != nil && structPtrOutValue.IsValid() {
+//
+//		// На вход получаем только указатели на struct
+//		if structPtrOutValue.Kind() != reflect.Ptr || reflect.Indirect(structPtrOutValue).Kind() != reflect.Struct {
+//			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "structPtrOutValue must to be pointer to struct", []interface{}{structPtrOutValue.Kind().String(), reflect.Indirect(structPtrOutValue).Kind().String()}).PrintfError()
+//		}
+//
+//		if ex.field == nil {
+//			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' Expression ['%s'] - empty field pointer", ex.entity.Name, ex.Name))
+//		}
+//
+//		if ex.Type != EXPR_CALCULATE {
+//			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - incorrect 'type' '%s'. Must be 'Calculate'", ex.entity.Name, ex.field.Name, ex.Name, ex.Type))
+//		}
+//
+//		env := make(map[string]interface{})
+//
+//		// Сформируем набор значений полей для вычисления
+//		for _, exprField := range ex.fields {
+//			if exprFieldValue, err := ex.entity.FieldValuePtr(exprField, structPtrOutValue); err != nil {
+//				return nil, err
+//			} else {
+//				// В выражении может быть указано не имя поля, а его таг 'expr'
+//				env[exprField.GetTag("expr", true)] = exprFieldValue.Interface()
+//			}
+//		}
+//
+//		// вызовем расчет
+//		if output, err = ex.Run(externalId, env); err != nil {
+//			return nil, err
+//		}
+//
+//		// Установим поле по результатам расчета
+//		if err = ex.entity.SetFieldValuePtr(ex.field, structPtrOutValue, reflect.Indirect(reflect.ValueOf(output))); err != nil {
+//			return nil, err
+//		}
+//
+//		return output, nil
+//
+//	}
+//	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if ex != nil && ex.Entity != nil && ex.program != nil && structPtrOutValue.IsValid() {}", []interface{}{ex}).PrintfError()
+//}
+//
+//func (ex *Expr) CopyPtr(externalId uint64, structPtrInValue reflect.Value, structPtrOutValue reflect.Value) (output interface{}, err error) {
+//	if ex != nil && ex.entity != nil && ex.program != nil && structPtrInValue.IsValid() && structPtrOutValue.IsValid() {
+//
+//		// На вход получаем только указатели на struct
+//		if structPtrOutValue.Kind() != reflect.Ptr || reflect.Indirect(structPtrOutValue).Kind() != reflect.Struct {
+//			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "structPtrOutValue must to be pointer to struct", []interface{}{structPtrOutValue.Kind().String(), reflect.Indirect(structPtrOutValue).Kind().String()}).PrintfError()
+//		}
+//
+//		// На вход получаем только указатели на struct
+//		if structPtrInValue.Kind() != reflect.Ptr || reflect.Indirect(structPtrOutValue).Kind() != reflect.Struct {
+//			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "structPtrOutValue must to be pointer to struct", []interface{}{structPtrOutValue.Kind().String(), reflect.Indirect(structPtrOutValue).Kind().String()}).PrintfError()
+//		}
+//
+//		if ex.field == nil {
+//			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' Expression ['%s'] - empty field pointer", ex.entity.Name, ex.Name))
+//		}
+//
+//		if ex.Type != EXPR_COPY {
+//			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - incorrect 'type' '%s'. Must be 'Copy'", ex.entity.Name, ex.field.Name, ex.Name, ex.Type))
+//		}
+//
+//		env := make(map[string]interface{})
+//
+//		// Сформируем набор значений полей для вычисления
+//		for _, exprField := range ex.fields {
+//			if exprFieldValue, err := ex.entity.FieldValuePtr(exprField, structPtrInValue); err != nil {
+//				return nil, err
+//			} else {
+//				// В выражении может быть указано не имя поля, а его таг 'expr'
+//				env[exprField.GetTag("expr", true)] = exprFieldValue.Interface()
+//			}
+//		}
+//
+//		// вызовем расчет
+//		if output, err = ex.Run(externalId, env); err != nil {
+//			return nil, err
+//		}
+//
+//		// Установим поле по результатам расчета
+//		if err = ex.entity.SetFieldValuePtr(ex.field, structPtrOutValue, reflect.Indirect(reflect.ValueOf(output))); err != nil {
+//			return nil, err
+//		}
+//
+//		return output, nil
+//
+//	}
+//	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if ex != nil && ex.Entity != nil && ex.program != nil && structPtrInValue.IsValid() && structPtrOutValue.IsValid() {}", []interface{}{ex}).PrintfError()
+//}

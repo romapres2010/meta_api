@@ -97,7 +97,8 @@ func (s *Service) processGetAssociation(ctx context.Context, requestID uint64, t
 		}
 
 		// По всем виртуальным поля
-		for _, associationField := range entity.AssociationMap() {
+		associationMap := entity.AssociationMap()
+		for _, associationField := range associationMap {
 
 			reference := associationField.Reference()
 			if reference == nil {

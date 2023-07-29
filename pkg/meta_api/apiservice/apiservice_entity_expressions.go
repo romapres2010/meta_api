@@ -57,7 +57,7 @@ func (s *Service) processFieldsExpressions(requestID uint64, entity *_meta.Entit
 						continue
 					}
 				} else {
-					return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - incorrect action type. Allowed only 'PUT', 'GET'", entity.Name)).PrintfError()
+					return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - incorrect action type. Allowed only 'PUT', 'GET', 'INSIDE_GET', 'POST_GET'", entity.Name)).PrintfError()
 				}
 
 				if expr.Type == _meta.EXPR_CALCULATE {

@@ -67,8 +67,10 @@ func (s *Service) cacheSetRowUnsafe(entity *_meta.Entity, key *_meta.Key, row *_
 			if key == nil {
 				// Если key пустой, кешируем на все ключи, которые есть в сущности
 				for _, k := range entity.Keys {
-					if err = s.cacheSetRowUnsafeByKey(entity, k, row); err != nil {
-						return err
+					if k.Type == _meta.KEY_TYPE_PK || k.Type == _meta.KEY_TYPE_UK {
+						if err = s.cacheSetRowUnsafeByKey(entity, k, row); err != nil {
+							return err
+						}
 					}
 				}
 			} else {
@@ -122,7 +124,7 @@ func (s *Service) cacheSetRowUnsafeByKey(entity *_meta.Entity, key *_meta.Key, r
 			defer func() {
 				r := recover()
 				if r != nil {
-					err = _recover.GetRecoverError(r, _err.ERR_UNDEFINED_ID, "cacheSetRowUnsafePtrByKey", entity.Name)
+					err = _recover.GetRecoverError(r, _err.ERR_UNDEFINED_ID, "cacheSetRowUnsafeByKey", entity.Name)
 				}
 			}()
 

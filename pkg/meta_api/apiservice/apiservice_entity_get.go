@@ -327,7 +327,10 @@ func (s *Service) getCache(ctx context.Context, requestID uint64, txExternalId u
 
 		// Ищем в cache - там содержится полный набор полей
 		if cacheHit, rowOut, err = s.cacheGetRowUnsafeByKey(entity, key, keepRLock, keyArgs...); cacheHit {
+			//_log.Info("START - found in cache: requestID, entityName, keyName, keyArgs, object.PtrValue", requestID, entity.Name, key.Name, keyArgs, &rowOut.PtrValue)
 			return true, rowOut, nil
+			//} else {
+			//	_log.Info("START - NOT FOUND in cache: requestID, entityName, keyName, keyArgs", requestID, entity.Name, key.Name, keyArgs)
 		}
 
 		// Запрашиваем все поля для наполнения cache
@@ -346,6 +349,8 @@ func (s *Service) getCache(ctx context.Context, requestID uint64, txExternalId u
 			if err = s.cacheSetRowUnsafe(entity, nil, rowOut); err != nil { // кэшируем все кличи
 				//rowOut.RUnlock()
 				return false, nil, err
+				//} else {
+				//	_log.Info("START - ADD to cache: requestID, entityName, keyName, keyArgs, object.PtrValue", requestID, entity.Name, key.Name, keyArgs, &rowOut.PtrValue)
 			}
 
 			//// Не держать блокировку текущего объекта

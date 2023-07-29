@@ -102,103 +102,113 @@ http_service:
     handlers:
         HealthHandler:               # Сервис health - проверка активности HEALTH
             enabled: true                               # Признак включен ли сервис
-            application: "app"                         # Приложение к которому относится сервис
+            application: "app"                          # Приложение к которому относится сервис
             module: "system"                            # Модуль к которому относится сервис
             service: "health"                           # Имя сервиса
             version: "v1.0.0"                           # Версия сервиса
-            full_path: "/app/system/health"            # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
+            full_path: "/app/system/health"             # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
             params: ""                                  # Параметры сервиса с виде {id:[0-9]+}
             method: "GET"                               # HTTP метод: GET, POST, ...
             handler_name: "HealthHandler"               # Имя функции обработчика
         ReadyHandler:               # Сервис ready - handle to test readinessProbe
             enabled: true                               # Признак включен ли сервис
-            application: "app"                         # Приложение к которому относится сервис
+            application: "app"                          # Приложение к которому относится сервис
             module: "system"                            # Модуль к которому относится сервис
             service: "ready"                            # Имя сервиса
             version: "v1.0.0"                           # Версия сервиса
-            full_path: "/app/system/ready"             # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
+            full_path: "/app/system/ready"              # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
             params: ""                                  # Параметры сервиса с виде {id:[0-9]+}
             method: "GET"                               # HTTP метод: GET, POST, ...
-            handler_name: "ReadyHandler"               # Имя функции обработчика
+            handler_name: "ReadyHandler"                # Имя функции обработчика
         WpHandlerFactorial:               # Сервис wptest - handle worker pool testing
             enabled: true                               # Признак включен ли сервис
-            application: "app"                         # Приложение к которому относится сервис
+            application: "app"                          # Приложение к которому относится сервис
             module: "system"                            # Модуль к которому относится сервис
             service: "ready"                            # Имя сервиса
             version: "v1.0.0"                           # Версия сервиса
             full_path: "/app/system/wp_factorial"       # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
             params: ""                                  # Параметры сервиса с виде {id:[0-9]+}
-            method: "POST"                               # HTTP метод: GET, POST, ...
-            handler_name: "WpHandlerFactorial"               # Имя функции обработчика
-        ApiSelectHandler:               # Сервис отвечает за извлечение из БД - несколько строк
-            enabled: true                              # Признак включен ли сервис
-            application: "app"                         # Приложение к которому относится сервис
+            method: "POST"                              # HTTP метод: GET, POST, ...
+            handler_name: "WpHandlerFactorial"          # Имя функции обработчика
+        ApiConvertHandler:               # Сервис отвечает за конвертацию между сущностями
+            enabled: true                               # Признак включен ли сервис
+            application: "app"                          # Приложение к которому относится сервис
             module: "system"                            # Модуль к которому относится сервис
-            service: "entity_select"                               # Имя сервиса
+            service: "entity_convert"                   # Имя сервиса
             version: "v1.0.0"                           # Версия сервиса
-            full_path: "/app/system/entities"                # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
+            full_path: "/app/system/entities/convert"  # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
+            params: "{entity}/{format}"                 # Параметры сервиса с виде {id:[0-9]+}
+            method: "POST"                              # HTTP метод: GET, POST, ...
+            handler_name: "ApiConvertHandler"           # Имя функции обработчика
+        ApiSelectHandler:               # Сервис отвечает за извлечение из БД - несколько строк
+            enabled: true                               # Признак включен ли сервис
+            application: "app"                          # Приложение к которому относится сервис
+            module: "system"                            # Модуль к которому относится сервис
+            service: "entity_select"                    # Имя сервиса
+            version: "v1.0.0"                           # Версия сервиса
+            full_path: "/app/system/entities"           # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
             params: "{entity}/{format}" # Параметры сервиса с виде {id:[0-9]+}
             method: "GET"                               # HTTP метод: GET, POST, ...
             handler_name: "ApiSelectHandler"  # Имя функции обработчика
-        ApiXlsHandler:               # Сервис отвечает за извлечение из БД в xls
-            enabled: true                              # Признак включен ли сервис
-            application: "app"                         # Приложение к которому относится сервис
+        ApiXlsHandler:                                  # Сервис отвечает за извлечение из БД в xls
+            enabled: true                               # Признак включен ли сервис
+            application: "app"                          # Приложение к которому относится сервис
             module: "system"                            # Модуль к которому относится сервис
-            service: "entity_select_xls"                               # Имя сервиса
+            service: "entity_select_xls"                # Имя сервиса
             version: "v1.0.0"                           # Версия сервиса
             full_path: "/app/system/xls"                # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
-            params: "{entity}" # Параметры сервиса с виде {id:[0-9]+}
-            method: "POST"                               # HTTP метод: GET, POST, ...
-            handler_name: "ApiXlsHandler"  # Имя функции обработчика
+            params: "{entity}"                          # Параметры сервиса с виде {id:[0-9]+}
+            method: "POST"                              # HTTP метод: GET, POST, ...
+            handler_name: "ApiXlsHandler"               # Имя функции обработчика
         ApiGetHandler:               # Сервис отвечает за извлечение из БД - одна строка
             enabled: true                               # Признак включен ли сервис
-            application: "app"                         # Приложение к которому относится сервис
+            application: "app"                          # Приложение к которому относится сервис
             module: "system"                            # Модуль к которому относится сервис
-            service: "entity_get"                           # Имя сервиса
+            service: "entity_get"                       # Имя сервиса
             version: "v1.0.0"                           # Версия сервиса
-            full_path: "/app/system/entities"                # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
+            full_path: "/app/system/entities"           # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
             #            params: "{entity}/{id:[0-9]+}/{format}" # Параметры сервиса с виде {id:[0-9]+}
-            params: "{entity}/{id}/{format}" # Параметры сервиса с виде {id:[0-9]+}
+            params: "{entity}/{id}/{format}"            # Параметры сервиса с виде {id:[0-9]+}
             method: "GET"                               # HTTP метод: GET, POST, ...
-            handler_name: "ApiGetHandler"  # Имя функции обработчика
+            handler_name: "ApiGetHandler"               # Имя функции обработчика
         ApiCreateHandler:               # Сервис отвечает за создание строки в БД
             enabled: true                               # Признак включен ли сервис
-            application: "app"                         # Приложение к которому относится сервис
+            application: "app"                          # Приложение к которому относится сервис
             module: "system"                            # Модуль к которому относится сервис
-            service: "entity_create"                        # Имя сервиса
+            service: "entity_create"                    # Имя сервиса
             version: "v1.0.0"                           # Версия сервиса
-            full_path: "/app/system/entities"                # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
-            params: "{entity}/{format}"          # Параметры сервиса с виде {id:[0-9]+}
+            full_path: "/app/system/entities"           # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
+            params: "{entity}/{format}"                 # Параметры сервиса с виде {id:[0-9]+}
             method: "POST"                              # HTTP метод: GET, POST, ...
-            handler_name: "ApiCreateHandler"             # Имя функции обработчика
+            handler_name: "ApiCreateHandler"            # Имя функции обработчика
         ApiGetEntityMetaHandler:               # Сервис отвечает за извлечение мата данные entity
             enabled: true                               # Признак включен ли сервис
-            application: "app"                         # Приложение к которому относится сервис
+            application: "app"                          # Приложение к которому относится сервис
             module: "system"                            # Модуль к которому относится сервис
-            service: "entity_meta_get"                           # Имя сервиса
+            service: "entity_meta_get"                  # Имя сервиса
             version: "v1.0.0"                           # Версия сервиса
-            full_path: "/app/system/entity_meta"                # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
-            params: "{entity}/{format}" # Параметры сервиса с виде {id:[0-9]+}
+            full_path: "/app/system/entity_meta"        # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
+            params: "{entity}/{format}"                 # Параметры сервиса с виде {id:[0-9]+}
             method: "GET"                               # HTTP метод: GET, POST, ...
-            handler_name: "ApiGetEntityMetaHandler"  # Имя функции обработчика
+            handler_name: "ApiGetEntityMetaHandler"     # Имя функции обработчика
         ApiCreateEntityMetaHandler:               # Сервис отвечает за создание метаданные entity
             enabled: true                               # Признак включен ли сервис
-            application: "app"                         # Приложение к которому относится сервис
+            application: "app"                          # Приложение к которому относится сервис
             module: "system"                            # Модуль к которому относится сервис
-            service: "entity_meta_create"                           # Имя сервиса
+            service: "entity_meta_create"               # Имя сервиса
             version: "v1.0.0"                           # Версия сервиса
-            full_path: "/app/system/entity_meta"                # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
-            params: "{format}" # Параметры сервиса с виде {id:[0-9]+}
-            method: "POST"                               # HTTP метод: GET, POST, ...
+            full_path: "/app/system/entity_meta"        # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
+            params: "{format}"                          # Параметры сервиса с виде {id:[0-9]+}
+            method: "POST"                              # HTTP метод: GET, POST, ...
             handler_name: "ApiCreateEntityMetaHandler"  # Имя функции обработчика
         ApiUpdateEntityMetaHandler:               # Сервис отвечает за обновление метаданные entity
             enabled: true                               # Признак включен ли сервис
-            application: "app"                         # Приложение к которому относится сервис
+            application: "app"                          # Приложение к которому относится сервис
             module: "system"                            # Модуль к которому относится сервис
             service: "entity_meta_update"               # Имя сервиса
             version: "v1.0.0"                           # Версия сервиса
-            full_path: "/app/system/entity_meta"       # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
-            params: "{entity}/{format}" # Параметры сервиса с виде {id:[0-9]+}
+            full_path: "/app/system/entity_meta"        # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
+            params: "{entity}/{format}"                 # Параметры сервиса с виде {id:[0-9]+}
             method: "PUT"                               # HTTP метод: GET, POST, ...
             handler_name: "ApiUpdateEntityMetaHandler"  # Имя функции обработчика
 
@@ -267,6 +277,7 @@ api_service:
         delimiter: "[]"                             # [] разделить для определения спец параметров
         tx: "[tx]"                                  # [tx] идентификатор внешней транзакции
         fields: "[fields]"                          # [fields] фильтрация список полей в ответе
+        from_entity: "[from_entity]"                # [from_entity] имя входной сущности
         skip_cache: "[skip_cache]"                  # [skip_cache] принудительно считать из внешнего источника
         use_cache: "[use_cache]"                    # [use_cache] принудительно использовать кеширование - имеет приоритет над skip_cache
         embed_error: "[embed_error]"                # [embed_error] встраивать отдельные типы некритичных ошибок в текст ответа
@@ -316,6 +327,8 @@ metrics:
     collect_http_requests_duration: true
     collect_http_client_call_count_vec: true
     collect_http_client_call_duration_vec: true
+    collect_marshaling_duration_vec: true
+    collect_un_marshaling_duration_vec: true
     collect_wp_task_queue_buffer_len_vec: true
     collect_wp_add_task_wait_count_vec: true
     collect_wp_worker_process_count_vec: true

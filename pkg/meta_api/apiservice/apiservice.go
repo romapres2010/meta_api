@@ -36,6 +36,7 @@ type EntityConfig struct {
 
 type QueryOptionConfig struct {
 	Delimiter        string `yaml:"delimiter" json:"delimiter"`                   // [] разделить для определения спец параметров
+	FromEntity       string `yaml:"from_entity" json:"from_entity"`               // [from_entity] имя входной сущности
 	Fields           string `yaml:"fields" json:"fields"`                         // [fields] фильтрация список полей в ответе
 	SkipCache        string `yaml:"skip_cache" json:"skip_cache"`                 // [skip_cache] принудительно считать из внешнего источника
 	UseCache         string `yaml:"use_cache" json:"use_cache"`                   // [use_cache] принудительно использовать кеширование - имеет приоритет над skip_cache

@@ -14,7 +14,9 @@ import (
 
 type Options struct {
 	Entity           *_meta.Entity        // Обрабатываемая сущность
+	FromEntity       *_meta.Entity        // Сущность из которой конвертировать
 	Fields           _meta.FieldsMap      // Ограничение на обрабатываемые поля
+	FromEntityName   string               // Имя входной сущности
 	QueryOptions     storage.QueryOptions // опции переданные через запрос
 	UseCache         bool                 // принудительно считать из внешнего источника
 	EmbedError       bool                 // встраивать отдельные типы некритичных ошибок в текст ответа
@@ -45,6 +47,7 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entit
 			outFormatOption   = queryOptions[s.cfg.QueryOption.OutFormat]        // формат вывода результата 'json', 'yaml', 'xml', 'xsl'
 			outTraceOption    = queryOptions[s.cfg.QueryOption.OutTrace]         // вывод трассировки
 			multiRowOption    = queryOptions[s.cfg.QueryOption.MultiRow]         // признак многострочной обработки
+			fromEntityOption  = queryOptions[s.cfg.QueryOption.FromEntity]       // имя входной сущности
 		)
 
 		options = &Options{}
@@ -54,6 +57,15 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entit
 
 		if options.Entity = s.getEntityUnsafe(entityName); options.Entity == nil {
 			return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity with name '%s' does not exists", entityName)).PrintfError()
+		}
+
+		if fromEntityOption != "" {
+
+			options.FromEntityName = fromEntityOption
+
+			if options.FromEntity = s.getEntityUnsafe(fromEntityOption); options.Entity == nil {
+				return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - '%s'='%s' does not exists", entityName, s.cfg.QueryOption.FromEntity, fromEntityOption)).PrintfError()
+			}
 		}
 
 		{ // формат в котором заданы поля
@@ -66,7 +78,7 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entit
 			case "json", "xml", "yaml", "xls", "name":
 				options.NameFormat = nameFormatOption
 			default:
-				return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, fmt.Sprintf("Allowed only '%s'='json', 'yaml', 'xml', 'xsl', 'name'", s.cfg.QueryOption.NameFormat)).PrintfError()
+				return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, fmt.Sprintf("Allowed only query parameter '%s'='json', 'yaml', 'xml', 'xsl', 'name'", s.cfg.QueryOption.NameFormat)).PrintfError()
 			}
 		} // формат в котором заданы поля
 
@@ -80,7 +92,7 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entit
 			case "json", "xml", "yaml", "xls":
 				options.OutFormat = outFormatOption
 			default:
-				return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, fmt.Sprintf("Allowed only '%s'='json', 'yaml', 'xml', 'xsl'", s.cfg.QueryOption.OutFormat)).PrintfError()
+				return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, fmt.Sprintf("Allowed only query parameter '%s'='json', 'yaml', 'xml', 'xsl'", s.cfg.QueryOption.OutFormat)).PrintfError()
 			}
 		} // формат вывода результата
 
@@ -100,21 +112,21 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entit
 		// сколько уровней вверх по FK
 		if cascadeUpOption != "" {
 			if options.CascadeUp, err = strconv.Atoi(cascadeUpOption); err != nil {
-				return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("'%s' options is incorrect integer '%s'", s.cfg.QueryOption.CascadeUp, cascadeUpOption))
+				return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Query parameter '%s' is incorrect integer '%s'", s.cfg.QueryOption.CascadeUp, cascadeUpOption))
 			}
 		}
 
 		// сколько уровней вниз по FK
 		if cascadeDownOption != "" {
 			if options.CascadeDown, err = strconv.Atoi(cascadeDownOption); err != nil {
-				return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("'%s' options is incorrect integer '%s'", s.cfg.QueryOption.CascadeDown, cascadeDownOption))
+				return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Query parameter '%s' is incorrect integer '%s'", s.cfg.QueryOption.CascadeDown, cascadeDownOption))
 			}
 		}
 
 		// идентификатор внешней транзакции
 		if txExternalOption != "" {
 			if options.TxExternalId, err = strconv.ParseUint(txExternalOption, 10, 64); err != nil {
-				return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("'%s' options is incorrect uinteger '%s'", s.cfg.QueryOption.TxExternal, txExternalOption))
+				return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Query parameter '%s' is incorrect uinteger '%s'", s.cfg.QueryOption.TxExternal, txExternalOption))
 			}
 		}
 

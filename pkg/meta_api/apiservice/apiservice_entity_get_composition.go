@@ -98,7 +98,8 @@ func (s *Service) processGetComposition(ctx context.Context, requestID uint64, t
 		}
 
 		// По всем виртуальным поля
-		for _, compositionField := range entity.CompositionMap() {
+		compositionMap := entity.CompositionMap()
+		for _, compositionField := range compositionMap {
 
 			reference := compositionField.Reference()
 			if reference == nil {
@@ -179,7 +180,7 @@ func (s *Service) processGetComposition(ctx context.Context, requestID uint64, t
 										// найдем значение поля, в которое поместить структуру
 										associationFieldValue, err := entity.FieldValue(associationField, rowComposition)
 										if err != nil {
-											return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition ='%s' - ToEntity '%s', ToReference '%s' ERROR get Association field='%s' value by in index", entity.Name, reference.Name, toEntity.Name, toReference.Name, associationField.Name))
+											return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition ='%s' - FromEntityName '%s', ToReference '%s' ERROR get Association field='%s' value by in index", entity.Name, reference.Name, toEntity.Name, toReference.Name, associationField.Name))
 										}
 
 										associationFieldValue.Set(reflect.ValueOf(rowAssociation.PtrValue))   // Встроим ссылку на структуру в структуру
@@ -187,10 +188,10 @@ func (s *Service) processGetComposition(ctx context.Context, requestID uint64, t
 
 									}
 								} else {
-									return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition ='%s' - ToEntity '%s', ToReference '%s' empty field pointer", entity.Name, reference.Name, toEntity.Name, toReference.Name))
+									return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition ='%s' - FromEntityName '%s', ToReference '%s' empty field pointer", entity.Name, reference.Name, toEntity.Name, toReference.Name))
 								}
 							} else {
-								return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition ='%s' - ToEntity '%s', ToReference '%s' incorrect reference type '%s'", entity.Name, reference.Name, toEntity.Name, toReference.Name, toReference.Type))
+								return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition ='%s' - FromEntityName '%s', ToReference '%s' incorrect reference type '%s'", entity.Name, reference.Name, toEntity.Name, toReference.Name, toReference.Type))
 							}
 						}
 					} // Добавить себя в реверсивную ссылку Composition-Association
