@@ -1,0 +1,5 @@
+../ab.exe -T application/json -p convert_assert_big.json -l -k -c 1 -n 1000 "http://127.0.0.1:3000/app/system/entities/convert/Asset/json?[from_entity]=Asset&[multi_row]=true&[use_cache]=true" > ab_convert_asset_big_0001.txt
+../ab.exe -T application/json -p convert_assert_big.json -l -k -c 2 -n 1000 "http://127.0.0.1:3000/app/system/entities/convert/Asset/json?[from_entity]=Asset&[multi_row]=true&[use_cache]=true" > ab_convert_asset_big_0002.txt
+../ab.exe -T application/json -p convert_assert_big.json -l -k -c 4 -n 1000 "http://127.0.0.1:3000/app/system/entities/convert/Asset/json?[from_entity]=Asset&[multi_row]=true&[use_cache]=true" > ab_convert_asset_big_0004.txt
+../ab.exe -T application/json -p convert_assert_big.json -l -k -c 8 -n 1000 "http://127.0.0.1:3000/app/system/entities/convert/Asset/json?[from_entity]=Asset&[multi_row]=true&[use_cache]=true" > ab_convert_asset_big_0008.txt
+../ab.exe -T application/json -p convert_assert_big.json -l -k -c 256 -n 1000 "http://127.0.0.1:3000/app/system/entities/convert/Asset/json?[from_entity]=Asset&[multi_row]=true&[use_cache]=true" > ab_convert_asset_big_0256.txt
