@@ -23,6 +23,8 @@ func (s *Service) getAssociation(ctx context.Context, requestID uint64, txExtern
 		defer func() {
 			r := recover()
 			if r != nil {
+				associationRow = nil
+				keyArgs = nil
 				err = _recover.GetRecoverError(r, requestID, "getAssociation", entity.Name)
 			}
 		}()

@@ -23,6 +23,8 @@ func (s *Service) getComposition(ctx context.Context, requestID uint64, txExtern
 		defer func() {
 			r := recover()
 			if r != nil {
+				compositionRows = nil
+				keyArgs = nil
 				err = _recover.GetRecoverError(r, requestID, "getComposition", entity.Name)
 			}
 		}()

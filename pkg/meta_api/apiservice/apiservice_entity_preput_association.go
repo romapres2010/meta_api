@@ -22,6 +22,8 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, txExt
 		defer func() {
 			r := recover()
 			if r != nil {
+				associationRow = nil
+				keyArgs = nil
 				err = _recover.GetRecoverError(r, requestID, "prePutAssociation", entity.Name)
 			}
 		}()
@@ -56,27 +58,29 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, txExt
 				return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s', Association '%s' - error get fields value", entity.Name, reference.Name))
 			}
 
-			// Создадим новую выходную структуру под список полей
-			if associationRow, err = s.newRowRestrict(requestID, toEntity, options.Fields); err != nil {
+			// Создадим структуру под список полей
+			associationRow, err = s.newRowRestrict(requestID, toEntity, options.Fields)
+			if err != nil {
 				return nil, nil, err
 			}
 
 			// Скопируем только те поля, которые нужные в ответе
 			if err = toEntity.CopyMapToStruct(reflect.Indirect(reflect.Indirect(associationFieldValue)).Interface(), associationRow, options.Fields); err != nil {
 				return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' Association '%s' - ERROR copy data by tag", entity.Name, reference.Name))
-			}
-
-			if associationRow != nil {
-				// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
-				xmlName := associationField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
-				if err = options.Entity.SetXmlNameValue(associationRow, xmlName); err != nil {
-					return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Association '%s', reference Entity '%s' - ERROR set XMLName", entity.Name, associationField.Name, options.Entity.Name)).PrintfError()
+			} else {
+				if associationRow != nil {
+					// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
+					xmlName := associationField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
+					if err = options.Entity.SetXmlNameValue(associationRow, xmlName); err != nil {
+						return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Association '%s', reference Entity '%s' - ERROR set XMLName", entity.Name, associationField.Name, options.Entity.Name)).PrintfError()
+					}
 				}
 			}
 
 			// Рекурсивная обработка каскадно Association
 			mess := _mes.Messages{}
 			localErrors := _err.Errors{}
+			// TODO - обработать ошибки от рекурсии
 			if err = s.processPrePut(ctx, requestID, txExternalId, toEntity, nil, associationRow, queryOptions, useCache, embedError, validate, outTrace, keepRLock, _meta.EXPR_ACTION_PUT, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
 				return nil, nil, err
 			}

@@ -34,13 +34,13 @@ func (s *Service) processPrePut(ctx context.Context, requestID uint64, txExterna
 				}
 			}
 
-			//// Обработать FK 1:M - при отрицательном cascadeDown - обрабатываем все уровни без ограничений
-			//if len(entity.CompositionMap()) > 0 && (cascadeDown > 0 || cascadeDown < 0) {
-			//	//  уровень уменьшаем на 1, 0 - означает только себя
-			//	if err = s.processPutComposition(ctx, requestID, txExternalId, entity, rowOut, queryOptions, useCache, embedError, validate, outTrace, keepRLock, 0, cascadeDown-1, mess); err != nil {
-			//		errors.Append(requestID, err)
-			//	}
-			//}
+			// Обработать FK 1:M - при отрицательном cascadeDown - обрабатываем все уровни без ограничений
+			if len(entity.CompositionMap()) > 0 && (cascadeDown > 0 || cascadeDown < 0) {
+				//  уровень уменьшаем на 1, 0 - означает только себя
+				if err = s.processPrePutComposition(ctx, requestID, txExternalId, entity, rowOut, queryOptions, useCache, embedError, validate, outTrace, keepRLock, 0, cascadeDown-1, mess); err != nil {
+					errors.Append(requestID, err)
+				}
+			}
 
 			// Вычисляемые поля
 			if err = s.processFieldsExpressions(requestID, entity, rowIn, rowOut, action, mess); err != nil {

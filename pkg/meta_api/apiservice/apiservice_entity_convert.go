@@ -151,6 +151,7 @@ func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, txEx
 
 		// Собственно slice, из которого будем считывать данные
 		rowsInValue := reflect.Indirect(rowsIn.ReflectValue)
+
 		// Собственно slice, в который будем вставлять
 		rowsOutValue := reflect.Indirect(rowsOut.ReflectValue)
 
@@ -159,7 +160,7 @@ func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, txEx
 		for i := 0; i < rowsInValue.Len(); i++ {
 			var rowOut *_meta.Object
 
-			rowInPtrValue := rowsInValue.Index(i).Addr() // указатель на текущую структуру
+			rowInPtrValue := rowsInValue.Index(i).Addr() // указатель на текущий элемент массива
 
 			rowIn := rowsIn.NewFromReflectValue(rowInPtrValue, false)
 			rowsIn.AppendObject(rowIn)
@@ -244,7 +245,8 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, txE
 				errors.Append(requestID, err)
 			}
 		}
-		//rowOut = rowIn
+
+		// TODO - проверка что ключи Association и Composition совпадают с у родителей и детей
 
 		//// TODO - Добавить признак по каким ключа проверять
 		//{ // Проверка ключей

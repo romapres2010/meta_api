@@ -54,7 +54,7 @@ func (entity *Entity) CopyMapToStruct(fromMapInterface interface{}, toStruct *Ob
 		toRow := reflect.Indirect(toStruct.ReflectValue)
 
 		// Копируем по конкретным именам полей и их индексам
-		// TODO - добавить проверку по лишним полям
+		// TODO - добавить проверку по лишним полям в fromMap
 		for _, field := range toStruct.Entity.StructFields() {
 
 			// Ограничить поля определенным списком
@@ -90,9 +90,14 @@ func (entity *Entity) CopyMapToStruct(fromMapInterface interface{}, toStruct *Ob
 							return _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s', Field '%s' - Association must to be 'map[string]interface{}' type fromFieldType='%s'", entity.Name, field.Name, reflect.TypeOf(fromValue).String())).PrintfError()
 						}
 
-					} else if field.InternalType == FIELD_TYPE_ASSOCIATION {
+					} else if field.InternalType == FIELD_TYPE_COMPOSITION {
 
-						// TODO - обработать composition
+						// Composition оставляем без изменений - их обработает рекурсия
+						if _, ok := fromValue.([]interface{}); ok {
+							toField.Set(reflect.ValueOf(&fromValue)) // присвоить map[string]interface{} к *interface{}
+						} else {
+							return _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s', Field '%s' - Composition must to be '[]interface{}' type fromFieldType='%s'", entity.Name, field.Name, reflect.TypeOf(fromValue).String())).PrintfError()
+						}
 
 					} else {
 						// Остальные поля пробуем копировать, кроме системных
