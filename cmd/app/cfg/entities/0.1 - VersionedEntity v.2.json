@@ -17,7 +17,7 @@
             "status": "ENABLED",
             "required": true,
             "name": "Version",
-            "internal_type": "float64",
+            "internal_type": "int",
             "validate_rule": "required",
             "alias": {
                 "display_name": "Version",

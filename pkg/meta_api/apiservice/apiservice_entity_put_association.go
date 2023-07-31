@@ -52,23 +52,9 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, txExt
 			return false, nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Association field='%s' value by in index", entity.Name, associationField.Name))
 		}
 
-		//reflect.Indirect(associationFieldValue)
-
-		//associationFieldPtrValue := associationFieldValue.Addr()                                // указатель на текущую структуру
-		//associationRowIn := associationRow.NewFromReflectValue(associationFieldPtrValue, false) // Список полей берем из параметров, лишние обрабатывать не будем
-		//associationRowIn := associationRow.NewFromReflectValue(associationFieldValue.Elem().Elem(), false) // Список полей берем из параметров, лишние обрабатывать не будем
-		//associationRowIn := associationRow.NewFromReflectValue(reflect.Indirect(reflect.Indirect(associationFieldValue)), false) // Список полей берем из параметров, лишние обрабатывать не будем
-		//associationRowIn := associationRow.NewFromValue(associationFieldValue.Interface(), false) // Список полей берем из параметров, лишние обрабатывать не будем
-
 		// Скопируем только те поля, которые нужные в ответе
 		if associationFieldValue.IsValid() && !associationFieldValue.IsZero() {
-			//if err = toEntity.CopyStruct(associationRowIn, associationRow, options.Fields); err != nil {
-			//if err = toEntity.CopyMapToStruct(associationFieldValue.Elem().Elem().Interface(), associationRow, options.Fields); err != nil {
 			if err = toEntity.CopyMapToStruct(reflect.Indirect(reflect.Indirect(associationFieldValue)).Interface(), associationRow, options.Fields); err != nil {
-				//_log.Info("Reference: row.ReflectValue.Kind()", row.ReflectValue.String())
-				//_log.Info("Reference: associationFieldValue.Kind()", associationFieldValue.String())
-				//_log.Info("Reference: associationRowIn.Value", associationRowIn.Value)
-				//_log.Info("Reference: reflect.Indirect(associationFieldValue).String()", reflect.TypeOf(associationFieldValue.Elem().Elem().Interface()).String())
 				return false, nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' Association '%s' - ERROR copy data by tag", entity.Name, reference.Name))
 			}
 		}
