@@ -139,6 +139,7 @@ func (s *Service) processGetComposition(ctx context.Context, requestID uint64, t
 
 				// Если типы можно присваивать
 				if reflect.TypeOf(rowsRefPtrValue.Interface()).AssignableTo(compositionField.ReflectType()) {
+
 					_log.Debug("Reference Composition - Entity FOUND: requestID, entityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
 					compositionFieldValue.Set(rowsRefPtrValue)                  // Встроим ссылку на slice в структуру

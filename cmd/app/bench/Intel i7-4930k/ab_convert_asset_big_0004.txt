@@ -13,34 +13,36 @@ Document Path:          /app/system/entities/convert/Asset/json?[from_entity]=As
 Document Length:        Variable
 
 Concurrency Level:      4
-Time taken for tests:   81.591 seconds
+Time taken for tests:   86.028 seconds
 Complete requests:      1000
 Failed requests:        0
 Keep-Alive requests:    0
-Total transferred:      8508785475 bytes
+Total transferred:      7986048092 bytes
 Total body sent:        7869677000
-HTML transferred:       8508637475 bytes
-Requests per second:    12.26 [#/sec] (mean)
-Time per request:       326.363 [ms] (mean)
-Time per request:       81.591 [ms] (mean, across all concurrent requests)
-Transfer rate:          101841.93 [Kbytes/sec] received
-                        94192.42 kb/s sent
-                        196034.35 kb/s total
+HTML transferred:       7985900092 bytes
+Requests per second:    11.62 [#/sec] (mean)
+Time per request:       344.112 [ms] (mean)
+Time per request:       86.028 [ms] (mean, across all concurrent requests)
+Transfer rate:          90655.06 [Kbytes/sec] received
+                        89334.05 kb/s sent
+                        179989.11 kb/s total
 
 Connection Times (ms)
               min  mean[+/-sd] median   max
-Connect:        0    1   0.6      1       5
-Processing:   272  325  19.3    322     436
-Waiting:      229  296  17.1    294     387
-Total:        272  325  19.3    323     437
+Connect:        0    0   0.5      1       4
+Processing:   297  342  16.1    338     417
+Waiting:      279  321  13.9    319     381
+Total:        298  342  16.1    339     418
+WARNING: The median and mean for the initial connection time are not within a normal deviation
+        These results are probably not that reliable.
 
 Percentage of the requests served within a certain time (ms)
-  50%    323
-  66%    330
-  75%    335
-  80%    340
-  90%    350
-  95%    361
-  98%    376
-  99%    387
- 100%    437 (longest request)
+  50%    339
+  66%    346
+  75%    351
+  80%    354
+  90%    364
+  95%    373
+  98%    387
+  99%    393
+ 100%    418 (longest request)

@@ -83,7 +83,7 @@ func (entity *Entity) CopyMapToStruct(fromMapInterface interface{}, toStruct *Ob
 					// Обработать Association
 					if field.InternalType == FIELD_TYPE_ASSOCIATION {
 
-						// Association оставляем без изменений
+						// Association оставляем без изменений - их обработает рекурсия
 						if _, ok := fromValue.(map[string]interface{}); ok {
 							toField.Set(reflect.ValueOf(&fromValue)) // присвоить map[string]interface{} к *interface{}
 						} else {
