@@ -15,7 +15,7 @@ import (
 	storage "github.com/romapres2010/meta_api/pkg/meta_api/storageservice"
 )
 
-func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, row *_meta.Object, associationField *_meta.Field, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, cascadeUp int, cascadeDown int) (exists bool, associationRow *_meta.Object, keyArgs []interface{}, err error) {
+func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, row *_meta.Object, associationField *_meta.Field, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, cascadeUp int, cascadeDown int) (associationRow *_meta.Object, keyArgs []interface{}, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && associationField != nil {
 
 		// Функция восстановления после паники в reflect
@@ -36,54 +36,61 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, txExt
 
 		_log.Debug("Reference: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
-		// Найдем ссылочную сущность и обработаем параметры запроса
-		if options, err = s.parseQueryOptionsReference(ctx, requestID, toEntity, associationField, queryOptions); err != nil {
-			return false, nil, nil, err
-		}
-
-		// Создадим новую выходную структуру под список полей
-		if associationRow, err = s.newRowRestrict(requestID, toEntity, options.Fields); err != nil {
-			return false, nil, nil, err
-		}
-
 		// найдем значение поля, в котором хранятся входные данные, они имеют формат произвольного интерфейса
 		associationFieldValue, err := entity.FieldValue(associationField, row)
 		if err != nil {
-			return false, nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Association field='%s' value by in index", entity.Name, associationField.Name))
+			return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Association field='%s' value by in index", entity.Name, associationField.Name))
 		}
 
-		// Скопируем только те поля, которые нужные в ответе
+		// Проверим, что есть данные для копирования
 		if associationFieldValue.IsValid() && !associationFieldValue.IsZero() {
-			if err = toEntity.CopyMapToStruct(reflect.Indirect(reflect.Indirect(associationFieldValue)).Interface(), associationRow, options.Fields); err != nil {
-				return false, nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' Association '%s' - ERROR copy data by tag", entity.Name, reference.Name))
+
+			// Найдем ссылочную сущность и обработаем параметры запроса
+			if options, err = s.parseQueryOptionsReference(ctx, requestID, toEntity, associationField, queryOptions); err != nil {
+				return nil, nil, err
 			}
+
+			// Сформируем список критериев для поиска по ключу - порядок полей должен совпадать
+			keyArgs, err = entity.ReferenceFieldsValue(reference, row)
+			if err != nil {
+				return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s', Association '%s' - error get fields value", entity.Name, reference.Name))
+			}
+
+			// Создадим новую выходную структуру под список полей
+			if associationRow, err = s.newRowRestrict(requestID, toEntity, options.Fields); err != nil {
+				return nil, nil, err
+			}
+
+			// Скопируем только те поля, которые нужные в ответе
+			if err = toEntity.CopyMapToStruct(reflect.Indirect(reflect.Indirect(associationFieldValue)).Interface(), associationRow, options.Fields); err != nil {
+				return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' Association '%s' - ERROR copy data by tag", entity.Name, reference.Name))
+			}
+
+			if associationRow != nil {
+				// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
+				xmlName := associationField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
+				if err = options.Entity.SetXmlNameValue(associationRow, xmlName); err != nil {
+					return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Association '%s', reference Entity '%s' - ERROR set XMLName", entity.Name, associationField.Name, options.Entity.Name)).PrintfError()
+				}
+			}
+
+			// Рекурсивная обработка каскадно Association
+			mess := _mes.Messages{}
+			localErrors := _err.Errors{}
+			if err = s.processPrePut(ctx, requestID, txExternalId, toEntity, nil, associationRow, queryOptions, useCache, embedError, validate, outTrace, keepRLock, _meta.EXPR_ACTION_PUT, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
+				return nil, nil, err
+			}
+
+			_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
+
+			return associationRow, keyArgs, nil
+
+		} else {
+			// Данных нет, обрабатывать не чего
+			return nil, nil, nil
 		}
-
-		//// Сформируем список критериев для поиска по ключу - порядок полей должен совпадать
-		//keyArgs, err = entity.ReferenceFieldsValue(reference, row)
-		//if err != nil {
-		//	return false, nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s', Association '%s' - error get fields value", entity.Name, reference.Name))
-		//}
-		//
-		//// Найти в cache или считать из внешнего сервиса
-		//exists, associationRow, err = s.getUnsafe(ctx, requestID, txExternalId, options.Entity, options.Fields, options.QueryOptions, useCache, embedError, validate, outTrace, keepRLock, cascadeUp, cascadeDown, toKey, keyArgs...)
-		//if err != nil {
-		//	return false, nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Association '%s', reference Entity '%s' - ERROR get", entity.Name, associationField.Name, options.Entity.Name)).PrintfError()
-		//}
-		//
-		//if exists && associationRow != nil {
-		//	// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
-		//	xmlName := associationField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
-		//	if err = options.Entity.SetXmlNameValue(associationRow, xmlName); err != nil {
-		//		return false, nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Association '%s', reference Entity '%s' - ERROR set XMLName", entity.Name, associationField.Name, options.Entity.Name)).PrintfError()
-		//	}
-		//}
-
-		_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
-
-		return true, associationRow, keyArgs, nil
 	}
-	return false, nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && associationField != nil {}", []interface{}{s, entity, row, associationField}).PrintfError()
+	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && associationField != nil {}", []interface{}{s, entity, row, associationField}).PrintfError()
 }
 
 func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, row *_meta.Object, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
@@ -135,19 +142,24 @@ func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64
 				}
 			}
 
-			// найдем значение поля, в которое поместить структуру
+			// Найдем значение поля, которое содержит не разобранные данные, в него же поместим структуру
 			associationFieldValue, err := entity.FieldValue(associationField, row)
 			if err != nil {
 				return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Association field='%s' value by in index", entity.Name, associationField.Name))
 			}
 
-			// Найдем строку через ссылочное поле associationField
-			exists, associationRow, keyArgs, err := s.prePutAssociation(ctx, requestID, txExternalId, entity, row, associationField, queryOptions, useCache, embedError, validate, outTrace, keepRLock, cascadeUp, cascadeDown)
+			// Если исходных данных нет, то пробросим
+			if !(associationFieldValue.IsValid() && !associationFieldValue.IsZero()) {
+				continue
+			}
+
+			// Сформируем строку через ссылочное поле associationField
+			associationRow, keyArgs, err := s.prePutAssociation(ctx, requestID, txExternalId, entity, row, associationField, queryOptions, useCache, embedError, validate, outTrace, keepRLock, cascadeUp, cascadeDown)
 			if err != nil {
 				return err
 			}
 
-			if exists && associationRow != nil {
+			if associationRow != nil {
 				// приведем структуру к тиму указателя на произвольный интерфейс
 				rowRefPtrValue := reflect.ValueOf(associationRow.PtrValue)
 

@@ -129,6 +129,7 @@ func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, txEx
 		// Функция восстановления после паники в reflect
 		defer func() {
 			if r := recover(); r != nil {
+				rowsOut = nil
 				err = _recover.GetRecoverError(r, _err.ERR_UNDEFINED_ID, "convertMultiUnsafe", entityOut.Name)
 			}
 		}()
@@ -220,7 +221,7 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, txE
 			}
 
 			// В ходе предобработки нужно вычислить поля, перед их вставкой
-			if err = s.processPrePut(ctx, requestID, txExternalId, entityIn, nil, rowIn, queryOptions, useCache, false, validate, outTrace, keepRLock, _meta.EXPR_ACTION_PUT, 1, 0, &mess, &localErrors); err != nil {
+			if err = s.processPrePut(ctx, requestID, txExternalId, entityIn, nil, rowIn, queryOptions, useCache, embedError, validate, outTrace, keepRLock, _meta.EXPR_ACTION_PUT, -1, -1, &mess, &localErrors); err != nil {
 				return nil, err
 			} else {
 				errors.AppendErrors(requestID, localErrors)
@@ -234,7 +235,16 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, txE
 
 		} // Предобработка - каскадная обработка, вычисления, валидация
 
-		rowOut = rowIn
+		// Сформировать выходную структуру с нужным составом полей
+		if rowOut, err = s.newRowRestrict(requestID, entityOut, outFields); err != nil {
+			errors.Append(requestID, err)
+		} else {
+			// Скопируем только те поля, которые нужные в ответе
+			if err = entityOut.CopyStruct(rowIn, rowOut, outFields); err != nil {
+				errors.Append(requestID, err)
+			}
+		}
+		//rowOut = rowIn
 
 		//// TODO - Добавить признак по каким ключа проверять
 		//{ // Проверка ключей

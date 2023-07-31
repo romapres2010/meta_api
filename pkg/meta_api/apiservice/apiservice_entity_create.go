@@ -124,6 +124,7 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, txExt
 		// Функция восстановления после паники в reflect
 		defer func() {
 			if r := recover(); r != nil {
+				rowsOut = nil
 				err = _recover.GetRecoverError(r, _err.ERR_UNDEFINED_ID, "createMultiUnsafe", entity.Name)
 			}
 		}()
