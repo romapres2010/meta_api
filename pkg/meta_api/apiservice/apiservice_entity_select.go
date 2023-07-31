@@ -162,7 +162,7 @@ func (s *Service) selectUnsafe(ctx context.Context, requestID uint64, txExternal
 			//			} else {
 			//				// Скопируем только те поля, которые нужные в ответе
 			//				_log.Debug("Deep Copy Struct Slice: entityName", entity.Name)
-			//				if err = entity.CopySliceByFieldName(rowsResult, rowsOut, outFields); err != nil {
+			//				if err = entity.CopySlice(rowsResult, rowsOut, outFields); err != nil {
 			//					errors.Append(requestID, err)
 			//				}
 			//			}

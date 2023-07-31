@@ -16,7 +16,7 @@ import (
 )
 
 // getAssociation извлечь данные в struct - FK 1:M
-func (s *Service) getAssociation(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, row *_meta.Object, associationField *_meta.Field, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, cascadeUp int, cascadeDown int) (exists bool, rowAssociation *_meta.Object, keyArgs []interface{}, err error) {
+func (s *Service) getAssociation(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, row *_meta.Object, associationField *_meta.Field, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, cascadeUp int, cascadeDown int) (exists bool, associationRow *_meta.Object, keyArgs []interface{}, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && associationField != nil {
 
 		// Функция восстановления после паники в reflect
@@ -31,22 +31,16 @@ func (s *Service) getAssociation(ctx context.Context, requestID uint64, txExtern
 
 		tic := time.Now()
 		options := &Options{}
-
-		// На вход получаем только указатели на struct
-		if row.ReflectValue.Kind() != reflect.Ptr || reflect.Indirect(row.ReflectValue).Kind() != reflect.Struct {
-			return false, nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "'rowPtr' must to be pointer to struct", []interface{}{row.ReflectValue.Kind().String(), reflect.Indirect(row.ReflectValue).Kind()}).PrintfError()
-		}
-
 		reference := associationField.Reference()
 		toEntity := reference.ToEntity()
 		toKey := reference.ToKey()
+
+		_log.Debug("Reference: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
 		// Найдем ссылочную сущность и обработаем параметры запроса
 		if options, err = s.parseQueryOptionsReference(ctx, requestID, toEntity, associationField, queryOptions); err != nil {
 			return false, nil, nil, err
 		}
-
-		_log.Debug("Reference: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
 		// Сформируем список критериев для поиска по ключу - порядок полей должен совпадать
 		keyArgs, err = entity.ReferenceFieldsValue(reference, row)
@@ -55,22 +49,22 @@ func (s *Service) getAssociation(ctx context.Context, requestID uint64, txExtern
 		}
 
 		// Найти в cache или считать из внешнего сервиса
-		exists, rowAssociation, err = s.getUnsafe(ctx, requestID, txExternalId, options.Entity, options.Fields, options.QueryOptions, useCache, embedError, validate, outTrace, keepRLock, cascadeUp, cascadeDown, toKey, keyArgs...)
+		exists, associationRow, err = s.getUnsafe(ctx, requestID, txExternalId, options.Entity, options.Fields, options.QueryOptions, useCache, embedError, validate, outTrace, keepRLock, cascadeUp, cascadeDown, toKey, keyArgs...)
 		if err != nil {
 			return false, nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Association '%s', reference Entity '%s' - ERROR get", entity.Name, associationField.Name, options.Entity.Name)).PrintfError()
 		}
 
-		if exists && rowAssociation != nil {
+		if exists && associationRow != nil {
 			// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
 			xmlName := associationField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
-			if err = options.Entity.SetXmlNameValue(rowAssociation, xmlName); err != nil {
+			if err = options.Entity.SetXmlNameValue(associationRow, xmlName); err != nil {
 				return false, nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Association '%s', reference Entity '%s' - ERROR set XMLName", entity.Name, associationField.Name, options.Entity.Name)).PrintfError()
 			}
 		}
 
 		_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
 
-		return exists, rowAssociation, keyArgs, nil
+		return exists, associationRow, keyArgs, nil
 	}
 	return false, nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && associationField != nil {}", []interface{}{s, entity, row, associationField}).PrintfError()
 }
@@ -132,22 +126,22 @@ func (s *Service) processGetAssociation(ctx context.Context, requestID uint64, t
 			}
 
 			// Найдем строку через ссылочное поле associationField
-			exists, rowAssociation, keyArgs, err := s.getAssociation(ctx, requestID, txExternalId, entity, row, associationField, queryOptions, useCache, embedError, validate, outTrace, keepRLock, cascadeUp, cascadeDown)
+			exists, associationRow, keyArgs, err := s.getAssociation(ctx, requestID, txExternalId, entity, row, associationField, queryOptions, useCache, embedError, validate, outTrace, keepRLock, cascadeUp, cascadeDown)
 			if err != nil {
-				//return _err.WithCauseTyped(_err.ERR_ERROR, requestID, errInner, fmt.Sprintf("Entity '%s', Association ='%s' - ERROR get row", entity.Name, reference.Name))
 				return err
 			}
 
-			if exists && rowAssociation != nil {
+			if exists && associationRow != nil {
 				// приведем структуру к тиму указателя на произвольный интерфейс
-				rowRefPtrValue := reflect.ValueOf(&rowAssociation.Value)
+				//rowRefPtrValue := reflect.ValueOf(&associationRow.Value)
+				rowRefPtrValue := reflect.ValueOf(associationRow.PtrValue)
 
 				// Если типы можно присваивать
 				if reflect.TypeOf(rowRefPtrValue.Interface()).AssignableTo(associationField.ReflectType()) {
 					_log.Debug("Reference Association - Entity FOUND: requestID, entityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
 					associationFieldValue.Set(rowRefPtrValue)
-					row.SetAssociationUnsafe(associationField, rowAssociation) // Сохранить объект как reference на поле
+					row.SetAssociationUnsafe(associationField, associationRow) // Сохранить объект как reference на поле
 
 				} else {
 					return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' incompatible Struct type AssociationField='%s' AssociationFieldType='%s', rowRefPtrType='%s'", entity.Name, associationField.Name, associationField.ReflectType().String(), reflect.TypeOf(rowRefPtrValue.Interface()).String())).PrintfError()

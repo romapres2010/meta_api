@@ -3,7 +3,6 @@ package apiservice
 import (
 	"context"
 	"fmt"
-	_mes "github.com/romapres2010/meta_api/pkg/common/message"
 	"reflect"
 	"strings"
 	"time"
@@ -11,6 +10,7 @@ import (
 	_ctx "github.com/romapres2010/meta_api/pkg/common/ctx"
 	_err "github.com/romapres2010/meta_api/pkg/common/error"
 	_log "github.com/romapres2010/meta_api/pkg/common/logger"
+	_mes "github.com/romapres2010/meta_api/pkg/common/message"
 	_meta "github.com/romapres2010/meta_api/pkg/common/meta"
 	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
 
@@ -196,7 +196,7 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, txE
 
 		tic := time.Now()
 		errors := _err.Errors{} // Все ошибки накапливаем общем массиве
-		keepLock := true
+		//keepLock := true
 
 		_log.Debug("START: requestID, entityName", requestID, entityOut.Name)
 
@@ -220,7 +220,7 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, txE
 			}
 
 			// В ходе предобработки нужно вычислить поля, перед их вставкой
-			if err = s.processGet(ctx, requestID, txExternalId, entityIn, nil, rowIn, queryOptions, useCache, false, validate, outTrace, keepRLock, _meta.EXPR_ACTION_PUT, 1, 0, &mess, &localErrors); err != nil {
+			if err = s.processPrePut(ctx, requestID, txExternalId, entityIn, nil, rowIn, queryOptions, useCache, false, validate, outTrace, keepRLock, _meta.EXPR_ACTION_PUT, 1, 0, &mess, &localErrors); err != nil {
 				return nil, err
 			} else {
 				errors.AppendErrors(requestID, localErrors)
@@ -233,6 +233,8 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, txE
 			}
 
 		} // Предобработка - каскадная обработка, вычисления, валидация
+
+		rowOut = rowIn
 
 		//// TODO - Добавить признак по каким ключа проверять
 		//{ // Проверка ключей
@@ -260,45 +262,45 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, txE
 		//	}
 		//} // Проверка ключей
 
-		{ // Конвертировать данные
-			if len(errors) == 0 {
-				var rowResult *_meta.Object
-
-				if useCache {
-					// При использовании кэша будут созданы и возвращены все поля
-					if rowResult, err = s.convertCacheSingle(ctx, requestID, txExternalId, entityIn, entityOut, rowIn, outFields, keepLock); err != nil {
-						errors.Append(requestID, err)
-					} else {
-						if rowResult != nil {
-							// TODO - перенести после завершения транзакции, иначе в кэш невалидные записи
-
-							// Разблокировать запись в кэш
-							//if keepLock {
-							//	rowResult.Unlock()
-							//}
-
-							// TODO - вынести в общий блок rowInPtr и rowResultPtr
-							// Сформировать выходную структуру с нужным составом полей
-							if rowOut, err = s.newRowRestrict(requestID, entityOut, outFields); err != nil {
-								errors.Append(requestID, err)
-							} else {
-								// Скопируем только те поля, которые нужные в ответе
-								if err = entityOut.CopyStructByFieldName(rowResult, rowOut, outFields); err != nil {
-									errors.Append(requestID, err)
-								}
-							}
-						}
-					}
-				} else {
-					// При прямом создании возвращаются только запрошенные поля копировать не нужно
-					if rowResult, err = s.convertExternalSingle(ctx, requestID, txExternalId, entityIn, entityOut, rowIn, outFields); err != nil {
-						errors.Append(requestID, err)
-					} else {
-						rowOut = rowResult // копировать структуры не нужно, так как возвращаются только нужные поля
-					}
-				}
-			}
-		} // Конвертировать данные
+		//{ // Конвертировать данные
+		//    if len(errors) == 0 {
+		//        var rowResult *_meta.Object
+		//
+		//        if useCache {
+		//            // При использовании кэша будут созданы и возвращены все поля
+		//            if rowResult, err = s.convertCacheSingle(ctx, requestID, txExternalId, entityIn, entityOut, rowIn, outFields, keepLock); err != nil {
+		//                errors.Append(requestID, err)
+		//            } else {
+		//                if rowResult != nil {
+		//                    // TODO - перенести после завершения транзакции, иначе в кэш невалидные записи
+		//
+		//                    // Разблокировать запись в кэш
+		//                    //if keepLock {
+		//                    //	rowResult.Unlock()
+		//                    //}
+		//
+		//                    // TODO - вынести в общий блок rowInPtr и rowResultPtr
+		//                    // Сформировать выходную структуру с нужным составом полей
+		//                    if rowOut, err = s.newRowRestrict(requestID, entityOut, outFields); err != nil {
+		//                        errors.Append(requestID, err)
+		//                    } else {
+		//                        // Скопируем только те поля, которые нужные в ответе
+		//                        if err = entityOut.CopyStruct(rowResult, rowOut, outFields); err != nil {
+		//                            errors.Append(requestID, err)
+		//                        }
+		//                    }
+		//                }
+		//            }
+		//        } else {
+		//            // При прямом создании возвращаются только запрошенные поля копировать не нужно
+		//            if rowResult, err = s.convertExternalSingle(ctx, requestID, txExternalId, entityIn, entityOut, rowIn, outFields); err != nil {
+		//                errors.Append(requestID, err)
+		//            } else {
+		//                rowOut = rowResult // копировать структуры не нужно, так как возвращаются только нужные поля
+		//            }
+		//        }
+		//    }
+		//} // Конвертировать данные
 
 		//{ // Постобработка - каскадная обработка, вычисления, валидация
 		//	if len(errors) == 0 {
@@ -350,7 +352,7 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, txE
 						return nil, err
 					} else {
 						// Скопируем только те поля, которые нужные в ответе
-						if err = entityOut.CopyStructByFieldName(rowIn, rowInRestrict, outFields); err != nil {
+						if err = entityOut.CopyStruct(rowIn, rowInRestrict, outFields); err != nil {
 							return nil, err
 						}
 						return rowInRestrict, resultErr // возвращаем входной объект со встроенной ошибкой и обобщенную ошибку
@@ -425,16 +427,18 @@ func (s *Service) convertExternalSingle(ctx context.Context, requestID uint64, t
 		//	return nil, err
 		//}
 
-		if rowOut, err = s.newRowRestrict(requestID, entityOut, outFields); err != nil {
-			return nil, err
-		}
+		rowOut = rowIn
 
-		if entityIn == entityOut {
-			// Скопируем только те поля, которые нужные в ответе
-			if err = entityOut.CopyStructByFieldName(rowIn, rowOut, outFields); err != nil {
-				return nil, err
-			}
-		}
+		//if rowOut, err = s.newRowRestrict(requestID, entityOut, outFields); err != nil {
+		//	return nil, err
+		//}
+
+		//if entityIn == entityOut {
+		//	// Скопируем только те поля, которые нужные в ответе
+		//	if err = entityOut.CopyStruct(rowIn, rowOut, outFields); err != nil {
+		//		return nil, err
+		//	}
+		//}
 
 		//// создать строку и получить назад указанные поля из БД
 		//if err = strg.Create(ctx, requestID, txExternalId, rowIn, rowOut); err != nil {
