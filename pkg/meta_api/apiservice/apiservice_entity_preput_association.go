@@ -15,7 +15,7 @@ import (
 	storage "github.com/romapres2010/meta_api/pkg/meta_api/storageservice"
 )
 
-func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, row *_meta.Object, associationField *_meta.Field, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, cascadeUp int, cascadeDown int) (associationRow *_meta.Object, keyArgs []interface{}, err error) {
+func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, row *_meta.Object, associationField *_meta.Field, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, action _meta.ExprAction, cascadeUp int, cascadeDown int) (associationRow *_meta.Object, keyArgs []interface{}, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && associationField != nil {
 
 		// Функция восстановления после паники в reflect
@@ -71,7 +71,6 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, txExt
 					localErrors := _err.Errors{}
 					localErrors.Append(requestID, err)
 
-					// TODO - вместо затирания ошибок - дописать новые
 					// Встроить ошибки
 					if err = associationRow.SetErrorValue(&localErrors); err != nil {
 						return nil, nil, err
@@ -80,7 +79,7 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, txExt
 				} else {
 					// Ошибки не встраиваем
 					//errors.Append(requestID, err) // накапливаем ошибки
-					return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' Association '%s' - ERROR copy data by tag", entity.Name, reference.Name))
+					return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' Association '%s' - ERROR copy data", entity.Name, reference.Name))
 				}
 			} else {
 				if associationRow != nil {
@@ -92,13 +91,14 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, txExt
 				}
 			}
 
-			// Рекурсивная обработка каскадно Association
-			mess := _mes.Messages{}
-			localErrors := _err.Errors{}
-			// TODO - обработать ошибки от рекурсии
-			if err = s.processPrePut(ctx, requestID, txExternalId, toEntity, nil, associationRow, queryOptions, useCache, embedError, validate, outTrace, keepRLock, _meta.EXPR_ACTION_PUT, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
-				return nil, nil, err
-			}
+			{ // Рекурсивная обработка каскадно
+				mess := _mes.Messages{}
+				localErrors := _err.Errors{}
+				// TODO - обработать ошибки от рекурсии
+				if err = s.processPrePut(ctx, requestID, txExternalId, toEntity, nil, associationRow, queryOptions, useCache, embedError, validate, outTrace, keepRLock, action, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
+					return nil, nil, err
+				}
+			} // Рекурсивная обработка каскадно
 
 			_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
 
@@ -112,7 +112,7 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, txExt
 	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && associationField != nil {}", []interface{}{s, entity, row, associationField}).PrintfError()
 }
 
-func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, row *_meta.Object, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
+func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, row *_meta.Object, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, action _meta.ExprAction, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
 	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity {
 
 		// Функция восстановления после паники в reflect
@@ -173,7 +173,7 @@ func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64
 			}
 
 			// Сформируем строку через ссылочное поле associationField
-			associationRow, keyArgs, err := s.prePutAssociation(ctx, requestID, txExternalId, entity, row, associationField, queryOptions, useCache, embedError, validate, outTrace, keepRLock, cascadeUp, cascadeDown)
+			associationRow, keyArgs, err := s.prePutAssociation(ctx, requestID, txExternalId, entity, row, associationField, queryOptions, useCache, embedError, validate, outTrace, keepRLock, action, cascadeUp, cascadeDown)
 			if err != nil {
 				return err
 			}

@@ -149,7 +149,6 @@ func (s *Service) processPost(requestID uint64, entity *_meta.Entity, rowIn *_me
 						errors.AppendErrors(requestID, mesErrors)
 					}
 
-					// TODO - вместо затирания ошибок - дописать новые
 					if err = object.SetErrorValue(errors); err != nil {
 						return err
 					}
@@ -238,7 +237,6 @@ func (s *Service) processPost(requestID uint64, entity *_meta.Entity, rowIn *_me
 //						errors.AppendErrors(requestID, mesErrors)
 //					}
 //
-//					// TODO - вместо затирания ошибок - дописать новые
 //					if err = entity.SetErrorValue(object, errors); err != nil {
 //						return err
 //					}

@@ -45,7 +45,7 @@ func (s *Service) processFieldsExpressions(requestID uint64, entity *_meta.Entit
 						continue
 					}
 				} else if action == _meta.EXPR_ACTION_PUT {
-					if !(expr.Action == _meta.EXPR_ACTION_ALL || expr.Action == _meta.EXPR_ACTION_PUT) {
+					if !(expr.Action == _meta.EXPR_ACTION_ALL || expr.Action == _meta.EXPR_ACTION_PUT || expr.Action == _meta.EXPR_ACTION_PRE_PUT || expr.Action == _meta.EXPR_ACTION_POST_PUT) {
 						continue
 					}
 				} else if action == _meta.EXPR_ACTION_INSIDE_GET {
@@ -54,6 +54,14 @@ func (s *Service) processFieldsExpressions(requestID uint64, entity *_meta.Entit
 					}
 				} else if action == _meta.EXPR_ACTION_POST_GET {
 					if !(expr.Action == _meta.EXPR_ACTION_ALL || expr.Action == _meta.EXPR_ACTION_POST_GET) {
+						continue
+					}
+				} else if action == _meta.EXPR_ACTION_PRE_PUT {
+					if !(expr.Action == _meta.EXPR_ACTION_ALL || expr.Action == _meta.EXPR_ACTION_PRE_PUT) {
+						continue
+					}
+				} else if action == _meta.EXPR_ACTION_POST_PUT {
+					if !(expr.Action == _meta.EXPR_ACTION_ALL || expr.Action == _meta.EXPR_ACTION_POST_PUT) {
 						continue
 					}
 				} else {

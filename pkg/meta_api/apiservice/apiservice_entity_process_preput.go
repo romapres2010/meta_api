@@ -29,7 +29,7 @@ func (s *Service) processPrePut(ctx context.Context, requestID uint64, txExterna
 			// Обработать FK M:1 - при отрицательном cascadeUp - обрабатываем все уровни без ограничений
 			if len(entity.AssociationMap()) > 0 && (cascadeUp > 0 || cascadeUp < 0) {
 				//  уровень уменьшаем на 1, 0 - означает только себя
-				if err = s.processPrePutAssociation(ctx, requestID, txExternalId, entity, rowOut, queryOptions, useCache, embedError, validate, outTrace, keepRLock, cascadeUp-1, 0, mess); err != nil {
+				if err = s.processPrePutAssociation(ctx, requestID, txExternalId, entity, rowOut, queryOptions, useCache, embedError, validate, outTrace, keepRLock, action, cascadeUp-1, 0, mess); err != nil {
 					errors.Append(requestID, err)
 				}
 			}
@@ -37,7 +37,7 @@ func (s *Service) processPrePut(ctx context.Context, requestID uint64, txExterna
 			// Обработать FK 1:M - при отрицательном cascadeDown - обрабатываем все уровни без ограничений
 			if len(entity.CompositionMap()) > 0 && (cascadeDown > 0 || cascadeDown < 0) {
 				//  уровень уменьшаем на 1, 0 - означает только себя
-				if err = s.processPrePutComposition(ctx, requestID, txExternalId, entity, rowOut, queryOptions, useCache, embedError, validate, outTrace, keepRLock, 0, cascadeDown-1, mess); err != nil {
+				if err = s.processPrePutComposition(ctx, requestID, txExternalId, entity, rowOut, queryOptions, useCache, embedError, validate, outTrace, keepRLock, action, 0, cascadeDown-1, mess); err != nil {
 					errors.Append(requestID, err)
 				}
 			}

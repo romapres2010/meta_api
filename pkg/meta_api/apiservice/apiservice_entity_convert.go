@@ -155,7 +155,7 @@ func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, txEx
 		// Собственно slice, в который будем вставлять
 		rowsOutValue := reflect.Indirect(rowsOut.ReflectValue)
 
-		// TODO - создавать в рамках одной транзакции ???
+		// TODO - в рамках одной транзакции ???
 		// Обработаем все строки во входной структуре
 		for i := 0; i < rowsInValue.Len(); i++ {
 			var rowOut *_meta.Object
@@ -222,7 +222,7 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, txE
 			}
 
 			// В ходе предобработки нужно вычислить поля, перед их вставкой
-			if err = s.processPrePut(ctx, requestID, txExternalId, entityIn, nil, rowIn, queryOptions, useCache, embedError, validate, outTrace, keepRLock, _meta.EXPR_ACTION_PUT, -1, -1, &mess, &localErrors); err != nil {
+			if err = s.processPrePut(ctx, requestID, txExternalId, entityIn, nil, rowIn, queryOptions, useCache, embedError, validate, outTrace, keepRLock, _meta.EXPR_ACTION_PRE_PUT, -1, -1, &mess, &localErrors); err != nil {
 				return nil, err
 			} else {
 				errors.AppendErrors(requestID, localErrors)
