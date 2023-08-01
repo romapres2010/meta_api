@@ -86,14 +86,14 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, txExt
 				// Скопируем только те поля, которые нужные в ответе
 				if err = toEntity.CopyMapToStruct(reflect.Indirect(reflect.Indirect(compositionRowFieldValue)).Interface(), compositionRow, options.Fields); err != nil {
 
-					// Если ошибки встраиваем, то добавить структуру ответа в общий список
+					// Если ошибки встраиваем
 					if embedError && compositionRow != nil {
 						localErrors := _err.Errors{}
 						localErrors.Append(requestID, err)
 
 						// TODO - вместо затирания ошибок - дописать новые
 						// Встроить ошибки
-						if err = entity.SetErrorValue(compositionRow, &localErrors); err != nil {
+						if err = compositionRow.SetErrorValue(&localErrors); err != nil {
 							return nil, nil, err
 						}
 
@@ -122,7 +122,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, txExt
 			if compositionRows != nil {
 				// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
 				xmlName := compositionField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
-				if err = options.Entity.SetXmlNameValueSlice(compositionRows, xmlName); err != nil {
+				if err = compositionRows.SetXmlNameValueSlice(xmlName); err != nil {
 					return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition '%s', reference Entity '%s' - ERROR set XMLName", entity.Name, compositionField.Name, options.Entity.Name)).PrintfError()
 				}
 			}

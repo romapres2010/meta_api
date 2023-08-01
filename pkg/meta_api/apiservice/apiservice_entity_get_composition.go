@@ -60,7 +60,7 @@ func (s *Service) getComposition(ctx context.Context, requestID uint64, txExtern
 
 			// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
 			xmlName := compositionField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
-			if err = options.Entity.SetXmlNameValueSlice(compositionRows, xmlName); err != nil {
+			if err = compositionRows.SetXmlNameValueSlice(xmlName); err != nil {
 				return false, nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition '%s', reference Entity '%s' - ERROR set XMLName", entity.Name, compositionField.Name, options.Entity.Name)).PrintfError()
 			}
 		}

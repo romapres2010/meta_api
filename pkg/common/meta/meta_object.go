@@ -1,6 +1,7 @@
 package meta
 
 import (
+	"encoding/xml"
 	"reflect"
 	"sync"
 
@@ -106,6 +107,41 @@ func (o *Object) NewFromReflectValue(reflectValue reflect.Value, isSlice bool) *
 	}
 	_err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil {}", []interface{}{o}).PrintfError()
 	return nil
+}
+
+func (o *Object) SetErrorValue(errors *_err.Errors) (err error) {
+	if o != nil && o.Entity != nil {
+		return o.Entity.SetErrorValue(o, errors)
+	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
+}
+
+func (o *Object) SetXmlNameValueSlice(xmlName xml.Name) (err error) {
+	if o != nil && o.Entity != nil {
+		return o.Entity.SetXmlNameValueSlice(o, xmlName)
+	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
+}
+
+func (o *Object) SetXmlNameValue(xmlName xml.Name) (err error) {
+	if o != nil && o.Entity != nil {
+		return o.Entity.SetXmlNameValue(o, xmlName)
+	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
+}
+
+func (o *Object) SetXmlNameValueFromTag() (err error) {
+	if o != nil && o.Entity != nil {
+		return o.Entity.SetXmlNameValueFromTag(o)
+	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
+}
+
+func (o *Object) SetXmlNameValueFromTagSlice() (err error) {
+	if o != nil && o.Entity != nil {
+		return o.Entity.SetXmlNameValueFromTagSlice(o)
+	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
 }
 
 func (o *Object) Copy(copyAssociation bool, copyComposition bool) *Object {

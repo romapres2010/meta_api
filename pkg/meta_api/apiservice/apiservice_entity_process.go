@@ -65,7 +65,7 @@ func (s *Service) processGet(ctx context.Context, requestID uint64, txExternalId
 						errors.AppendErrors(requestID, mesErrors)
 					}
 
-					if err = entity.SetErrorValue(rowOut, errors); err != nil {
+					if err = rowOut.SetErrorValue(errors); err != nil {
 						errors.Append(requestID, err)
 					}
 				}
@@ -150,7 +150,7 @@ func (s *Service) processPost(requestID uint64, entity *_meta.Entity, rowIn *_me
 					}
 
 					// TODO - вместо затирания ошибок - дописать новые
-					if err = entity.SetErrorValue(object, errors); err != nil {
+					if err = object.SetErrorValue(errors); err != nil {
 						return err
 					}
 				} else {

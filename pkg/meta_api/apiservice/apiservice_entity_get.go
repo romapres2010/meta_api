@@ -254,7 +254,7 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, txExternalId 
 			} else {
 				if rowOut != nil {
 					// Встраиваем ошибки
-					if err = entity.SetErrorValue(rowOut, &errors); err != nil {
+					if err = rowOut.SetErrorValue(&errors); err != nil {
 						return false, nil, err
 					}
 					_log.Debug("ERROR EMBEDDED: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
@@ -394,7 +394,7 @@ func (s *Service) getExternal(ctx context.Context, requestID uint64, txExternalI
 		}
 
 		// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
-		if err = entity.SetXmlNameValueFromTag(rowOut); err != nil {
+		if err = rowOut.SetXmlNameValueFromTag(); err != nil {
 			return false, nil, err
 		}
 

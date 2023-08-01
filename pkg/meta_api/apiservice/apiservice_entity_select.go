@@ -307,7 +307,7 @@ func (s *Service) selectExternal(ctx context.Context, requestID uint64, txExtern
 		}
 
 		// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
-		if err = entity.SetXmlNameValueFromTagSlice(rowsOut); err != nil {
+		if err = rowsOut.SetXmlNameValueFromTagSlice(); err != nil {
 			return false, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR set XMLName", entity.Name)).PrintfError()
 		}
 

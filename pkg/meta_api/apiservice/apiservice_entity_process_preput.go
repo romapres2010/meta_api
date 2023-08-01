@@ -65,7 +65,7 @@ func (s *Service) processPrePut(ctx context.Context, requestID uint64, txExterna
 						errors.AppendErrors(requestID, mesErrors)
 					}
 
-					if err = entity.SetErrorValue(rowOut, errors); err != nil {
+					if err = rowOut.SetErrorValue(errors); err != nil {
 						errors.Append(requestID, err)
 					}
 				} else {

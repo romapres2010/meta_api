@@ -59,7 +59,7 @@ func (s *Service) getAssociation(ctx context.Context, requestID uint64, txExtern
 		if exists && associationRow != nil {
 			// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
 			xmlName := associationField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
-			if err = options.Entity.SetXmlNameValue(associationRow, xmlName); err != nil {
+			if err = associationRow.SetXmlNameValue(xmlName); err != nil {
 				return false, nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Association '%s', reference Entity '%s' - ERROR set XMLName", entity.Name, associationField.Name, options.Entity.Name)).PrintfError()
 			}
 		}

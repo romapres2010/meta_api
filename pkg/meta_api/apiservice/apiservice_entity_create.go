@@ -222,7 +222,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, txEx
 			localErrors := _err.Errors{}
 
 			// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
-			if err = entity.SetXmlNameValueFromTag(rowIn); err != nil {
+			if err = rowIn.SetXmlNameValueFromTag(); err != nil {
 				errors.Append(requestID, err)
 			}
 
@@ -342,12 +342,12 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, txEx
 			} else {
 				if rowOut != nil {
 					// Встраиваем ошибки
-					if err = entity.SetErrorValue(rowOut, &errors); err != nil {
+					if err = rowOut.SetErrorValue(&errors); err != nil {
 						return nil, err
 					}
 					return rowOut, resultErr // возвращаем выходной объект со встроенной ошибкой и обобщенную ошибку
 				} else {
-					if err = entity.SetErrorValue(rowIn, &errors); err != nil {
+					if err = rowIn.SetErrorValue(&errors); err != nil {
 						return nil, err
 					}
 
@@ -444,7 +444,7 @@ func (s *Service) createExternalSingle(ctx context.Context, requestID uint64, tx
 		}
 
 		// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
-		if err = entity.SetXmlNameValueFromTag(rowOut); err != nil {
+		if err = rowOut.SetXmlNameValueFromTag(); err != nil {
 			return nil, err
 		}
 
