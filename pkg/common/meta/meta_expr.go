@@ -179,6 +179,16 @@ func newUUID() uuid.UUID {
 	return uuid.New()
 }
 
+func ptrEmptyUUID() *uuid.UUID {
+	//uuidVal := uuid.UUID{}
+	return nil
+}
+
+func emptyUUID() uuid.UUID {
+	uuidVal := uuid.UUID{}
+	return uuidVal
+}
+
 func ptrNewUUID() *uuid.UUID {
 	uuidVal := uuid.New()
 	return &uuidVal
@@ -266,6 +276,22 @@ func (ex *Expr) init(entity *Entity, field *Field) (err error) {
 					}
 				},
 				ptrUUID,
+			)
+
+			PtrEmptyUUID := expr.Function(
+				"PtrEmptyUUID",
+				func(params ...any) (any, error) {
+					return ptrEmptyUUID(), nil
+				},
+				ptrEmptyUUID,
+			)
+
+			EmptyUUID := expr.Function(
+				"EmptyUUID",
+				func(params ...any) (any, error) {
+					return emptyUUID(), nil
+				},
+				emptyUUID,
 			)
 
 			NewUUID := expr.Function(
@@ -381,6 +407,8 @@ func (ex *Expr) init(entity *Entity, field *Field) (err error) {
 				TimeNow,
 				NullTimeNow,
 				NewUUID,
+				PtrEmptyUUID,
+				EmptyUUID,
 				PtrNewUUID,
 				PtrUUID,
 				NullString,

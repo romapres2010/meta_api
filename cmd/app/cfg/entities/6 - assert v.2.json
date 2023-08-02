@@ -202,7 +202,20 @@
                 "xml": "asset_class_id",
                 "xls": "-"
             },
-            "modify": {}
+            "modify": {},
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'AssetClassId' from association 'AssetClass'",
+                    "type": "Calculate",
+                    "action": "PRE_PUT",
+                    "code": "AssetClassId != nil ? AssetClassId : (AssetClass?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "AssetClassId",
+                        "AssetClass"
+                    ]
+                }
+            ]
         },
         {
             "status": "ENABLED",
