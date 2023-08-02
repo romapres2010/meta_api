@@ -168,8 +168,8 @@ func (s *Service) parseQueryOptionsReference(ctx context.Context, requestID uint
 			orderOption      = queryOptionsIn[s.cfg.QueryOption.DbOrder]
 			ignoreExtraField = queryOptionsIn[s.cfg.QueryOption.IgnoreExtraField] // идентификатор внешней транзакции
 			nameFormatOption = queryOptionsIn[s.cfg.QueryOption.NameFormat]
-			outFields        []string
 			queryOptionsOut  = make(map[string]string)
+			delimiter        = s.cfg.QueryOption.Delimiter
 		)
 
 		options = &Options{}
@@ -209,6 +209,7 @@ func (s *Service) parseQueryOptionsReference(ctx context.Context, requestID uint
 
 		{ // [fields] для вложенной сущности
 			if fieldsOption != "" {
+				var outFields []string
 				fields := strings.Split(fieldsOption, ",")
 
 				// Если наша сущность присутствует, то скопируем поля для под запроса
@@ -241,6 +242,22 @@ func (s *Service) parseQueryOptionsReference(ctx context.Context, requestID uint
 				}
 			}
 		} // [fields] для вложенной сущности
+
+		{ // Добавим условия поиска по остальным полям для вложенной сущности
+			for field, val := range queryOptionsIn {
+				if len(val) != 0 {
+					// все что не в [] трактуем как поля для дополнительной фильтрации запроса
+					if !strings.ContainsAny(field, delimiter) {
+
+						// Если наша сущность присутствует, то скопируем поля для под запроса
+						if strings.HasPrefix(field, referenceField.GetTagName(options.NameFormat, true)+".") {
+							fieldName := strings.TrimPrefix(field, referenceField.GetTagName(options.NameFormat, true)+".")
+							queryOptionsOut[fieldName] = val
+						}
+					}
+				}
+			}
+		} // Добавим условия поиска по остальным полям для вложенной сущности
 
 		return options, nil
 	}

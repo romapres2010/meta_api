@@ -133,6 +133,8 @@ func (s *Service) constructSqlSelect(requestID uint64, entity *_meta.Entity, out
 							// не найденные поля игнорируем, только если в них есть "." - это может относиться к вложенным сущностям
 							if !strings.ContainsAny(fieldName, ".") {
 								return "", nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' has not have enabled field '%s' from '%s' list, '%s'='%s'", entity.Name, fieldName, s.cfg.QueryOption.DbWhere, s.cfg.QueryOption.NameFormat, nameFormatOption)).PrintfError()
+							} else {
+								continue
 							}
 						} else {
 							if field.DbStorage.ColumnName != "" {
