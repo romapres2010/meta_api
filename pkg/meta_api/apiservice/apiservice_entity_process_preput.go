@@ -19,7 +19,8 @@ func (s *Service) processPrePut(ctx context.Context, requestID uint64, txExterna
 	if s != nil && entity != nil && rowOut != nil && entity == rowOut.Entity {
 
 		tic := time.Now()
-		_log.Debug("START: requestID, entityName", requestID, entity.Name)
+		//_log.Debug("START: requestID, entityName", requestID, entity.Name)
+		_log.Debug("START: requestID, entityName, PKValue()", requestID, entity.Name, _meta.ArgsToString("','", rowOut.PKValue()...))
 
 		// Обрабатываем только структуры
 		if rowOut.IsSlice {
@@ -37,7 +38,7 @@ func (s *Service) processPrePut(ctx context.Context, requestID uint64, txExterna
 			// Обработать FK 1:M - при отрицательном cascadeDown - обрабатываем все уровни без ограничений
 			if len(entity.CompositionMap()) > 0 && (cascadeDown > 0 || cascadeDown < 0) {
 				//  уровень уменьшаем на 1, 0 - означает только себя
-				if err = s.processPrePutComposition(ctx, requestID, txExternalId, entity, rowOut, queryOptions, useCache, embedError, validate, outTrace, keepRLock, action, 0, cascadeDown-1, mess); err != nil {
+				if err = s.processComposition(ctx, requestID, txExternalId, entity, rowOut, queryOptions, useCache, embedError, validate, outTrace, keepRLock, action, 0, cascadeDown-1, mess); err != nil {
 					errors.Append(requestID, err)
 				}
 			}
@@ -69,7 +70,7 @@ func (s *Service) processPrePut(ctx context.Context, requestID uint64, txExterna
 						errors.Append(requestID, err)
 					}
 				} else {
-					return errors.Error(requestID, fmt.Sprintf("processPrePut '%s' - ERROR", entity.Name))
+					return errors.Error(requestID, fmt.Sprintf("processPrePut error - Entity '%s', PK['%s']", entity.Name, _meta.ArgsToString("','", rowOut.PKValue()...)))
 				}
 			} else {
 				_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))

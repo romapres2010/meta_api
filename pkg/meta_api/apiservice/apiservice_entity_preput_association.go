@@ -39,7 +39,7 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, txExt
 		_log.Debug("Reference: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
 		// найдем значение поля, в котором хранятся входные данные, они имеют формат произвольного интерфейса
-		associationFieldValue, err := entity.FieldValue(associationField, row)
+		associationFieldValue, err := row.FieldValue(associationField)
 		if err != nil {
 			return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Association field='%s' value by in index", entity.Name, associationField.Name))
 		}
@@ -79,7 +79,8 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, txExt
 				} else {
 					// Ошибки не встраиваем
 					//errors.Append(requestID, err) // накапливаем ошибки
-					return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' Association '%s' - ERROR copy data", entity.Name, reference.Name))
+					errLocal := _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("CopyMapToStruct error - Entity '%s', PK['%s'], Association '%s'", entity.Name, _meta.ArgsToString("','", associationRow.PKValue()...), associationField.Name))
+					return nil, nil, errLocal
 				}
 			} else {
 				if associationRow != nil {
@@ -162,7 +163,7 @@ func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64
 			}
 
 			// Найдем значение поля, которое содержит не разобранные данные, в него же поместим структуру
-			associationFieldValue, err := entity.FieldValue(associationField, row)
+			associationFieldValue, err := row.FieldValue(associationField)
 			if err != nil {
 				return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Association field='%s' value by in index", entity.Name, associationField.Name))
 			}
@@ -183,7 +184,8 @@ func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64
 				rowRefPtrValue := reflect.ValueOf(associationRow.PtrValue)
 
 				// Если типы можно присваивать
-				if reflect.TypeOf(rowRefPtrValue.Interface()).AssignableTo(associationField.ReflectType()) {
+				//if reflect.TypeOf(rowRefPtrValue.Interface()).AssignableTo(associationField.ReflectType()) {
+				if reflect.TypeOf(associationRow.PtrValue).AssignableTo(associationField.ReflectType()) {
 					_log.Debug("Reference Association - Entity FOUND: requestID, entityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
 					associationFieldValue.Set(rowRefPtrValue)

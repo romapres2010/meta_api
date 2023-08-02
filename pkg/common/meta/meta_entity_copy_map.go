@@ -103,6 +103,7 @@ func (entity *Entity) CopyMapToStruct(fromMapInterface interface{}, toStruct *Ob
 						// Composition оставляем без изменений - их обработает рекурсия
 						if _, ok := fromMapValue.([]interface{}); ok {
 							toFieldRV.Set(reflect.ValueOf(&fromMapValue)) // присвоить []map[string]interface{} к *interface{}
+							//reflect.Indirect(toFieldRV).Set(reflect.ValueOf(fromMapValue)) // присвоить []map[string]interface{} к *interface{}
 						} else {
 							err = _err.NewTypedTraceEmpty(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s', Field '%s' - Composition must to be '[]interface{}' type fromFieldType='%s'", entity.Name, field.Name, reflect.TypeOf(fromMapValue).String())).PrintfError()
 							errors.Append(_err.ERR_UNDEFINED_ID, err)

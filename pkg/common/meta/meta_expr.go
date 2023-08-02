@@ -505,7 +505,7 @@ func (ex *Expr) Calculate(externalId uint64, row *Object) (output interface{}, e
 
 		// Сформируем набор значений полей для вычисления
 		for _, exprField := range ex.fields {
-			if exprFieldValue, err := ex.entity.FieldValue(exprField, row); err != nil {
+			if exprFieldValue, err := row.FieldValue(exprField); err != nil {
 				return nil, err
 			} else {
 				// В выражении может быть указано не имя поля, а его таг 'expr'
@@ -558,7 +558,7 @@ func (ex *Expr) Copy(externalId uint64, rowIn *Object, rowOut *Object) (output i
 
 		// Сформируем набор значений полей для вычисления из исходной структуры
 		for _, exprField := range ex.fields {
-			if exprFieldValue, err := ex.entity.FieldValue(exprField, rowIn); err != nil {
+			if exprFieldValue, err := rowIn.FieldValue(exprField); err != nil {
 				return nil, err
 			} else {
 				// В выражении может быть указано не имя поля, а его таг 'expr'
@@ -607,7 +607,7 @@ func (ex *Expr) Convert(externalId uint64, rowIn *Object, rowOut *Object) (outpu
 
 		// Сформируем набор значений полей для вычисления из исходной структуры
 		for _, exprField := range ex.fields {
-			if exprFieldValue, err := ex.entity.FieldValue(exprField, rowIn); err != nil {
+			if exprFieldValue, err := rowIn.FieldValue(exprField); err != nil {
 				return nil, err
 			} else {
 				// В выражении может быть указано не имя поля, а его таг 'expr'

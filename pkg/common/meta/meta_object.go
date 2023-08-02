@@ -109,6 +109,26 @@ func (o *Object) NewFromReflectValue(reflectValue reflect.Value, isSlice bool) *
 	return nil
 }
 
+func (o *Object) PKValue() []interface{} {
+	if o != nil && o.Entity != nil {
+		if o.Entity.PKKey() != nil {
+			values, err := o.Entity.KeyFieldsValue(o.Entity.PKKey(), o)
+			if err != nil {
+				return nil
+			}
+			return values
+		}
+	}
+	return nil
+}
+
+func (o *Object) FieldValue(field *Field) (value reflect.Value, err error) {
+	if o != nil && o.Entity != nil {
+		return o.Entity.FieldValue(field, o)
+	}
+	return reflect.Value{}, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
+}
+
 func (o *Object) SetErrorValue(errors *_err.Errors) (err error) {
 	if o != nil && o.Entity != nil {
 		return o.Entity.SetErrorValue(o, errors)

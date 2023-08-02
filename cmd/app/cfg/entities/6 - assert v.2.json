@@ -11,7 +11,8 @@
     "db_storage": {
         "schema_name": "msutoir",
         "table_name": "asset",
-        "direct_sql_where": "deleted_date is null"
+        "direct_sql_where": "deleted_date is null",
+        "direct_sql_from": "select , , , from left join on name=$Name"
     },
     "tag": {
         "json": "asset",
@@ -209,7 +210,7 @@
                     "name": "Get 'AssetClassId' from association 'AssetClass'",
                     "type": "Calculate",
                     "action": "PRE_PUT",
-                    "code": "AssetClassId != nil ? AssetClassId : (AssetClass?.Id ?? PtrEmptyUUID())",
+                        "code": "AssetClassId != nil ? AssetClassId : (AssetClass?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "AssetClassId",
                         "AssetClass"
