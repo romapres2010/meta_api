@@ -100,6 +100,7 @@ func (s *Service) processPost(requestID uint64, entity *_meta.Entity, rowIn *_me
 					}
 				}
 			}
+
 		} else {
 
 			// Вычисляемые поля
@@ -136,6 +137,11 @@ func (s *Service) processPost(requestID uint64, entity *_meta.Entity, rowIn *_me
 						errors.AppendErrors(requestID, localErrors)
 					}
 				}
+			}
+
+			// Вычисляемые
+			if err = s.processExpressions(requestID, entity, nil, object, action, mess); err != nil {
+				errors.Append(requestID, err)
 			}
 
 			// Встроить ошибку

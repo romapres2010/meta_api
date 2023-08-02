@@ -191,7 +191,7 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, txExternalId 
 							errors.Append(requestID, err)
 						} else {
 							// Скопируем только те поля, которые нужные в ответе
-							_log.Debug("Deep Copy Struct: entityName", entity.Name)
+							_log.Debug("Deep CopyField Struct: entityName", entity.Name)
 							if err = entity.CopyStruct(rowResult, rowOut, outFields); err != nil {
 								errors.Append(requestID, err)
 							}

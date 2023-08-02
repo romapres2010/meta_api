@@ -193,17 +193,6 @@ func (field *Field) copyFromField(from *Field) (err error) {
 		field.CopyFromName = from.entity.Name + "." + from.Name
 		field.InheritFromName = ""
 
-		//field.copyFrom = from
-		//field.CopyFromName = from.entity.Name + "." + from.Name
-		//
-		//field.InheritFromName = ""
-		//field.inheritFrom = nil
-		//field.reference = nil
-		//field.references = nil
-		//field.reflectType = nil
-		//field.indexMap = nil
-		//field.isInit = false
-
 		return nil
 	}
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if field != nil && field.entity != nil && from != nil {}", []interface{}{field, from}).PrintfError()
@@ -236,17 +225,6 @@ func (field *Field) inheritFromField(from *Field) (err error) {
 		field.clearInternal()
 		field.CopyFromName = ""
 		field.InheritFromName = from.entity.Name + "." + from.Name
-
-		//field.inheritFrom = from
-		//field.InheritFromName = from.entity.Name + "." + from.Name
-		//
-		//field.CopyFromName = ""
-		//field.copyFrom = nil
-		//field.reference = nil
-		//field.references = nil
-		//field.reflectType = nil
-		//field.indexMap = nil
-		//field.isInit = false
 
 		return nil
 	}

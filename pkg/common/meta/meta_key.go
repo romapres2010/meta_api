@@ -247,17 +247,6 @@ func (key *Key) copyFromKey(from *Key) (err error) {
 		key.CopyFromName = from.entity.Name + "." + from.Name
 		key.InheritFromName = ""
 
-		//key.copyFrom = from
-		//key.CopyFromName = from.entity.Name + "." + from.Name
-		//
-		////key.entity = nil
-		//key.InheritFromName = ""
-		//key.inheritFrom = nil
-		//key.fields = nil
-		//key.fieldsMap = nil
-		//key.fieldsString = ""
-		//key.isInit = false
-
 		return nil
 	}
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if key != nil && key.entity != nil && from != nil {}", []interface{}{key, from}).PrintfError()
@@ -281,17 +270,6 @@ func (key *Key) inheritFromKey(from *Key) (err error) {
 		key.clearInternal()
 		key.CopyFromName = ""
 		key.InheritFromName = from.entity.Name + "." + from.Name
-
-		//key.inheritFrom = from
-		//key.InheritFromName = from.entity.Name + "." + from.Name
-		//
-		////key.entity = nil
-		//key.CopyFromName = ""
-		//key.copyFrom = nil
-		//key.fields = nil
-		//key.fieldsMap = nil
-		//key.fieldsString = ""
-		//key.isInit = false
 
 		return nil
 	}

@@ -23,6 +23,18 @@
         "update_restrict": true,
         "delete_restrict": true
     },
+    "expressions": [
+        {
+            "status": "ENABLED",
+            "name": "Filter Child Assert",
+            "type": "Filter",
+            "action": "POST_GET",
+            "code": "filter(Children, {.Code not in ['admin', 'root']})",
+            "fields": [
+                "Children"
+            ]
+        }
+    ],
     "references": [
         {
             "status": "ENABLED",

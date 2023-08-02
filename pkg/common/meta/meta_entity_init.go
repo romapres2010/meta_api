@@ -77,6 +77,10 @@ func (entity *Entity) init(meta *Meta) (err error) {
 			return err
 		}
 
+		if err = entity.initExpr(); err != nil {
+			return err
+		}
+
 		if err = entity.initFieldsExpr(); err != nil {
 			return err
 		}
@@ -86,6 +90,22 @@ func (entity *Entity) init(meta *Meta) (err error) {
 		return nil
 	}
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if entity != nil && meta != nil {}", []interface{}{entity, meta}).PrintfError()
+}
+
+func (entity *Entity) initExpr() (err error) {
+	if entity != nil {
+
+		for _, expr := range entity.Exprs {
+			if expr != nil {
+				if err = expr.init(entity, nil); err != nil {
+					return err
+				}
+			}
+		}
+
+		return nil
+	}
+	return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("empty Entity"))
 }
 
 func (entity *Entity) initXMLNameField() {

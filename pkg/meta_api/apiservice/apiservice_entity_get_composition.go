@@ -164,7 +164,7 @@ func (s *Service) processGetComposition(ctx context.Context, requestID uint64, t
 										return err
 									} else {
 										// Скопируем только
-										_log.Debug("Deep Copy Struct - rowAssociation: entityName", entity.Name)
+										_log.Debug("Deep CopyField Struct - rowAssociation: entityName", entity.Name)
 										if err = entity.CopyStruct(row, rowAssociation, row.Fields); err != nil {
 											return err
 										}

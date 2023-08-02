@@ -2,6 +2,7 @@ package meta
 
 import (
 	"fmt"
+	_log "github.com/romapres2010/meta_api/pkg/common/logger"
 	"reflect"
 	"strings"
 	"time"
@@ -20,8 +21,8 @@ const (
 	EXPR_CALCULATE ExprType = "Calculate"
 	EXPR_VALIDATE  ExprType = "Validate"
 	EXPR_FILTER    ExprType = "Filter"
-	EXPR_COPY      ExprType = "Copy"
-	EXPR_CONVERT   ExprType = "CONVERT"
+	EXPR_COPY      ExprType = "CopyField"
+	EXPR_CONVERT   ExprType = "Convert"
 )
 
 // TODO - заменить на битовую матрицу
@@ -223,7 +224,7 @@ func (ex *Expr) init(entity *Entity, field *Field) (err error) {
 			baseFieldName = field.Name // Выражение может быть привязано к сущности в целом
 		}
 
-		if ex.Type != EXPR_CALCULATE && ex.Type != EXPR_VALIDATE && ex.Type != EXPR_FILTER && ex.Type != EXPR_COPY {
+		if ex.Type != EXPR_CALCULATE && ex.Type != EXPR_VALIDATE && ex.Type != EXPR_FILTER && ex.Type != EXPR_COPY && ex.Type != EXPR_CONVERT {
 			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - incorrect 'type' '%s'", ex.entity.Name, baseFieldName, ex.Name, ex.Type))
 		}
 
@@ -481,7 +482,83 @@ func (ex *Expr) Run(externalId uint64, env interface{}) (interface{}, error) {
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if ex != nil && ex.Entity != nil && ex.program != nil {}", []interface{}{ex}).PrintfError()
 }
 
-func (ex *Expr) Calculate(externalId uint64, row *Object) (output interface{}, err error) {
+func (ex *Expr) Filter(externalId uint64, row *Object) (output interface{}, err error) {
+	if ex != nil && ex.entity != nil && ex.program != nil && row != nil && row.ReflectValue.IsValid() {
+
+		if !ex.isInit {
+			return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Expression ['%s'] was not init", ex.entity.Name, ex.Name))
+		}
+
+		// На вход получаем только указатели на struct
+		if row.ReflectValue.Kind() != reflect.Ptr || reflect.Indirect(row.ReflectValue).Kind() != reflect.Struct {
+			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "row.Value must to be pointer to struct", []interface{}{row.ReflectValue.Kind().String(), reflect.Indirect(row.ReflectValue).Kind().String()}).PrintfError()
+		}
+
+		if ex.Type != EXPR_FILTER {
+			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' Expression ['%s'] - incorrect 'type' '%s'. Must be 'Filter'", ex.entity.Name, ex.Name, ex.Type))
+		}
+
+		env := make(map[string]interface{})
+
+		_log.Info(fmt.Sprintf("Filter 1: \n'%+v', \n'%+v'", row.PtrValue, row.Value))
+
+		// Сформируем набор значений полей для вычисления
+		for _, exprField := range ex.fields {
+			if exprFieldValue, err := row.FieldValue(exprField); err != nil {
+				return nil, err
+			} else {
+
+				exprFieldValueIndirect := reflect.Indirect(exprFieldValue)
+				_log.Info(fmt.Sprintf("Filter 2: \n'%+v', \n'%+v', \n'%+v', \n'%+v', \n'%+v'", exprFieldValue.Type(), exprFieldValueIndirect.Type(), exprFieldValue.Interface(), exprFieldValueIndirect.Interface(), reflect.Indirect(exprFieldValueIndirect).Interface()))
+
+				if exprFieldValueIndirect.IsValid() && !exprFieldValueIndirect.IsZero() {
+					rowsOutValue := reflect.Indirect(reflect.ValueOf(exprFieldValueIndirect.Interface()))
+					if rowsOutValue.IsValid() && !rowsOutValue.IsZero() {
+
+						_log.Info(fmt.Sprintf("Filter 3: \n'%+v', \n'%+v'", rowsOutValue.Type(), rowsOutValue.Interface()))
+
+						env[exprField.GetTag("expr", true)] = rowsOutValue.Interface()
+					}
+					//for i := 0; i < rowsOutValue.Len(); i++ {
+					//	rowInterface := rowsOutValue.Index(i).Interface()
+					//	_log.Info(fmt.Sprintf("Filter 4: \n'%+v'", rowInterface))
+					//
+					//}
+				}
+
+				//if exprFieldValue.IsValid() && !exprFieldValue.IsZero() && exprFieldValueIndirect.IsValid() && !exprFieldValueIndirect.IsZero() {
+				//	//_log.Info(fmt.Sprintf("Filter 3: \n'%+v', \n'%+v', \n'%+v'", exprFieldValue.Interface(), exprFieldValueIndirect.Interface(), reflect.Indirect(exprFieldValueIndirect).Interface()))
+				//
+				//	// В выражении может быть указано не имя поля, а его таг 'expr'
+				//	env[exprField.GetTag("expr", true)] = reflect.Indirect(exprFieldValueIndirect).Interface()
+				//	//env[exprField.GetTag("expr", true)] = exprFieldValue.Interface()
+				//}
+			}
+		}
+
+		// вызовем расчет
+		if output, err = ex.Run(externalId, env); err != nil {
+			return nil, err
+		}
+
+		_log.Info(fmt.Sprintf("Filter 4: \n'%+v', \n'%+v'", reflect.TypeOf(output), output))
+
+		if output == nil {
+			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' Expression ['%s'] - empty filter result, fields ['%s'], values ['%s']", ex.entity.Name, ex.Name, strings.Join(ex.FieldsName, "','"), ArgsMapToStrings("','", env)))
+		}
+
+		//// Установим поле по результатам расчета
+		//if err = ex.entity.SetFieldValue(ex.field, row, reflect.ValueOf(output)); err != nil {
+		//	return nil, err
+		//}
+
+		return output, nil
+
+	}
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if ex != nil && ex.Entity != nil && ex.program != nil && row != nil && row.Value.IsValid() {}", []interface{}{ex, row}).PrintfError()
+}
+
+func (ex *Expr) CalculateField(externalId uint64, row *Object) (output interface{}, err error) {
 	if ex != nil && ex.entity != nil && ex.program != nil && row != nil && row.ReflectValue.IsValid() {
 
 		if !ex.isInit {
@@ -533,7 +610,7 @@ func (ex *Expr) Calculate(externalId uint64, row *Object) (output interface{}, e
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if ex != nil && ex.Entity != nil && ex.program != nil && row != nil && row.Value.IsValid() {}", []interface{}{ex, row}).PrintfError()
 }
 
-func (ex *Expr) Copy(externalId uint64, rowIn *Object, rowOut *Object) (output interface{}, err error) {
+func (ex *Expr) CopyField(externalId uint64, rowIn *Object, rowOut *Object) (output interface{}, err error) {
 	if ex != nil && ex.entity != nil && ex.program != nil && rowIn != nil && rowIn.ReflectValue.IsValid() && rowOut != nil && rowOut.ReflectValue.IsValid() {
 
 		// На вход получаем только указатели на struct
@@ -551,7 +628,7 @@ func (ex *Expr) Copy(externalId uint64, rowIn *Object, rowOut *Object) (output i
 		}
 
 		if ex.Type != EXPR_COPY {
-			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - incorrect 'type' '%s'. Must be 'Copy'", ex.entity.Name, ex.field.Name, ex.Name, ex.Type))
+			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - incorrect 'type' '%s'. Must be 'CopyField'", ex.entity.Name, ex.field.Name, ex.Name, ex.Type))
 		}
 
 		env := make(map[string]interface{})
@@ -644,7 +721,7 @@ func (ex *Expr) Convert(externalId uint64, rowIn *Object, rowOut *Object) (outpu
 //		}
 //
 //		if ex.Type != EXPR_CALCULATE {
-//			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - incorrect 'type' '%s'. Must be 'Calculate'", ex.entity.Name, ex.field.Name, ex.Name, ex.Type))
+//			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - incorrect 'type' '%s'. Must be 'CalculateField'", ex.entity.Name, ex.field.Name, ex.Name, ex.Type))
 //		}
 //
 //		env := make(map[string]interface{})
@@ -693,7 +770,7 @@ func (ex *Expr) Convert(externalId uint64, rowIn *Object, rowOut *Object) (outpu
 //		}
 //
 //		if ex.Type != EXPR_COPY {
-//			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - incorrect 'type' '%s'. Must be 'Copy'", ex.entity.Name, ex.field.Name, ex.Name, ex.Type))
+//			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - incorrect 'type' '%s'. Must be 'CopyField'", ex.entity.Name, ex.field.Name, ex.Name, ex.Type))
 //		}
 //
 //		env := make(map[string]interface{})
