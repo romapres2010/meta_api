@@ -80,7 +80,7 @@ func (s *Service) processGet(ctx context.Context, requestID uint64, txExternalId
 }
 
 // processPost - рекурсивная пост обработка, включая валидацию и вычисление полей
-func (s *Service) processPost(requestID uint64, entity *_meta.Entity, rowIn *_meta.Object, object *_meta.Object, embedError bool, validate bool, outTrace bool, action _meta.ExprAction, mess *_mes.Messages, errors *_err.Errors) (err error) {
+func (s *Service) processPost(requestID uint64, entity *_meta.Entity, objectIn *_meta.Object, object *_meta.Object, embedError bool, validate bool, outTrace bool, action _meta.ExprAction, mess *_mes.Messages, errors *_err.Errors) (err error) {
 
 	if s != nil && entity != nil && object != nil && entity == object.Entity {
 
@@ -90,9 +90,11 @@ func (s *Service) processPost(requestID uint64, entity *_meta.Entity, rowIn *_me
 
 		if object.IsSlice {
 
-			for _, row := range object.Objects {
+			sliceObject := object // обработка массива - slice
+
+			for _, row := range sliceObject.Objects {
 				localErrors := _err.Errors{}
-				if err = s.processPost(requestID, row.Entity, rowIn, row, embedError, validate, outTrace, action, mess, &localErrors); err != nil {
+				if err = s.processPost(requestID, row.Entity, objectIn, row, embedError, validate, outTrace, action, mess, &localErrors); err != nil {
 					errors.Append(requestID, err)
 				} else {
 					if !embedError { // Не встраиваем ошибки в тело данных
@@ -103,22 +105,24 @@ func (s *Service) processPost(requestID uint64, entity *_meta.Entity, rowIn *_me
 
 		} else {
 
+			rowObject := object // обработка одного объекта - struct
+
 			// Вычисляемые поля
-			if err = s.processFieldsExpressions(requestID, entity, rowIn, object, action, mess); err != nil {
+			if err = s.processFieldsExpressions(requestID, entity, objectIn, rowObject, action, mess); err != nil {
 				errors.Append(requestID, err)
 			}
 
 			// Валидация данных
 			if validate && s.validator != nil {
-				if err = s.validator.ValidateStructByEntity(requestID, entity, object, mess); err != nil {
+				if err = s.validator.ValidateStructByEntity(requestID, entity, rowObject, mess); err != nil {
 					errors.Append(requestID, err)
 				}
 			}
 
 			// Обработать Association
-			for _, row := range object.AssociationMap {
+			for _, row := range rowObject.AssociationMap {
 				localErrors := _err.Errors{}
-				if err = s.processPost(requestID, row.Entity, rowIn, row, embedError, validate, outTrace, action, mess, &localErrors); err != nil {
+				if err = s.processPost(requestID, row.Entity, objectIn, row, embedError, validate, outTrace, action, mess, &localErrors); err != nil {
 					errors.Append(requestID, err)
 				} else {
 					if !embedError { // Не встраиваем ошибки в тело данных
@@ -128,9 +132,9 @@ func (s *Service) processPost(requestID uint64, entity *_meta.Entity, rowIn *_me
 			}
 
 			// Обработать Composition
-			for _, row := range object.CompositionMap {
+			for _, sliceObject := range rowObject.CompositionMap {
 				localErrors := _err.Errors{}
-				if err = s.processPost(requestID, row.Entity, rowIn, row, embedError, validate, outTrace, action, mess, &localErrors); err != nil {
+				if err = s.processPost(requestID, sliceObject.Entity, objectIn, sliceObject, embedError, validate, outTrace, action, mess, &localErrors); err != nil {
 					errors.Append(requestID, err)
 				} else {
 					if !embedError { // Не встраиваем ошибки в тело данных
@@ -139,8 +143,8 @@ func (s *Service) processPost(requestID uint64, entity *_meta.Entity, rowIn *_me
 				}
 			}
 
-			// Вычисляемые
-			if err = s.processExpressions(requestID, entity, nil, object, action, mess); err != nil {
+			// Вычисления на уровне сущности
+			if err = s.processEntityExpressions(requestID, entity, nil, rowObject, action, mess); err != nil {
 				errors.Append(requestID, err)
 			}
 
@@ -155,7 +159,7 @@ func (s *Service) processPost(requestID uint64, entity *_meta.Entity, rowIn *_me
 						errors.AppendErrors(requestID, mesErrors)
 					}
 
-					if err = object.SetErrorValue(errors); err != nil {
+					if err = rowObject.SetErrorValue(errors); err != nil {
 						return err
 					}
 				} else {

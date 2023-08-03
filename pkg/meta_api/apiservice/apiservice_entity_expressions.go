@@ -1,7 +1,6 @@
 package apiservice
 
 import (
-	"fmt"
 	"time"
 
 	_err "github.com/romapres2010/meta_api/pkg/common/error"
@@ -40,32 +39,8 @@ func (s *Service) processFieldsExpressions(requestID uint64, entity *_meta.Entit
 				}
 
 				// Только выражения, которые применимы к типу запроса
-				if action == _meta.EXPR_ACTION_GET {
-					if !(expr.Action == _meta.EXPR_ACTION_ALL || expr.Action == _meta.EXPR_ACTION_GET || expr.Action == _meta.EXPR_ACTION_INSIDE_GET || expr.Action == _meta.EXPR_ACTION_POST_GET) {
-						continue
-					}
-				} else if action == _meta.EXPR_ACTION_PUT {
-					if !(expr.Action == _meta.EXPR_ACTION_ALL || expr.Action == _meta.EXPR_ACTION_PUT || expr.Action == _meta.EXPR_ACTION_PRE_PUT || expr.Action == _meta.EXPR_ACTION_POST_PUT) {
-						continue
-					}
-				} else if action == _meta.EXPR_ACTION_INSIDE_GET {
-					if !(expr.Action == _meta.EXPR_ACTION_ALL || expr.Action == _meta.EXPR_ACTION_INSIDE_GET) {
-						continue
-					}
-				} else if action == _meta.EXPR_ACTION_POST_GET {
-					if !(expr.Action == _meta.EXPR_ACTION_ALL || expr.Action == _meta.EXPR_ACTION_POST_GET) {
-						continue
-					}
-				} else if action == _meta.EXPR_ACTION_PRE_PUT {
-					if !(expr.Action == _meta.EXPR_ACTION_ALL || expr.Action == _meta.EXPR_ACTION_PRE_PUT) {
-						continue
-					}
-				} else if action == _meta.EXPR_ACTION_POST_PUT {
-					if !(expr.Action == _meta.EXPR_ACTION_ALL || expr.Action == _meta.EXPR_ACTION_POST_PUT) {
-						continue
-					}
-				} else {
-					return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - incorrect action type. Allowed only 'PUT', 'GET', 'INSIDE_GET', 'POST_GET'", entity.Name)).PrintfError()
+				if !expr.CheckAction(action) {
+					continue
 				}
 
 				if expr.Type == _meta.EXPR_CALCULATE {
@@ -73,14 +48,14 @@ func (s *Service) processFieldsExpressions(requestID uint64, entity *_meta.Entit
 					if output, err := expr.CalculateField(requestID, row); err != nil {
 						mess.AddTypedMessageErr(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, err, entity.Name, expr.Field().Name, expr.Name)
 					} else {
-						_log.Debug("Success calculate: entityName, fieldName, action, output", entity.Name, expr.Name, action, output)
+						_log.Debug("Success calculate: entityName, exprName, action, output", entity.Name, expr.Name, action, output)
 					}
 				} else if expr.Type == _meta.EXPR_COPY && rowIn != nil {
 					// Скопируем поля из входной структуры, если ее нет - то не считать ошибкой
 					if output, err := expr.CopyField(requestID, rowIn, row); err != nil {
 						mess.AddTypedMessageErr(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, err, entity.Name, expr.Field().Name, expr.Name)
 					} else {
-						_log.Debug("Success copy: entityName, fieldName, action, output", entity.Name, expr.Name, action, output)
+						_log.Debug("Success copy: entityName, exprName, action, output", entity.Name, expr.Name, action, output)
 					}
 				}
 			}
@@ -96,8 +71,8 @@ func (s *Service) processFieldsExpressions(requestID uint64, entity *_meta.Entit
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity {}", []interface{}{s, entity, row}).PrintfError()
 }
 
-// processExpressions выполнить расчеты
-func (s *Service) processExpressions(requestID uint64, entity *_meta.Entity, rowIn *_meta.Object, row *_meta.Object, action _meta.ExprAction, mess *_mes.Messages) (err error) {
+// processCompositionFiltering
+func (s *Service) processCompositionFiltering(requestID uint64, entity *_meta.Entity, rowIn *_meta.Object, row *_meta.Object, action _meta.ExprAction, mess *_mes.Messages) (err error) {
 	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity {
 
 		tic := time.Now()
@@ -116,32 +91,8 @@ func (s *Service) processExpressions(requestID uint64, entity *_meta.Entity, row
 		for _, expr := range entity.Exprs {
 
 			// Только выражения, которые применимы к типу запроса
-			if action == _meta.EXPR_ACTION_GET {
-				if !(expr.Action == _meta.EXPR_ACTION_ALL || expr.Action == _meta.EXPR_ACTION_GET || expr.Action == _meta.EXPR_ACTION_INSIDE_GET || expr.Action == _meta.EXPR_ACTION_POST_GET) {
-					continue
-				}
-			} else if action == _meta.EXPR_ACTION_PUT {
-				if !(expr.Action == _meta.EXPR_ACTION_ALL || expr.Action == _meta.EXPR_ACTION_PUT || expr.Action == _meta.EXPR_ACTION_PRE_PUT || expr.Action == _meta.EXPR_ACTION_POST_PUT) {
-					continue
-				}
-			} else if action == _meta.EXPR_ACTION_INSIDE_GET {
-				if !(expr.Action == _meta.EXPR_ACTION_ALL || expr.Action == _meta.EXPR_ACTION_INSIDE_GET) {
-					continue
-				}
-			} else if action == _meta.EXPR_ACTION_POST_GET {
-				if !(expr.Action == _meta.EXPR_ACTION_ALL || expr.Action == _meta.EXPR_ACTION_POST_GET) {
-					continue
-				}
-			} else if action == _meta.EXPR_ACTION_PRE_PUT {
-				if !(expr.Action == _meta.EXPR_ACTION_ALL || expr.Action == _meta.EXPR_ACTION_PRE_PUT) {
-					continue
-				}
-			} else if action == _meta.EXPR_ACTION_POST_PUT {
-				if !(expr.Action == _meta.EXPR_ACTION_ALL || expr.Action == _meta.EXPR_ACTION_POST_PUT) {
-					continue
-				}
-			} else {
-				return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - incorrect action type. Allowed only 'PUT', 'GET', 'INSIDE_GET', 'POST_GET'", entity.Name)).PrintfError()
+			if !expr.CheckAction(action) {
+				continue
 			}
 
 			if expr.Type == _meta.EXPR_FILTER {
@@ -149,16 +100,53 @@ func (s *Service) processExpressions(requestID uint64, entity *_meta.Entity, row
 				if output, err := expr.Filter(requestID, row); err != nil {
 					mess.AddTypedMessageErr(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, err, entity.Name, "", expr.Name)
 				} else {
-					_log.Debug("Success calculate: entityName, fieldName, action, output", entity.Name, expr.Name, action, output)
+					_log.Debug("Success filter: entityName, exprName, action, output", entity.Name, expr.Name, action, output)
 				}
 			}
-			//} else if expr.Type == _meta.EXPR_COPY && rowIn != nil {
-			//	// Скопируем поля из входной структуры, если ее нет - то не считать ошибкой
-			//	if output, err := expr.CopyField(requestID, rowIn, row); err != nil {
-			//		mess.AddTypedMessageErr(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, err, entity.Name, "", expr.Name)
-			//	} else {
-			//		_log.Debug("Success copy: entityName, fieldName, action, output", entity.Name, expr.Name, action, output)
-			//	}
+		}
+
+		if mess.HasAnyError() {
+			_log.Debug("ERROR: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
+		} else {
+			_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
+		}
+		return nil
+	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity {}", []interface{}{s, entity, row}).PrintfError()
+}
+
+// processEntityExpressions выполнить расчеты
+func (s *Service) processEntityExpressions(requestID uint64, entity *_meta.Entity, rowIn *_meta.Object, row *_meta.Object, action _meta.ExprAction, mess *_mes.Messages) (err error) {
+	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity {
+
+		tic := time.Now()
+
+		// Функция восстановления после паники в reflect
+		defer func() {
+			r := recover()
+			if r != nil {
+				err = _recover.GetRecoverError(r, requestID, "processFieldsExpressionsPtr", entity.Name)
+			}
+		}()
+
+		_log.Debug("START: requestID, entityName, action", requestID, entity.Name, action)
+
+		// по всем выражениям, зарегистрированных на полях
+		for _, expr := range entity.Exprs {
+
+			// Только выражения, которые применимы к типу запроса
+			if !expr.CheckAction(action) {
+				continue
+			}
+
+			if expr.Type == _meta.EXPR_FILTER {
+				// Вычислим
+				if output, err := expr.Filter(requestID, row); err != nil {
+					mess.AddTypedMessageErr(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, err, entity.Name, "", expr.Name)
+				} else {
+					_log.Debug("Success filter: entityName, exprName, action, output", entity.Name, expr.Name, action, output)
+				}
+			}
 		}
 
 		if mess.HasAnyError() {

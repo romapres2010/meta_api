@@ -54,6 +54,7 @@ type Reference struct {
 	Alias           Alias         `yaml:"alias,omitempty" json:"alias,omitempty" xml:"alias,omitempty"`                      // Дополнительные имена, коды и описание
 	DbStorage       DbStorage     `yaml:"db_storage,omitempty" json:"db_storage,omitempty" xml:"db_storage,omitempty"`       // Параметры хранения в БД
 	Tag             Tag           `yaml:"tag,omitempty" json:"tag,omitempty" xml:"tag,omitempty"`                            // Имена различных тегов для парсинга данных
+	Exprs           Exprs         `yaml:"expressions,omitempty" json:"expressions,omitempty" xml:"expressions,omitempty"`    // Выражение для вычисления или проверки
 
 	entity       *Entity    // Сущность, которая ссылается
 	copyFrom     *Reference // Скопировать характеристики с возможностью переопределения
@@ -291,11 +292,32 @@ func (ref *Reference) init(entity *Entity) error {
 
 		} // Проверим наличие связанной сущности правильность типов полей
 
+		// Инициируем выражения
+		if err := ref.initExpr(); err != nil {
+			return err
+		}
+
 		ref.isInit = true
 
 		return nil
 	}
 	return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Reference '%s' - empty Entity", ref.Name))
+}
+
+func (ref *Reference) initExpr() (err error) {
+	if ref != nil && ref.entity != nil && ref.field != nil {
+
+		for _, expr := range ref.Exprs {
+			if expr != nil {
+				if err = expr.init(ref.entity, ref.field); err != nil {
+					return err
+				}
+			}
+		}
+
+		return nil
+	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if ref != nil && ref.entity != nil && ref.field != nil {}", []interface{}{ref}).PrintfError()
 }
 
 func (ref *Reference) copyFromReferenceName(name string) (err error) {
