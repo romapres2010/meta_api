@@ -150,19 +150,19 @@ func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, txEx
 		}
 
 		// Собственно slice, из которого будем считывать данные
-		rowsInValue := reflect.Indirect(rowsIn.ReflectValue)
+		rowsInRV := reflect.Indirect(rowsIn.ReflectValue)
 
 		// Собственно slice, в который будем вставлять
-		rowsOutValue := reflect.Indirect(rowsOut.ReflectValue)
+		rowsOutRV := reflect.Indirect(rowsOut.ReflectValue)
 
 		// TODO - в рамках одной транзакции ???
-		// Обработаем все строки во входной структуре
-		for i := 0; i < rowsInValue.Len(); i++ {
+		// Обработаем все строки во входном наборе
+		for i := 0; i < rowsInRV.Len(); i++ {
 			var rowOut *_meta.Object
 
-			rowInPtrValue := rowsInValue.Index(i).Addr() // указатель на текущий элемент массива
+			rowInPtrRV := rowsInRV.Index(i).Addr() // указатель на текущий элемент массива
 
-			rowIn := rowsIn.NewFromReflectValue(rowInPtrValue, false)
+			rowIn := rowsIn.NewFromReflectValue(rowInPtrRV, false)
 			rowsIn.AppendObject(rowIn)
 
 			// создать строку во внешнем сервисе
@@ -171,14 +171,14 @@ func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, txEx
 				// Если ошибки встраиваем, то добавить структуру ответа в общий список
 				if embedError && rowOut != nil {
 					// добавляем в slice структуру из указателя - ошибки встроены
-					rowsOutValue.Set(reflect.Append(rowsOutValue, reflect.Indirect(rowOut.ReflectValue)))
+					rowsOutRV.Set(reflect.Append(rowsOutRV, reflect.Indirect(rowOut.ReflectValue)))
 				} else {
 					// Ошибки не встраиваем
 					errors.Append(requestID, err) // накапливаем ошибки
 				}
 			} else {
 				// Успешная обработка - добавляем в slice структуру из указателя
-				rowsOutValue.Set(reflect.Append(rowsOutValue, reflect.Indirect(rowOut.ReflectValue)))
+				rowsOutRV.Set(reflect.Append(rowsOutRV, reflect.Indirect(rowOut.ReflectValue)))
 			}
 		}
 

@@ -2,13 +2,14 @@ package meta
 
 import (
 	"fmt"
-	"github.com/antonmedv/expr"
-	"github.com/antonmedv/expr/vm"
-	_err "github.com/romapres2010/meta_api/pkg/common/error"
-	_log "github.com/romapres2010/meta_api/pkg/common/logger"
-	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
 	"reflect"
 	"strings"
+
+	"github.com/antonmedv/expr"
+	"github.com/antonmedv/expr/vm"
+
+	_err "github.com/romapres2010/meta_api/pkg/common/error"
+	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
 type ExprType string
@@ -225,6 +226,10 @@ func (ex *Expr) Filter(externalId uint64, row *Object) (output interface{}, err 
 			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "row.Value must to be pointer to struct", []interface{}{row.ReflectValue.Kind().String(), reflect.Indirect(row.ReflectValue).Kind().String()}).PrintfError()
 		}
 
+		if ex.field == nil {
+			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' Expression ['%s'] - empty field pointer", ex.entity.Name, ex.Name))
+		}
+
 		if ex.Type != EXPR_FILTER {
 			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' Expression ['%s'] - incorrect 'type' '%s'. Must be '%s'", ex.entity.Name, ex.Name, ex.Type, EXPR_FILTER))
 		}
@@ -235,27 +240,28 @@ func (ex *Expr) Filter(externalId uint64, row *Object) (output interface{}, err 
 
 		// Сформируем набор значений полей для вычисления
 		for _, exprField := range ex.fields {
-			if exprFieldValue, err := row.FieldValue(exprField); err != nil {
+			if exprFieldRV, err := row.FieldReflectValue(exprField); err != nil {
 				return nil, err
 			} else {
 
-				// exprFieldValue хранит *interface{}, в котором хранится *[]struct
-				if exprFieldValue.IsValid() && !exprFieldValue.IsZero() {
+				// exprFieldRV хранит *interface{}, в котором хранится *[]struct
+				if exprFieldRV.IsValid() && !exprFieldRV.IsZero() {
 
-					exprFieldValueIndirect := reflect.Indirect(exprFieldValue) // interface{}
+					exprFieldValueIndirect := reflect.Indirect(exprFieldRV) // interface{}
 
 					if exprFieldValueIndirect.IsValid() && !exprFieldValueIndirect.IsZero() {
-						//_log.Info(fmt.Sprintf("Filter 2: \n'%+v', \n'%+v', \n'%+v', \n'%+v', \n'%+v'", exprFieldValue.Type(), exprFieldValueIndirect.Type(), exprFieldValue.Interface(), exprFieldValueIndirect.Interface(), reflect.Indirect(exprFieldValueIndirect).Interface()))
-						rowsOutValue := reflect.Indirect(reflect.ValueOf(exprFieldValueIndirect.Interface())) // []struct
+						//_log.Info(fmt.Sprintf("Filter 2: \n'%+v', \n'%+v', \n'%+v', \n'%+v', \n'%+v'", exprFieldRV.Type(), exprFieldValueIndirect.Type(), exprFieldRV.Interface(), exprFieldValueIndirect.Interface(), reflect.Indirect(exprFieldValueIndirect).Interface()))
+						exprSliceRV := reflect.Indirect(reflect.ValueOf(exprFieldValueIndirect.Interface())) // []struct
 
-						if rowsOutValue.IsValid() && !rowsOutValue.IsZero() {
-							//_log.Info(fmt.Sprintf("Filter 3: \n'%+v', \n'%+v'", rowsOutValue.Type(), rowsOutValue.Interface()))
-							env[exprField.GetTag("expr", true)] = rowsOutValue.Interface()
+						if exprSliceRV.IsValid() && !exprSliceRV.IsZero() {
+							//_log.Info(fmt.Sprintf("Filter 3: \n'%+v', \n'%+v'", exprSliceRV.Type(), exprSliceRV.Interface()))
+							env[exprField.GetTag("expr", true)] = exprSliceRV.Interface() // []struct
 						}
-						//for i := 0; i < rowsOutValue.Len(); i++ {
-						//	rowInterface := rowsOutValue.Index(i).Interface()
-						//	_log.Info(fmt.Sprintf("Filter 4: \n'%+v'", rowInterface))
-						//
+						//for i := 0; i < exprSliceRV.Len(); i++ {
+						//	//rowInterface := reflect.ValueOf(exprSliceRV.Index(i).Addr()).Interface()
+						//	rowInterface := exprSliceRV.Index(i).Addr().Interface()
+						//	//_log.Info(fmt.Sprintf("Filter 4: \n%T, \n%p, \n%v", rowInterface, rowInterface, rowInterface))
+						//	_log.Info(fmt.Sprintf("Filter 4: \n%p, \n%v", rowInterface, rowInterface))
 						//}
 					}
 				}
@@ -269,7 +275,7 @@ func (ex *Expr) Filter(externalId uint64, row *Object) (output interface{}, err 
 				return nil, err
 			}
 
-			_log.Info(fmt.Sprintf("Filter 4: \n'%+v', \n'%+v'", reflect.TypeOf(output), output))
+			//_log.Info(fmt.Sprintf("Filter 5: \n'%+v', \n'%+v'", reflect.TypeOf(output), output))
 
 			if output == nil {
 				return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' Expression ['%s'] - empty filter result, fields ['%s'], values ['%s']", ex.entity.Name, ex.Name, strings.Join(ex.FieldsName, "','"), ArgsMapToStrings("','", env)))
@@ -277,7 +283,7 @@ func (ex *Expr) Filter(externalId uint64, row *Object) (output interface{}, err 
 
 			//// Установим поле по результатам расчета
 			//if err = ex.entity.SetFieldValue(ex.field, row, reflect.ValueOf(output)); err != nil {
-			//	return nil, err
+			//    return nil, err
 			//}
 
 			return output, nil
@@ -320,11 +326,11 @@ func (ex *Expr) CalculateField(externalId uint64, row *Object) (output interface
 
 		// Сформируем набор значений полей для вычисления
 		for _, exprField := range ex.fields {
-			if exprFieldValue, err := row.FieldValue(exprField); err != nil {
+			if exprFieldRV, err := row.FieldReflectValue(exprField); err != nil {
 				return nil, err
 			} else {
 				// В выражении может быть указано не имя поля, а его таг 'expr'
-				env[exprField.GetTag("expr", true)] = exprFieldValue.Interface()
+				env[exprField.GetTag("expr", true)] = exprFieldRV.Interface()
 			}
 		}
 
@@ -381,11 +387,11 @@ func (ex *Expr) CopyField(externalId uint64, rowIn *Object, rowOut *Object) (out
 
 		// Сформируем набор значений полей для вычисления из исходной структуры
 		for _, exprField := range ex.fields {
-			if exprFieldValue, err := rowIn.FieldValue(exprField); err != nil {
+			if exprFieldRV, err := rowIn.FieldReflectValue(exprField); err != nil {
 				return nil, err
 			} else {
 				// В выражении может быть указано не имя поля, а его таг 'expr'
-				env[exprField.GetTag("expr", true)] = exprFieldValue.Interface()
+				env[exprField.GetTag("expr", true)] = exprFieldRV.Interface()
 			}
 		}
 
@@ -430,11 +436,11 @@ func (ex *Expr) Convert(externalId uint64, rowIn *Object, rowOut *Object) (outpu
 
 		// Сформируем набор значений полей для вычисления из исходной структуры
 		for _, exprField := range ex.fields {
-			if exprFieldValue, err := rowIn.FieldValue(exprField); err != nil {
+			if exprFieldRV, err := rowIn.FieldReflectValue(exprField); err != nil {
 				return nil, err
 			} else {
 				// В выражении может быть указано не имя поля, а его таг 'expr'
-				env[exprField.GetTag("expr", true)] = exprFieldValue.Interface()
+				env[exprField.GetTag("expr", true)] = exprFieldRV.Interface()
 			}
 		}
 

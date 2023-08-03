@@ -296,9 +296,12 @@ func (s *Service) selectExternal(ctx context.Context, requestID uint64, txExtern
 			if rowsOut != nil {
 				rowsOutValue := reflect.Indirect(rowsOut.ReflectValue)
 				for i := 0; i < rowsOutValue.Len(); i++ {
-					rowOutPtrValue := rowsOutValue.Index(i).Addr() // указатель на текущую структуру
-					rowOut := rowsOut.NewFromReflectValue(rowOutPtrValue, false)
+					rowOutPtrRV := rowsOutValue.Index(i).Addr() // указатель на текущую структуру
+					rowOut := rowsOut.NewFromReflectValue(rowOutPtrRV, false)
 					rowsOut.AppendObject(rowOut)
+
+					//rowOutPtrRV := rowsOutValue.Index(i).Addr() // указатель на текущую структуру
+					//rowOut := rowsOut.NewFromPtrValue(rowOutPtrRV.Interface(), false)
 				}
 			} else {
 				// ситуация крайне странная

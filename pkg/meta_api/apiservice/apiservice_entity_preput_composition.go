@@ -41,13 +41,13 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, txExt
 		_log.Debug("Reference: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
 		// найдем значение поля, в которое поместить структуру
-		compositionFieldValue, err := row.FieldValue(compositionField)
+		compositionFieldRV, err := row.FieldReflectValue(compositionField)
 		if err != nil {
 			return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Composition field='%s' value by in index", entity.Name, compositionField.Name))
 		}
 
 		// Извлечем из *interface{} []map[string]interface{}
-		compositionSliceValue := reflect.ValueOf(reflect.Indirect(compositionFieldValue).Interface())
+		compositionSliceValue := reflect.ValueOf(reflect.Indirect(compositionFieldRV).Interface())
 
 		// Если исходных данных нет, то пробросим
 		if compositionSliceValue.IsValid() && !compositionSliceValue.IsZero() {
@@ -213,13 +213,13 @@ func (s *Service) processComposition(ctx context.Context, requestID uint64, txEx
 			}
 
 			// найдем значение поля, в которое поместить структуру
-			compositionFieldValue, err := row.FieldValue(compositionField)
+			compositionFieldRV, err := row.FieldReflectValue(compositionField)
 			if err != nil {
 				return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Composition field='%s' value by in index", entity.Name, compositionField.Name))
 			}
 
 			// Если исходных данных нет, то пробросим
-			if !(compositionFieldValue.IsValid() && !compositionFieldValue.IsZero()) {
+			if !(compositionFieldRV.IsValid() && !compositionFieldRV.IsZero()) {
 				continue
 			}
 
@@ -232,29 +232,33 @@ func (s *Service) processComposition(ctx context.Context, requestID uint64, txEx
 			if compositionRows != nil {
 
 				// найдем значение поля, в которое поместить структуру
-				compositionFieldValue, err = row.FieldValue(compositionField)
+				compositionFieldRV, err = row.FieldReflectValue(compositionField)
 				if err != nil {
 					return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Composition field='%s' value by in index", entity.Name, compositionField.Name))
 				}
 
-				rowsRefPtrValue := reflect.ValueOf(compositionRows.PtrValue) // приведем структуру к тиму указателя на произвольный интерфейс
+				compositionRowsPtrRV := reflect.ValueOf(compositionRows.PtrValue) // приведем структуру к тиму указателя на произвольный интерфейс
 
-				//_log.Info(fmt.Sprintf("PRE compositionFieldValue.Set: \n'%s', \n'%+v', \n'%+v'", _meta.ArgsToString("','", row.PKValue()...), compositionRows.PtrValue, compositionRows.Value))
-				_log.Info(fmt.Sprintf("PRE compositionFieldValue.Set: \n'%s', \n'%+v', \n'%+v'", _meta.ArgsToString("','", row.PKValue()...), compositionRows.PtrValue, row.Value))
+				//_log.Info(fmt.Sprintf("PRE compositionFieldRV.Set: \n'%s', \n'%+v', \n'%+v'", _meta.ArgsToString("','", row.PKValue()...), compositionRows.PtrValue, compositionRows.Value))
+				_log.Info(fmt.Sprintf("PRE compositionFieldRV.Set: \n'%s', \n'%+v', \n'%+v'", _meta.ArgsToString("','", row.PKValue()...), compositionRows.PtrValue, row.Value))
 
 				// Если типы можно присваивать
-				//if reflect.TypeOf(rowsRefPtrValue.Interface()).AssignableTo(compositionField.ReflectType()) {
+				//if reflect.TypeOf(compositionRowsPtrRV.Interface()).AssignableTo(compositionField.ReflectType()) {
 				if reflect.TypeOf(compositionRows.PtrValue).AssignableTo(compositionField.ReflectType()) {
 
 					_log.Debug("Reference Composition - Entity FOUND: requestID, entityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 					//// найдем значение поля, в которое поместить структуру
-					//compositionFieldValue, err = row.FieldValue(compositionField)
+					//compositionFieldRV, err = row.FieldReflectValue(compositionField)
 					//if err != nil {
 					//	return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Composition field='%s' value by in index", entity.Name, compositionField.Name))
 					//}
 
-					compositionFieldValue.Set(rowsRefPtrValue)                  // Встроим ссылку на slice в структуру
-					row.SetCompositionUnsafe(compositionField, compositionRows) // Сохранить объект как reference на поле
+					compositionFieldRV.Set(compositionRowsPtrRV) // Встроим ссылку на slice в структуру
+					// Сохранить объект как reference на поле
+					if err = row.SetCompositionUnsafe(compositionField, compositionRows); err != nil {
+						return err
+					}
+					//row.SetCompositionUnsafe(compositionField, compositionRows) // Сохранить объект как reference на поле
 
 					//{ // Добавить себя в реверсивную ссылку Composition-Association
 					//	if toReference := reference.ToReference(); toReference != nil {
@@ -283,7 +287,7 @@ func (s *Service) processComposition(ctx context.Context, requestID uint64, txEx
 					//				for _, rowComposition := range compositionRows.Objects {
 					//
 					//					// найдем значение поля, в которое поместить структуру
-					//					associationFieldValue, err := rowComposition.FieldValue(associationField)
+					//					associationFieldValue, err := rowComposition.FieldReflectValue(associationField)
 					//					if err != nil {
 					//						return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition ='%s' - FromEntityName '%s', ToReference '%s' ERROR get Association field='%s' value by in index", entity.Name, reference.Name, toEntity.Name, toReference.Name, associationField.Name))
 					//					}
@@ -301,11 +305,11 @@ func (s *Service) processComposition(ctx context.Context, requestID uint64, txEx
 					//	}
 					//} // Добавить себя в реверсивную ссылку Composition-Association
 
-					//_log.Info(fmt.Sprintf("POST compositionFieldValue.Set: \n'%s', \n'%+v', \n'%+v'", _meta.ArgsToString("','", row.PKValue()...), compositionRows.PtrValue, compositionRows.Value))
-					_log.Info(fmt.Sprintf("POST compositionFieldValue.Set: \n'%s', \n'%+v', \n'%+v'", _meta.ArgsToString("','", row.PKValue()...), compositionRows.PtrValue, row.Value))
+					//_log.Info(fmt.Sprintf("POST compositionFieldRV.Set: \n'%s', \n'%+v', \n'%+v'", _meta.ArgsToString("','", row.PKValue()...), compositionRows.PtrValue, compositionRows.Value))
+					_log.Info(fmt.Sprintf("POST compositionFieldRV.Set: \n'%s', \n'%+v', \n'%+v'", _meta.ArgsToString("','", row.PKValue()...), compositionRows.PtrValue, row.Value))
 
 				} else {
-					return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' incompatible Struct type CompositionField='%s' CompositionFieldType='%s', rowRefPtrType='%s'", entity.Name, compositionField.Name, compositionField.ReflectType().String(), reflect.TypeOf(rowsRefPtrValue.Interface()).String())).PrintfError()
+					return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' incompatible Struct type CompositionField='%s' CompositionFieldType='%s', compositionRowsType='%s'", entity.Name, compositionField.Name, compositionField.ReflectType().String(), reflect.TypeOf(compositionRows.PtrValue).String())).PrintfError()
 				}
 			} else {
 				_log.Debug("Reference Composition - Entity NOT FOUND: requestID, entityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields, keyArgs", requestID, entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString(), keyArgs)

@@ -8,7 +8,7 @@ import (
 	_err "github.com/romapres2010/meta_api/pkg/common/error"
 )
 
-type ObjectMap map[string]*Object
+type ObjectReferenceMap map[*Reference]*Object
 
 type Objects []*Object
 
@@ -22,9 +22,9 @@ type Object struct {
 	StructType   reflect.Type  // тип struct или slice с данными // TODO - отказаться для экономии памяти
 	IsSlice      bool          // признак, что объект является slice
 
-	Objects        Objects   // для slice содержит массив объектов
-	AssociationMap ObjectMap // ассоциации, повешенные на поля
-	CompositionMap ObjectMap // композиции, повешенные на поля
+	Objects        Objects            // для slice содержит массив объектов
+	AssociationMap ObjectReferenceMap // ассоциации, повешенные на поля
+	CompositionMap ObjectReferenceMap // композиции, повешенные на поля
 
 	cacheInvalid bool         // один объект может кешироваться с разными ключами - признак используется для инвалидации значения в кэше
 	mx           sync.RWMutex // блокировка объекта - используется для целостности по чтению из кэша и для инвалидации данных
@@ -44,14 +44,41 @@ func newObject(entity *Entity, fields FieldsMap, value interface{}, reflectValue
 	}
 
 	//if len(entity.associationMap) > 0 {
-	//	o.associationMap = make(ObjectMap, len(entity.associationMap))
+	//	o.associationMap = make(ObjectReferenceMap, len(entity.associationMap))
 	//}
 	//
 	//if len(entity.compositionMap) > 0 {
-	//	o.compositionMap = make(ObjectMap, len(entity.compositionMap))
+	//	o.compositionMap = make(ObjectReferenceMap, len(entity.compositionMap))
 	//}
 
 	return o
+}
+
+func (o *Object) NewFromPtrValue(ptrValue *interface{}, isSlice bool) *Object {
+	if o != nil && ptrValue != nil && o.Entity != nil {
+		out := &Object{
+			//Key:        key,
+			Entity:       o.Entity,
+			StructType:   o.StructType,
+			Fields:       o.Fields,
+			Value:        *ptrValue,
+			PtrValue:     ptrValue,
+			ReflectValue: reflect.ValueOf(*ptrValue),
+			cacheInvalid: false,
+			IsSlice:      isSlice,
+		}
+
+		//if len(o.Entity.associationMap) > 0 {
+		//	out.associationMap = make(ObjectReferenceMap, len(o.Entity.associationMap))
+		//}
+		//
+		//if len(o.Entity.compositionMap) > 0 {
+		//	out.compositionMap = make(ObjectReferenceMap, len(o.Entity.compositionMap))
+		//}
+		return out
+	}
+	_err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && ptrValue != nil {}", []interface{}{o, ptrValue}).PrintfError()
+	return nil
 }
 
 func (o *Object) NewFromValue(value interface{}, isSlice bool) *Object {
@@ -69,11 +96,11 @@ func (o *Object) NewFromValue(value interface{}, isSlice bool) *Object {
 		}
 
 		//if len(o.Entity.associationMap) > 0 {
-		//	out.associationMap = make(ObjectMap, len(o.Entity.associationMap))
+		//	out.associationMap = make(ObjectReferenceMap, len(o.Entity.associationMap))
 		//}
 		//
 		//if len(o.Entity.compositionMap) > 0 {
-		//	out.compositionMap = make(ObjectMap, len(o.Entity.compositionMap))
+		//	out.compositionMap = make(ObjectReferenceMap, len(o.Entity.compositionMap))
 		//}
 		return out
 	}
@@ -97,11 +124,11 @@ func (o *Object) NewFromReflectValue(reflectValue reflect.Value, isSlice bool) *
 		}
 
 		//if len(o.Entity.associationMap) > 0 {
-		//	out.associationMap = make(ObjectMap, len(o.Entity.associationMap))
+		//	out.associationMap = make(ObjectReferenceMap, len(o.Entity.associationMap))
 		//}
 		//
 		//if len(o.Entity.compositionMap) > 0 {
-		//	out.compositionMap = make(ObjectMap, len(o.Entity.compositionMap))
+		//	out.compositionMap = make(ObjectReferenceMap, len(o.Entity.compositionMap))
 		//}
 		return out
 	}
@@ -122,7 +149,7 @@ func (o *Object) PKValue() []interface{} {
 	return nil
 }
 
-func (o *Object) FieldValue(field *Field) (value reflect.Value, err error) {
+func (o *Object) FieldReflectValue(field *Field) (value reflect.Value, err error) {
 	if o != nil && o.Entity != nil {
 		return o.Entity.FieldValue(field, o)
 	}
@@ -179,14 +206,14 @@ func (o *Object) Copy(copyAssociation bool, copyComposition bool) *Object {
 		}
 
 		if copyAssociation && len(o.Entity.associationMap) > 0 {
-			out.AssociationMap = make(ObjectMap, len(o.Entity.associationMap))
+			out.AssociationMap = make(ObjectReferenceMap, len(o.AssociationMap))
 			for key, object := range o.AssociationMap {
 				out.AssociationMap[key] = object
 			}
 		}
 
 		if copyComposition && len(o.Entity.compositionMap) > 0 {
-			out.CompositionMap = make(ObjectMap, len(o.Entity.compositionMap))
+			out.CompositionMap = make(ObjectReferenceMap, len(o.CompositionMap))
 			for key, object := range o.CompositionMap {
 				out.CompositionMap[key] = object
 			}
@@ -198,28 +225,38 @@ func (o *Object) Copy(copyAssociation bool, copyComposition bool) *Object {
 	return nil
 }
 
+func (o *Object) ClearObjects() {
+	if o != nil {
+		o.Objects = make(Objects, 0)
+	}
+}
+
 func (o *Object) AppendObject(obj *Object) {
 	if o != nil && obj != nil {
 		o.Objects = append(o.Objects, obj)
 	}
 }
 
-func (o *Object) SetAssociationUnsafe(field *Field, obj *Object) {
-	if o != nil && field != nil && obj != nil {
+func (o *Object) SetAssociationUnsafe(field *Field, obj *Object) error {
+	if o != nil && field != nil && obj != nil && field.reference != nil {
 		if o.AssociationMap == nil { // Создадим при первом использовании
-			o.AssociationMap = make(ObjectMap, len(o.Entity.associationMap))
+			o.AssociationMap = make(ObjectReferenceMap, len(o.Entity.associationMap))
 		}
-		o.AssociationMap[field.Name] = obj
+		o.AssociationMap[field.reference] = obj
+		return nil
 	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && field != nil && obj != nil && field.reference != nil {}", []interface{}{o, field, obj}).PrintfError()
 }
 
-func (o *Object) SetCompositionUnsafe(field *Field, obj *Object) {
-	if o != nil && field != nil && obj != nil {
+func (o *Object) SetCompositionUnsafe(field *Field, obj *Object) error {
+	if o != nil && field != nil && obj != nil && field.reference != nil {
 		if o.CompositionMap == nil { // Создадим при первом использовании
-			o.CompositionMap = make(ObjectMap, len(o.Entity.compositionMap))
+			o.CompositionMap = make(ObjectReferenceMap, len(o.Entity.compositionMap))
 		}
-		o.CompositionMap[field.Name] = obj
+		o.CompositionMap[field.reference] = obj
+		return nil
 	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && field != nil && obj != nil && field.reference != nil {}", []interface{}{o, field, obj}).PrintfError()
 }
 
 func (o *Object) Lock() {

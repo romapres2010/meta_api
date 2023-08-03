@@ -120,9 +120,9 @@ func (s *Service) processPost(requestID uint64, entity *_meta.Entity, objectIn *
 			}
 
 			// Обработать Association
-			for _, row := range rowObject.AssociationMap {
+			for _, associationRow := range rowObject.AssociationMap {
 				localErrors := _err.Errors{}
-				if err = s.processPost(requestID, row.Entity, objectIn, row, embedError, validate, outTrace, action, mess, &localErrors); err != nil {
+				if err = s.processPost(requestID, associationRow.Entity, objectIn, associationRow, embedError, validate, outTrace, action, mess, &localErrors); err != nil {
 					errors.Append(requestID, err)
 				} else {
 					if !embedError { // Не встраиваем ошибки в тело данных
@@ -132,21 +132,29 @@ func (s *Service) processPost(requestID uint64, entity *_meta.Entity, objectIn *
 			}
 
 			// Обработать Composition
-			for _, sliceObject := range rowObject.CompositionMap {
+			for composition, compositionRows := range rowObject.CompositionMap {
 				localErrors := _err.Errors{}
-				if err = s.processPost(requestID, sliceObject.Entity, objectIn, sliceObject, embedError, validate, outTrace, action, mess, &localErrors); err != nil {
+				if err = s.processPost(requestID, compositionRows.Entity, objectIn, compositionRows, embedError, validate, outTrace, action, mess, &localErrors); err != nil {
 					errors.Append(requestID, err)
 				} else {
 					if !embedError { // Не встраиваем ошибки в тело данных
 						errors.AppendErrors(requestID, localErrors)
 					}
 				}
+
+				// Фильтрация Composition
+				if compositionRowsOut, err := s.processCompositionFiltering(requestID, entity, nil, rowObject, compositionRows, composition, action, mess); err != nil {
+					errors.Append(requestID, err)
+				} else {
+					// Переопределим текущую композицию после фильтрации
+					rowObject.CompositionMap[composition] = compositionRowsOut
+				}
 			}
 
-			// Вычисления на уровне сущности
-			if err = s.processEntityExpressions(requestID, entity, nil, rowObject, action, mess); err != nil {
-				errors.Append(requestID, err)
-			}
+			//// Вычисления на уровне сущности
+			//if err = s.processEntityExpressions(requestID, entity, nil, rowObject, action, mess); err != nil {
+			//	errors.Append(requestID, err)
+			//}
 
 			// Встроить ошибку
 			if len(*errors) > 0 || mess.HasAnyError() {

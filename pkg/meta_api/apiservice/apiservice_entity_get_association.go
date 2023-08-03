@@ -122,7 +122,7 @@ func (s *Service) processGetAssociation(ctx context.Context, requestID uint64, t
 			}
 
 			// найдем значение поля, в которое поместить структуру
-			associationFieldValue, err := row.FieldValue(associationField)
+			associationFieldRV, err := row.FieldReflectValue(associationField)
 			if err != nil {
 				return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Association field='%s' value by in index", entity.Name, associationField.Name))
 			}
@@ -142,9 +142,11 @@ func (s *Service) processGetAssociation(ctx context.Context, requestID uint64, t
 				if reflect.TypeOf(rowRefPtrValue.Interface()).AssignableTo(associationField.ReflectType()) {
 					_log.Debug("Reference Association - Entity FOUND: requestID, entityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
-					associationFieldValue.Set(rowRefPtrValue)
-					row.SetAssociationUnsafe(associationField, associationRow) // Сохранить объект как reference на поле
-
+					associationFieldRV.Set(rowRefPtrValue)
+					// Сохранить объект как reference на поле
+					if err = row.SetAssociationUnsafe(associationField, associationRow); err != nil {
+						return err
+					}
 				} else {
 					return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' incompatible Struct type AssociationField='%s' AssociationFieldType='%s', rowRefPtrType='%s'", entity.Name, associationField.Name, associationField.ReflectType().String(), reflect.TypeOf(rowRefPtrValue.Interface()).String())).PrintfError()
 				}

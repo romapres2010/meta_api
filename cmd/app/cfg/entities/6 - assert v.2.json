@@ -198,7 +198,7 @@
                     "name": "Filter Child Assert",
                     "type": "Filter",
                     "action": "POST_GET",
-                    "code": "filter(Children, {.Code in ['ФТ', 'ФП']})",
+                    "code": "filter(Children, {.Code in ['ФТ', 'ИТД']})",
                     "fields": [
                         "Children"
                     ]

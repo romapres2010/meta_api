@@ -24,7 +24,7 @@ func (entity *Entity) FieldValue(field *Field, row *Object) (value reflect.Value
 		// Функция восстановления после паники в reflect
 		defer func() {
 			if r := recover(); r != nil {
-				err = _recover.GetRecoverError(r, _err.ERR_UNDEFINED_ID, "FieldValue", entity.Name)
+				err = _recover.GetRecoverError(r, _err.ERR_UNDEFINED_ID, "FieldReflectValue", entity.Name)
 			}
 		}()
 
@@ -352,7 +352,7 @@ func (entity *Entity) SetErrorValue(row *Object, errors *_err.Errors) (err error
 //			// TODO - вынести в общий блок
 //			if entity.mxField != nil {
 //				// Определим поле с MX
-//				if valueMx, err := entity.FieldValue(entity.mxField, row); err != nil {
+//				if valueMx, err := entity.FieldReflectValue(entity.mxField, row); err != nil {
 //					return true, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - ERROR get field '%s' value by in index", entity.Name, entity.mxField.Name)).PrintfError()
 //				} else {
 //					valueMx.Addr().MethodByName("RLock").Call(nil)
@@ -363,7 +363,7 @@ func (entity *Entity) SetErrorValue(row *Object, errors *_err.Errors) (err error
 //			}
 //			// TODO - вынести в общий блок
 //
-//			if value, err := entity.FieldValue(entity.cacheInvalidField, row); err != nil {
+//			if value, err := entity.FieldReflectValue(entity.cacheInvalidField, row); err != nil {
 //				return true, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - ERROR get field '%s' value by in index", entity.Name, entity.cacheInvalidField.Name)).PrintfError()
 //			} else {
 //				return value.Bool(), nil
@@ -394,7 +394,7 @@ func (entity *Entity) SetErrorValue(row *Object, errors *_err.Errors) (err error
 //			// Заблокировать значение на время изменения
 //			if entity.mxField != nil {
 //				// Определим поле с MX
-//				if valueMx, err := entity.FieldValue(entity.mxField, row); err != nil {
+//				if valueMx, err := entity.FieldReflectValue(entity.mxField, row); err != nil {
 //					return _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - ERROR get field '%s' value by in index", entity.Name, entity.mxField.Name)).PrintfError()
 //				} else {
 //					valueMx.Addr().MethodByName("Lock").Call(nil)
@@ -405,7 +405,7 @@ func (entity *Entity) SetErrorValue(row *Object, errors *_err.Errors) (err error
 //			} // Заблокировать значение на время изменения
 //			// TODO - вынести в общий блок
 //
-//			if value, err := entity.FieldValue(entity.cacheInvalidField, row); err != nil {
+//			if value, err := entity.FieldReflectValue(entity.cacheInvalidField, row); err != nil {
 //				return _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - ERROR get field '%s' value by in index", entity.Name, entity.cacheInvalidField.Name)).PrintfError()
 //			} else {
 //				value.SetBool(invalid)

@@ -39,13 +39,13 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, txExt
 		_log.Debug("Reference: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
 		// найдем значение поля, в котором хранятся входные данные, они имеют формат произвольного интерфейса
-		associationFieldValue, err := row.FieldValue(associationField)
+		associationFieldRV, err := row.FieldReflectValue(associationField)
 		if err != nil {
 			return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Association field='%s' value by in index", entity.Name, associationField.Name))
 		}
 
 		// Проверим, что есть данные для копирования
-		if associationFieldValue.IsValid() && !associationFieldValue.IsZero() {
+		if associationFieldRV.IsValid() && !associationFieldRV.IsZero() {
 
 			// Найдем ссылочную сущность и обработаем параметры запроса
 			if options, err = s.parseQueryOptionsReference(ctx, requestID, toEntity, associationField, queryOptions); err != nil {
@@ -65,7 +65,7 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, txExt
 			}
 
 			// Скопируем только те поля, которые нужные в ответе
-			if err = toEntity.CopyMapToStruct(reflect.Indirect(reflect.Indirect(associationFieldValue)).Interface(), associationRow, options.Fields); err != nil {
+			if err = toEntity.CopyMapToStruct(reflect.Indirect(reflect.Indirect(associationFieldRV)).Interface(), associationRow, options.Fields); err != nil {
 				// Если ошибки встраиваем
 				if embedError && associationRow != nil {
 					localErrors := _err.Errors{}
@@ -163,13 +163,13 @@ func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64
 			}
 
 			// Найдем значение поля, которое содержит не разобранные данные, в него же поместим структуру
-			associationFieldValue, err := row.FieldValue(associationField)
+			associationFieldRV, err := row.FieldReflectValue(associationField)
 			if err != nil {
 				return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Association field='%s' value by in index", entity.Name, associationField.Name))
 			}
 
 			// Если исходных данных нет, то пробросим
-			if !(associationFieldValue.IsValid() && !associationFieldValue.IsZero()) {
+			if !(associationFieldRV.IsValid() && !associationFieldRV.IsZero()) {
 				continue
 			}
 
@@ -188,9 +188,12 @@ func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64
 				if reflect.TypeOf(associationRow.PtrValue).AssignableTo(associationField.ReflectType()) {
 					_log.Debug("Reference Association - Entity FOUND: requestID, entityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
-					associationFieldValue.Set(rowRefPtrValue)
-					row.SetAssociationUnsafe(associationField, associationRow) // Сохранить объект как reference на поле
-
+					associationFieldRV.Set(rowRefPtrValue)
+					// Сохранить объект как reference на поле
+					if err = row.SetAssociationUnsafe(associationField, associationRow); err != nil {
+						return err
+					}
+					//row.SetAssociationUnsafe(associationField, associationRow) // Сохранить объект как reference на поле
 				} else {
 					return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' incompatible Struct type AssociationField='%s' AssociationFieldType='%s', rowRefPtrType='%s'", entity.Name, associationField.Name, associationField.ReflectType().String(), reflect.TypeOf(rowRefPtrValue.Interface()).String())).PrintfError()
 				}
