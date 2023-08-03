@@ -236,33 +236,22 @@ func (ex *Expr) Filter(externalId uint64, row *Object) (output interface{}, err 
 
 		env := make(map[string]interface{})
 
-		//_log.Info(fmt.Sprintf("Filter 1: \n'%+v', \n'%+v'", row.PtrValue, row.Value))
-
 		// Сформируем набор значений полей для вычисления
 		for _, exprField := range ex.fields {
 			if exprFieldRV, err := row.FieldReflectValue(exprField); err != nil {
 				return nil, err
 			} else {
 
-				// exprFieldRV хранит *interface{}, в котором хранится *[]struct
 				if exprFieldRV.IsValid() && !exprFieldRV.IsZero() {
 
 					exprFieldValueIndirect := reflect.Indirect(exprFieldRV) // interface{}
 
 					if exprFieldValueIndirect.IsValid() && !exprFieldValueIndirect.IsZero() {
-						//_log.Info(fmt.Sprintf("Filter 2: \n'%+v', \n'%+v', \n'%+v', \n'%+v', \n'%+v'", exprFieldRV.Type(), exprFieldValueIndirect.Type(), exprFieldRV.Interface(), exprFieldValueIndirect.Interface(), reflect.Indirect(exprFieldValueIndirect).Interface()))
 						exprSliceRV := reflect.Indirect(reflect.ValueOf(exprFieldValueIndirect.Interface())) // []struct
 
 						if exprSliceRV.IsValid() && !exprSliceRV.IsZero() {
-							//_log.Info(fmt.Sprintf("Filter 3: \n'%+v', \n'%+v'", exprSliceRV.Type(), exprSliceRV.Interface()))
 							env[exprField.GetTag("expr", true)] = exprSliceRV.Interface() // []struct
 						}
-						//for i := 0; i < exprSliceRV.Len(); i++ {
-						//	//rowInterface := reflect.ValueOf(exprSliceRV.Index(i).Addr()).Interface()
-						//	rowInterface := exprSliceRV.Index(i).Addr().Interface()
-						//	//_log.Info(fmt.Sprintf("Filter 4: \n%T, \n%p, \n%v", rowInterface, rowInterface, rowInterface))
-						//	_log.Info(fmt.Sprintf("Filter 4: \n%p, \n%v", rowInterface, rowInterface))
-						//}
 					}
 				}
 			}
@@ -275,16 +264,9 @@ func (ex *Expr) Filter(externalId uint64, row *Object) (output interface{}, err 
 				return nil, err
 			}
 
-			//_log.Info(fmt.Sprintf("Filter 5: \n'%+v', \n'%+v'", reflect.TypeOf(output), output))
-
 			if output == nil {
 				return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' Expression ['%s'] - empty filter result, fields ['%s'], values ['%s']", ex.entity.Name, ex.Name, strings.Join(ex.FieldsName, "','"), ArgsMapToStrings("','", env)))
 			}
-
-			//// Установим поле по результатам расчета
-			//if err = ex.entity.SetFieldValue(ex.field, row, reflect.ValueOf(output)); err != nil {
-			//    return nil, err
-			//}
 
 			return output, nil
 		}
