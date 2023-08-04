@@ -109,7 +109,8 @@ func (s *Service) processCompositionFiltering(requestID uint64, entity *_meta.En
 				if filteredRows, err := expr.Filter(requestID, row); err != nil {
 					mess.AddTypedMessageErr(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, err, entity.Name, "", expr.Name)
 				} else {
-					_log.Debug("Success filter: entityName, exprName, action, filteredRows", entity.Name, expr.Name, action, filteredRows)
+					//_log.Debug("Success filter: entityName, exprName, action, filteredRows", entity.Name, expr.Name, action, filteredRows)
+					_log.Debug("Success filter: entityName, exprName, action", entity.Name, expr.Name, action)
 
 					if filteredRows != nil {
 

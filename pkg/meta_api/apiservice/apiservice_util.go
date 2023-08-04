@@ -12,12 +12,41 @@ import (
 	storage "github.com/romapres2010/meta_api/pkg/meta_api/storageservice"
 )
 
-type Options struct {
+// ProcessOptions опции расчета
+type ProcessOptions struct {
+	TxExternalId uint64 // [tx] идентификатор внешней транзакции
+	SkipCache    bool   // [skip_cache] принудительно считать из внешнего источника
+	UseCache     bool   // [use_cache] принудительно использовать кеширование - имеет приоритет над skip_cache
+	EmbedError   bool   // [embed_error] встраивать отдельные типы некритичных ошибок в текст ответа
+	Validate     bool   // [validate] проверка данных
+	OutTrace     bool   // [out_trace] вывод трассировки
+	MultiRow     bool   // [multi_row] признак многострочной обработки
+	Filter       bool   // [filter] признак динамической фильтрации
+}
+
+func (qopt *QueryOptionsParse) newProcessOptions() *ProcessOptions {
+	if qopt != nil {
+		popt := ProcessOptions{}
+
+		popt.TxExternalId = qopt.TxExternalId
+		popt.UseCache = qopt.UseCache
+		popt.EmbedError = qopt.EmbedError
+		popt.Validate = qopt.Validate
+		popt.OutTrace = qopt.OutTrace
+		popt.MultiRow = qopt.MultiRow
+		popt.Filter = qopt.Filter
+
+		return &popt
+	}
+	return nil
+}
+
+type QueryOptionsParse struct {
+	QueryOptions     storage.QueryOptions // опции переданные через запрос
 	Entity           *_meta.Entity        // Обрабатываемая сущность
 	FromEntity       *_meta.Entity        // Сущность из которой конвертировать
 	Fields           _meta.FieldsMap      // Ограничение на обрабатываемые поля
 	FromEntityName   string               // Имя входной сущности
-	QueryOptions     storage.QueryOptions // опции переданные через запрос
 	UseCache         bool                 // принудительно считать из внешнего источника
 	EmbedError       bool                 // встраивать отдельные типы некритичных ошибок в текст ответа
 	Validate         bool                 // проверка данных
@@ -29,9 +58,10 @@ type Options struct {
 	OutFormat        string               // формат вывода результата 'json', 'yaml', 'xml', 'xsl'
 	OutTrace         bool                 // вывод трассировки
 	MultiRow         bool                 // признак многострочной обработки
+	Filter           bool                 // признак динамической фильтрации
 }
 
-func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entityName string, inFormat string, queryOptions storage.QueryOptions) (options *Options, err error) {
+func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entityName string, inFormat string, queryOptions storage.QueryOptions) (qopt *QueryOptionsParse, popt *ProcessOptions, err error) {
 	if s != nil && s.storageMap != nil && entityName != "" && queryOptions != nil {
 
 		var (
@@ -50,21 +80,21 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entit
 			fromEntityOption  = queryOptions[s.cfg.QueryOption.FromEntity]       // имя входной сущности
 		)
 
-		options = &Options{}
-		options.QueryOptions = queryOptions
+		qopt = &QueryOptionsParse{}
+		qopt.QueryOptions = queryOptions
 
 		_log.Debug("START: requestID, entityName", requestID, entityName)
 
-		if options.Entity = s.getEntityUnsafe(entityName); options.Entity == nil {
-			return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity with name '%s' does not exists", entityName)).PrintfError()
+		if qopt.Entity = s.getEntityUnsafe(entityName); qopt.Entity == nil {
+			return nil, nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity with name '%s' does not exists", entityName)).PrintfError()
 		}
 
 		if fromEntityOption != "" {
 
-			options.FromEntityName = fromEntityOption
+			qopt.FromEntityName = fromEntityOption
 
-			if options.FromEntity = s.getEntityUnsafe(fromEntityOption); options.Entity == nil {
-				return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - '%s'='%s' does not exists", entityName, s.cfg.QueryOption.FromEntity, fromEntityOption)).PrintfError()
+			if qopt.FromEntity = s.getEntityUnsafe(fromEntityOption); qopt.Entity == nil {
+				return nil, nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - '%s'='%s' does not exists", entityName, s.cfg.QueryOption.FromEntity, fromEntityOption)).PrintfError()
 			}
 		}
 
@@ -76,9 +106,9 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entit
 
 			switch nameFormatOption {
 			case "json", "xml", "yaml", "xls", "name":
-				options.NameFormat = nameFormatOption
+				qopt.NameFormat = nameFormatOption
 			default:
-				return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, fmt.Sprintf("Allowed only query parameter '%s'='json', 'yaml', 'xml', 'xsl', 'name'", s.cfg.QueryOption.NameFormat)).PrintfError()
+				return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, fmt.Sprintf("Allowed only query parameter '%s'='json', 'yaml', 'xml', 'xsl', 'name'", s.cfg.QueryOption.NameFormat)).PrintfError()
 			}
 		} // формат в котором заданы поля
 
@@ -90,43 +120,43 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entit
 
 			switch outFormatOption {
 			case "json", "xml", "yaml", "xls":
-				options.OutFormat = outFormatOption
+				qopt.OutFormat = outFormatOption
 			default:
-				return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, fmt.Sprintf("Allowed only query parameter '%s'='json', 'yaml', 'xml', 'xsl'", s.cfg.QueryOption.OutFormat)).PrintfError()
+				return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, fmt.Sprintf("Allowed only query parameter '%s'='json', 'yaml', 'xml', 'xsl'", s.cfg.QueryOption.OutFormat)).PrintfError()
 			}
 		} // формат вывода результата
 
 		// Кеширование может быть запрещено на уровне отдельного запроса или для сущности в целом, принудительно включение кеширование для отдельного запроса имеет приоритет
-		options.UseCache = !(skipCacheOption == "true" || options.Entity.SkipCache) || useCacheOption == "true"
+		qopt.UseCache = !(skipCacheOption == "true" || qopt.Entity.SkipCache) || useCacheOption == "true"
 
-		options.IgnoreExtraField = ignoreExtraField == "true"
+		qopt.IgnoreExtraField = ignoreExtraField == "true"
 
-		options.EmbedError = embedErrorOption == "true"
+		qopt.EmbedError = embedErrorOption == "true"
 
-		options.MultiRow = multiRowOption == "true"
+		qopt.MultiRow = multiRowOption == "true"
 
-		options.OutTrace = outTraceOption == "true"
+		qopt.OutTrace = outTraceOption == "true"
 
-		options.Validate = validateOption == "true" // валидация по умолчанию выключена
+		qopt.Validate = validateOption == "true" // валидация по умолчанию выключена
 
 		// сколько уровней вверх по FK
 		if cascadeUpOption != "" {
-			if options.CascadeUp, err = strconv.Atoi(cascadeUpOption); err != nil {
-				return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Query parameter '%s' is incorrect integer '%s'", s.cfg.QueryOption.CascadeUp, cascadeUpOption))
+			if qopt.CascadeUp, err = strconv.Atoi(cascadeUpOption); err != nil {
+				return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Query parameter '%s' is incorrect integer '%s'", s.cfg.QueryOption.CascadeUp, cascadeUpOption))
 			}
 		}
 
 		// сколько уровней вниз по FK
 		if cascadeDownOption != "" {
-			if options.CascadeDown, err = strconv.Atoi(cascadeDownOption); err != nil {
-				return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Query parameter '%s' is incorrect integer '%s'", s.cfg.QueryOption.CascadeDown, cascadeDownOption))
+			if qopt.CascadeDown, err = strconv.Atoi(cascadeDownOption); err != nil {
+				return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Query parameter '%s' is incorrect integer '%s'", s.cfg.QueryOption.CascadeDown, cascadeDownOption))
 			}
 		}
 
 		// идентификатор внешней транзакции
 		if txExternalOption != "" {
-			if options.TxExternalId, err = strconv.ParseUint(txExternalOption, 10, 64); err != nil {
-				return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Query parameter '%s' is incorrect uinteger '%s'", s.cfg.QueryOption.TxExternal, txExternalOption))
+			if qopt.TxExternalId, err = strconv.ParseUint(txExternalOption, 10, 64); err != nil {
+				return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Query parameter '%s' is incorrect uinteger '%s'", s.cfg.QueryOption.TxExternal, txExternalOption))
 			}
 		}
 
@@ -140,7 +170,7 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entit
 					outFields = strings.Split(fieldsOption, ",")
 				} else {
 					// Если пусто, то будут выбраны поля PK
-					outFields = options.Entity.PKFieldsName() // Только поля первичного ключа
+					outFields = qopt.Entity.PKFieldsName() // Только поля первичного ключа
 				}
 			} else {
 				// Если нет квалификатора [fields], то все поля без ограничений
@@ -148,19 +178,19 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entit
 			}
 
 			// Если нет квалификатора [fields], то все поля без ограничений
-			if options.Fields, err = s.constructFieldsMap(requestID, options.Entity, outFields, options.NameFormat, options.IgnoreExtraField, false); err != nil {
-				return nil, err
+			if qopt.Fields, err = s.constructFieldsMap(requestID, qopt.Entity, outFields, qopt.NameFormat, qopt.IgnoreExtraField, false); err != nil {
+				return nil, nil, err
 			}
 
 		} // Сформируем ограничение на поля
 
-		return options, nil
+		return qopt, qopt.newProcessOptions(), nil
 	}
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entityName != '' && queryOptions != nil {}", []interface{}{s, entityName, queryOptions}).PrintfError()
+	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entityName != '' && queryOptions != nil {}", []interface{}{s, entityName, queryOptions}).PrintfError()
 }
 
 // parseQueryOptionsReference - сформировать опции запроса для каскадного вызова
-func (s *Service) parseQueryOptionsReference(ctx context.Context, requestID uint64, entity *_meta.Entity, referenceField *_meta.Field, queryOptionsIn map[string]string) (options *Options, err error) {
+func (s *Service) parseQueryOptionsReference(ctx context.Context, requestID uint64, entity *_meta.Entity, referenceField *_meta.Field, queryOptionsIn map[string]string) (qopt *QueryOptionsParse, popt *ProcessOptions, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && queryOptionsIn != nil && referenceField != nil && referenceField.Reference() != nil {
 
 		var (
@@ -172,15 +202,15 @@ func (s *Service) parseQueryOptionsReference(ctx context.Context, requestID uint
 			delimiter        = s.cfg.QueryOption.Delimiter
 		)
 
-		options = &Options{}
-		options.Entity = entity
-		options.QueryOptions = queryOptionsOut
-		options.IgnoreExtraField = ignoreExtraField != "true"
+		qopt = &QueryOptionsParse{}
+		qopt.Entity = entity
+		qopt.QueryOptions = queryOptionsOut
+		qopt.IgnoreExtraField = ignoreExtraField != "true"
 
 		_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
 		if referenceField.Reference().ToEntity() != entity {
-			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if referenceField.Reference().toEntity != entity {}", []interface{}{referenceField.Reference().ToEntity(), entity})
+			return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if referenceField.Reference().toEntity != entity {}", []interface{}{referenceField.Reference().ToEntity(), entity})
 		}
 
 		// Если не задано, то формат берем из запроса, иначе "name"
@@ -188,7 +218,7 @@ func (s *Service) parseQueryOptionsReference(ctx context.Context, requestID uint
 			// по умолчанию в именах полей
 			nameFormatOption = "name"
 		}
-		options.NameFormat = nameFormatOption
+		qopt.NameFormat = nameFormatOption
 
 		{ // [db_order] для вложенной сущности
 			if orderOption != "" {
@@ -196,8 +226,8 @@ func (s *Service) parseQueryOptionsReference(ctx context.Context, requestID uint
 				var orderRefFields []string
 				for _, orderField := range orderFields {
 					// Если наша сущность присутствует, то скопируем сортировку для под запроса
-					if strings.HasPrefix(orderField, referenceField.GetTagName(options.NameFormat, true)+".") {
-						fieldName := strings.TrimPrefix(orderField, referenceField.GetTagName(options.NameFormat, true)+".")
+					if strings.HasPrefix(orderField, referenceField.GetTagName(qopt.NameFormat, true)+".") {
+						fieldName := strings.TrimPrefix(orderField, referenceField.GetTagName(qopt.NameFormat, true)+".")
 						orderRefFields = append(orderRefFields, fieldName)
 					}
 				}
@@ -214,8 +244,8 @@ func (s *Service) parseQueryOptionsReference(ctx context.Context, requestID uint
 
 				// Если наша сущность присутствует, то скопируем поля для под запроса
 				for _, field := range fields {
-					if strings.HasPrefix(field, referenceField.GetTagName(options.NameFormat, true)+".") {
-						fieldName := strings.TrimPrefix(field, referenceField.GetTagName(options.NameFormat, true)+".")
+					if strings.HasPrefix(field, referenceField.GetTagName(qopt.NameFormat, true)+".") {
+						fieldName := strings.TrimPrefix(field, referenceField.GetTagName(qopt.NameFormat, true)+".")
 						outFields = append(outFields, fieldName)
 					}
 				}
@@ -229,15 +259,15 @@ func (s *Service) parseQueryOptionsReference(ctx context.Context, requestID uint
 						}
 					}
 				} else {
-					return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if referenceField.Reference().toKey != nil {}", []interface{}{referenceField.Reference()})
+					return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if referenceField.Reference().toKey != nil {}", []interface{}{referenceField.Reference()})
 				}
 
 				if len(outFields) > 0 {
 					queryOptionsOut[s.cfg.QueryOption.Fields] = strings.Join(outFields, ",")
 					// Подготовим map с полями, которые нужны
-					options.Fields, err = s.constructFieldsMap(requestID, options.Entity, outFields, options.NameFormat, options.IgnoreExtraField, false)
+					qopt.Fields, err = s.constructFieldsMap(requestID, qopt.Entity, outFields, qopt.NameFormat, qopt.IgnoreExtraField, false)
 					if err != nil {
-						return nil, err
+						return nil, nil, err
 					}
 				}
 			}
@@ -250,8 +280,8 @@ func (s *Service) parseQueryOptionsReference(ctx context.Context, requestID uint
 					if !strings.ContainsAny(field, delimiter) {
 
 						// Если наша сущность присутствует, то скопируем поля для под запроса
-						if strings.HasPrefix(field, referenceField.GetTagName(options.NameFormat, true)+".") {
-							fieldName := strings.TrimPrefix(field, referenceField.GetTagName(options.NameFormat, true)+".")
+						if strings.HasPrefix(field, referenceField.GetTagName(qopt.NameFormat, true)+".") {
+							fieldName := strings.TrimPrefix(field, referenceField.GetTagName(qopt.NameFormat, true)+".")
 							queryOptionsOut[fieldName] = val
 						}
 					}
@@ -259,9 +289,9 @@ func (s *Service) parseQueryOptionsReference(ctx context.Context, requestID uint
 			}
 		} // Добавим условия поиска по остальным полям для вложенной сущности
 
-		return options, nil
+		return qopt, qopt.newProcessOptions(), nil
 	}
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && queryOptionsIn != nil && referenceField != nil && referenceField.Reference() != nil {}", []interface{}{s, entity, queryOptionsIn, referenceField}).PrintfError()
+	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && queryOptionsIn != nil && referenceField != nil && referenceField.Reference() != nil {}", []interface{}{s, entity, queryOptionsIn, referenceField}).PrintfError()
 }
 
 // constructFieldsMap сформировать набор полей для ограничения возвращаемых полей

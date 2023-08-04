@@ -16,8 +16,8 @@ import (
 )
 
 // getAssociation извлечь данные в struct - FK 1:M
-func (s *Service) getAssociation(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, row *_meta.Object, associationField *_meta.Field, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, cascadeUp int, cascadeDown int) (exists bool, associationRow *_meta.Object, keyArgs []interface{}, err error) {
-	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && associationField != nil {
+func (s *Service) getAssociation(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, associationField *_meta.Field, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, cascadeUp int, cascadeDown int) (exists bool, associationRow *_meta.Object, keyArgs []interface{}, err error) {
+	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && associationField != nil && processOptions != nil {
 
 		// Функция восстановления после паники в reflect
 		defer func() {
@@ -31,8 +31,9 @@ func (s *Service) getAssociation(ctx context.Context, requestID uint64, txExtern
 
 		_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
+		var queryOptionsParseRef *QueryOptionsParse
+		var processOptionsRef *ProcessOptions
 		tic := time.Now()
-		options := &Options{}
 		reference := associationField.Reference()
 		toEntity := reference.ToEntity()
 		toKey := reference.ToKey()
@@ -40,7 +41,7 @@ func (s *Service) getAssociation(ctx context.Context, requestID uint64, txExtern
 		_log.Debug("Reference: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
 		// Найдем ссылочную сущность и обработаем параметры запроса
-		if options, err = s.parseQueryOptionsReference(ctx, requestID, toEntity, associationField, queryOptions); err != nil {
+		if queryOptionsParseRef, processOptionsRef, err = s.parseQueryOptionsReference(ctx, requestID, toEntity, associationField, queryOptions); err != nil {
 			return false, nil, nil, err
 		}
 
@@ -51,16 +52,16 @@ func (s *Service) getAssociation(ctx context.Context, requestID uint64, txExtern
 		}
 
 		// Найти в cache или считать из внешнего сервиса
-		exists, associationRow, err = s.getUnsafe(ctx, requestID, txExternalId, options.Entity, options.Fields, options.QueryOptions, useCache, embedError, validate, outTrace, keepRLock, cascadeUp, cascadeDown, toKey, keyArgs...)
+		exists, associationRow, err = s.getUnsafe(ctx, requestID, txExternalId, queryOptionsParseRef.Entity, processOptionsRef, queryOptionsParseRef.Fields, queryOptionsParseRef.QueryOptions, useCache, embedError, validate, outTrace, keepRLock, cascadeUp, cascadeDown, toKey, keyArgs...)
 		if err != nil {
-			return false, nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Association '%s', reference Entity '%s' - ERROR get", entity.Name, associationField.Name, options.Entity.Name)).PrintfError()
+			return false, nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Association '%s', reference Entity '%s' - ERROR get", entity.Name, associationField.Name, queryOptionsParseRef.Entity.Name)).PrintfError()
 		}
 
 		if exists && associationRow != nil {
 			// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
 			xmlName := associationField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
 			if err = associationRow.SetXmlNameValue(xmlName); err != nil {
-				return false, nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Association '%s', reference Entity '%s' - ERROR set XMLName", entity.Name, associationField.Name, options.Entity.Name)).PrintfError()
+				return false, nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Association '%s', reference Entity '%s' - ERROR set XMLName", entity.Name, associationField.Name, queryOptionsParseRef.Entity.Name)).PrintfError()
 			}
 		}
 
@@ -68,12 +69,12 @@ func (s *Service) getAssociation(ctx context.Context, requestID uint64, txExtern
 
 		return exists, associationRow, keyArgs, nil
 	}
-	return false, nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && associationField != nil {}", []interface{}{s, entity, row, associationField}).PrintfError()
+	return false, nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && associationField != nil && processOptions != nil {}", []interface{}{s, entity, row, associationField, processOptions}).PrintfError()
 }
 
 // processGetAssociation проверить наличие - FK M:1
-func (s *Service) processGetAssociation(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, row *_meta.Object, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
-	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity {
+func (s *Service) processGetAssociation(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
+	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && processOptions != nil {
 
 		// Функция восстановления после паники в reflect
 		defer func() {
@@ -128,7 +129,7 @@ func (s *Service) processGetAssociation(ctx context.Context, requestID uint64, t
 			}
 
 			// Найдем строку через ссылочное поле associationField
-			exists, associationRow, keyArgs, err := s.getAssociation(ctx, requestID, txExternalId, entity, row, associationField, queryOptions, useCache, embedError, validate, outTrace, keepRLock, cascadeUp, cascadeDown)
+			exists, associationRow, keyArgs, err := s.getAssociation(ctx, requestID, txExternalId, entity, processOptions, row, associationField, queryOptions, useCache, embedError, validate, outTrace, keepRLock, cascadeUp, cascadeDown)
 			if err != nil {
 				return err
 			}
@@ -173,5 +174,5 @@ func (s *Service) processGetAssociation(ctx context.Context, requestID uint64, t
 
 		return nil
 	}
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity {}", []interface{}{s, entity, row}).PrintfError()
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && processOptions != nil {}", []interface{}{s, entity, row, processOptions}).PrintfError()
 }

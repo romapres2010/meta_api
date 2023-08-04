@@ -14,9 +14,9 @@ import (
 )
 
 // processGet - обработка одной строки при считывании данных, включая валидацию
-func (s *Service) processGet(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, rowIn *_meta.Object, rowOut *_meta.Object, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, action _meta.ExprAction, cascadeUp int, cascadeDown int, mess *_mes.Messages, errors *_err.Errors) (err error) {
+func (s *Service) processGet(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, processOptions *ProcessOptions, rowIn *_meta.Object, rowOut *_meta.Object, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, action _meta.ExprAction, cascadeUp int, cascadeDown int, mess *_mes.Messages, errors *_err.Errors) (err error) {
 
-	if s != nil && entity != nil && rowOut != nil && entity == rowOut.Entity {
+	if s != nil && entity != nil && rowOut != nil && entity == rowOut.Entity && processOptions != nil {
 
 		tic := time.Now()
 		_log.Debug("START: requestID, entityName", requestID, entity.Name)
@@ -29,7 +29,7 @@ func (s *Service) processGet(ctx context.Context, requestID uint64, txExternalId
 			// Обработать FK M:1 - при отрицательном cascadeUp - обрабатываем все уровни без ограничений
 			if len(entity.AssociationMap()) > 0 && (cascadeUp > 0 || cascadeUp < 0) {
 				//  уровень уменьшаем на 1, 0 - означает только себя
-				if err = s.processGetAssociation(ctx, requestID, txExternalId, entity, rowOut, queryOptions, useCache, embedError, validate, outTrace, keepRLock, cascadeUp-1, 0, mess); err != nil {
+				if err = s.processGetAssociation(ctx, requestID, txExternalId, entity, processOptions, rowOut, queryOptions, useCache, embedError, validate, outTrace, keepRLock, cascadeUp-1, 0, mess); err != nil {
 					errors.Append(requestID, err)
 				}
 			}
@@ -37,7 +37,7 @@ func (s *Service) processGet(ctx context.Context, requestID uint64, txExternalId
 			// Обработать FK 1:M - при отрицательном cascadeDown - обрабатываем все уровни без ограничений
 			if len(entity.CompositionMap()) > 0 && (cascadeDown > 0 || cascadeDown < 0) {
 				//  уровень уменьшаем на 1, 0 - означает только себя
-				if err = s.processGetComposition(ctx, requestID, txExternalId, entity, rowOut, queryOptions, useCache, embedError, validate, outTrace, keepRLock, 0, cascadeDown-1, mess); err != nil {
+				if err = s.processGetComposition(ctx, requestID, txExternalId, entity, processOptions, rowOut, queryOptions, useCache, embedError, validate, outTrace, keepRLock, 0, cascadeDown-1, mess); err != nil {
 					errors.Append(requestID, err)
 				}
 			}
@@ -76,13 +76,12 @@ func (s *Service) processGet(ctx context.Context, requestID uint64, txExternalId
 		}
 	}
 
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil && rowOut != nil && entity == rowOut.Entity {}", []interface{}{s, entity, rowOut}).PrintfError()
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil && rowOut != nil && entity == rowOut.Entity && processOptions != nil {}", []interface{}{s, entity, rowOut, processOptions}).PrintfError()
 }
 
 // processPost - рекурсивная пост обработка, включая валидацию и вычисление полей
-func (s *Service) processPost(requestID uint64, entity *_meta.Entity, objectIn *_meta.Object, object *_meta.Object, embedError bool, validate bool, outTrace bool, action _meta.ExprAction, mess *_mes.Messages, errors *_err.Errors) (err error) {
-
-	if s != nil && entity != nil && object != nil && entity == object.Entity {
+func (s *Service) processPost(requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, objectIn *_meta.Object, object *_meta.Object, embedError bool, validate bool, outTrace bool, action _meta.ExprAction, mess *_mes.Messages, errors *_err.Errors) (err error) {
+	if s != nil && entity != nil && object != nil && entity == object.Entity && processOptions != nil {
 
 		tic := time.Now()
 
@@ -94,7 +93,7 @@ func (s *Service) processPost(requestID uint64, entity *_meta.Entity, objectIn *
 
 			for _, row := range sliceObject.Objects {
 				localErrors := _err.Errors{}
-				if err = s.processPost(requestID, row.Entity, objectIn, row, embedError, validate, outTrace, action, mess, &localErrors); err != nil {
+				if err = s.processPost(requestID, row.Entity, processOptions, objectIn, row, embedError, validate, outTrace, action, mess, &localErrors); err != nil {
 					errors.Append(requestID, err)
 				} else {
 					if !embedError { // Не встраиваем ошибки в тело данных
@@ -122,7 +121,7 @@ func (s *Service) processPost(requestID uint64, entity *_meta.Entity, objectIn *
 			// Обработать Association
 			for _, associationRow := range rowObject.AssociationMap {
 				localErrors := _err.Errors{}
-				if err = s.processPost(requestID, associationRow.Entity, objectIn, associationRow, embedError, validate, outTrace, action, mess, &localErrors); err != nil {
+				if err = s.processPost(requestID, associationRow.Entity, processOptions, objectIn, associationRow, embedError, validate, outTrace, action, mess, &localErrors); err != nil {
 					errors.Append(requestID, err)
 				} else {
 					if !embedError { // Не встраиваем ошибки в тело данных
@@ -134,7 +133,7 @@ func (s *Service) processPost(requestID uint64, entity *_meta.Entity, objectIn *
 			// Обработать Composition
 			for composition, compositionRows := range rowObject.CompositionMap {
 				localErrors := _err.Errors{}
-				if err = s.processPost(requestID, compositionRows.Entity, objectIn, compositionRows, embedError, validate, outTrace, action, mess, &localErrors); err != nil {
+				if err = s.processPost(requestID, compositionRows.Entity, processOptions, objectIn, compositionRows, embedError, validate, outTrace, action, mess, &localErrors); err != nil {
 					errors.Append(requestID, err)
 				} else {
 					if !embedError { // Не встраиваем ошибки в тело данных
@@ -181,7 +180,7 @@ func (s *Service) processPost(requestID uint64, entity *_meta.Entity, objectIn *
 		return nil
 	}
 
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil && object != nil && entity == object.Entity {}", []interface{}{s, entity, object}).PrintfError()
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil && object != nil && entity == object.Entity && processOptions != nil {}", []interface{}{s, entity, object, processOptions}).PrintfError()
 }
 
 //

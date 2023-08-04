@@ -215,7 +215,7 @@ func BenchmarkCreateMarshal(b *testing.B) {
 	b.SetBytes(200000)
 	b.SetParallelism(2)
 	//for i := 0; i < b.N; i++ {
-	//	_, _, _ = apiService.CreateMarshal(nil, CreateRowTestCase1.EntityName, []byte(CreateRowTestCase1.RowData), "json", CreateRowTestCase1.QueryOptions)
+	//	_, _, _ = apiService.CreateMarshal(nil, CreateRowTestCase1.EntityName, []byte(CreateRowTestCase1.RowData), "json", CreateRowTestCase1.QueryOptionsParse)
 	//}
 	//b.StopTimer()
 

@@ -15,8 +15,8 @@ import (
 	storage "github.com/romapres2010/meta_api/pkg/meta_api/storageservice"
 )
 
-func (s *Service) prePutComposition(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, row *_meta.Object, compositionField *_meta.Field, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, action _meta.ExprAction, cascadeUp int, cascadeDown int) (compositionRows *_meta.Object, keyArgs []interface{}, err error) {
-	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && compositionField != nil {
+func (s *Service) prePutComposition(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, compositionField *_meta.Field, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, action _meta.ExprAction, cascadeUp int, cascadeDown int) (compositionRows *_meta.Object, keyArgs []interface{}, err error) {
+	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && compositionField != nil && processOptions != nil {
 
 		// Функция восстановления после паники в reflect
 		defer func() {
@@ -31,8 +31,9 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, txExt
 		//_log.Debug("START: requestID, entityName", requestID, entity.Name)
 		_log.Info("START: requestID, entityName, PKValue()", requestID, entity.Name, _meta.ArgsToString("','", row.PKValue()...))
 
+		var queryOptionsParseRef *QueryOptionsParse
+		var processOptionsRef *ProcessOptions
 		tic := time.Now()
-		options := &Options{}
 		reference := compositionField.Reference()
 		toEntity := reference.ToEntity()
 		toKey := reference.ToKey()
@@ -53,7 +54,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, txExt
 		if compositionSliceValue.IsValid() && !compositionSliceValue.IsZero() {
 
 			// Найдем ссылочную сущность и обработаем параметры запроса
-			if options, err = s.parseQueryOptionsReference(ctx, requestID, toEntity, compositionField, queryOptions); err != nil {
+			if queryOptionsParseRef, processOptionsRef, err = s.parseQueryOptionsReference(ctx, requestID, toEntity, compositionField, queryOptions); err != nil {
 				return nil, nil, err
 			}
 
@@ -64,7 +65,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, txExt
 			}
 
 			// Создадим slice под список полей
-			if compositionRows, err = s.newSliceRestrict(requestID, toEntity, options.Fields); err != nil {
+			if compositionRows, err = s.newSliceRestrict(requestID, toEntity, queryOptionsParseRef.Fields); err != nil {
 				return nil, nil, err
 			}
 
@@ -79,7 +80,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, txExt
 				compositionRowFieldValue := compositionSliceValue.Index(i).Addr() // указатель на текущий элемент массива
 
 				// Создадим структуру под список полей
-				compositionRow, err := s.newRowRestrict(requestID, toEntity, options.Fields)
+				compositionRow, err := s.newRowRestrict(requestID, toEntity, queryOptionsParseRef.Fields)
 				if err != nil {
 					return nil, nil, err
 				}
@@ -87,7 +88,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, txExt
 				compositionRows.AppendObject(compositionRow)
 
 				// Скопируем только те поля, которые нужные в ответе
-				if err = toEntity.CopyMapToStruct(reflect.Indirect(reflect.Indirect(compositionRowFieldValue)).Interface(), compositionRow, options.Fields); err != nil {
+				if err = toEntity.CopyMapToStruct(reflect.Indirect(reflect.Indirect(compositionRowFieldValue)).Interface(), compositionRow, queryOptionsParseRef.Fields); err != nil {
 
 					// Если ошибки встраиваем
 					if embedError {
@@ -120,7 +121,8 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, txExt
 
 						mess := _mes.Messages{}
 						localErrors := _err.Errors{}
-						if err = s.processPrePut(ctx, requestID, txExternalId, toEntity, nil, compositionRow, queryOptions, useCache, embedError, validate, outTrace, keepRLock, action, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
+						//if err = s.processPrePut(ctx, requestID, txExternalId, toEntity, processOptions, nil, compositionRow, queryOptions, useCache, embedError, validate, outTrace, keepRLock, action, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
+						if err = s.processPrePut(ctx, requestID, txExternalId, queryOptionsParseRef.Entity, processOptionsRef, nil, compositionRow, queryOptionsParseRef.QueryOptions, useCache, embedError, validate, outTrace, keepRLock, action, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
 							//return nil, nil, err
 							if !embedError {
 								// Не встраиваем ошибки - накапливаем
@@ -140,7 +142,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, txExt
 				// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
 				xmlName := compositionField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
 				if err = compositionRows.SetXmlNameValueSlice(xmlName); err != nil {
-					return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition '%s', reference Entity '%s' - ERROR set XMLName", entity.Name, compositionField.Name, options.Entity.Name)).PrintfError()
+					return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition '%s', reference Entity '%s' - ERROR set XMLName", entity.Name, compositionField.Name, queryOptionsParseRef.Entity.Name)).PrintfError()
 				}
 			}
 
@@ -159,10 +161,10 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, txExt
 			return nil, nil, nil
 		}
 	}
-	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && compositionField != nil {}", []interface{}{s, entity, row, compositionField}).PrintfError()
+	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && compositionField != nil && processOptions != nil {}", []interface{}{s, entity, row, compositionField, processOptions}).PrintfError()
 }
 
-func (s *Service) processComposition(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, row *_meta.Object, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, action _meta.ExprAction, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
+func (s *Service) processComposition(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, action _meta.ExprAction, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
 	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity {
 
 		// Функция восстановления после паники в reflect
@@ -224,7 +226,7 @@ func (s *Service) processComposition(ctx context.Context, requestID uint64, txEx
 			}
 
 			// Найдем строку через ссылочное поле compositionField
-			compositionRows, keyArgs, err := s.prePutComposition(ctx, requestID, txExternalId, entity, row, compositionField, queryOptions, useCache, embedError, validate, outTrace, keepRLock, action, cascadeUp, cascadeDown)
+			compositionRows, keyArgs, err := s.prePutComposition(ctx, requestID, txExternalId, entity, processOptions, row, compositionField, queryOptions, useCache, embedError, validate, outTrace, keepRLock, action, cascadeUp, cascadeDown)
 			if err != nil {
 				return err
 			}
@@ -328,5 +330,5 @@ func (s *Service) processComposition(ctx context.Context, requestID uint64, txEx
 
 		return nil
 	}
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity {}", []interface{}{s, entity, row}).PrintfError()
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && processOptions != nil {}", []interface{}{s, entity, row, processOptions}).PrintfError()
 }

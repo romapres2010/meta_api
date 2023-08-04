@@ -19,17 +19,18 @@ func (s *Service) XlsMarshal(ctx context.Context, entityName string, queryOption
 
 		var requestID = _ctx.FromContextHTTPRequestID(ctx) // RequestID передается через context
 		var tic = time.Now()
-		var options *Options
+		var queryOptionsParse *QueryOptionsParse
+		var processOptions *ProcessOptions
 		var rowsOutPtr interface{}
 		keepRLock := false
 
 		_log.Debug("START: requestID, entityName", requestID, entityName)
 
-		if options, err = s.parseQueryOptions(ctx, requestID, entityName, "xls", queryOptions); err != nil {
+		if queryOptionsParse, processOptions, err = s.parseQueryOptions(ctx, requestID, entityName, "xls", queryOptions); err != nil {
 			return nil, err
 		}
 
-		if _, rowsOutPtr, err = s.selectUnsafe(ctx, requestID, options.TxExternalId, options.Entity, options.Fields, queryOptions, options.UseCache, options.EmbedError, options.Validate, options.OutTrace, keepRLock, options.CascadeUp, options.CascadeDown, nil); err != nil {
+		if _, rowsOutPtr, err = s.selectUnsafe(ctx, requestID, queryOptionsParse.TxExternalId, queryOptionsParse.Entity, processOptions, queryOptionsParse.Fields, queryOptions, queryOptionsParse.UseCache, queryOptionsParse.EmbedError, queryOptionsParse.Validate, queryOptionsParse.OutTrace, keepRLock, queryOptionsParse.CascadeUp, queryOptionsParse.CascadeDown, nil); err != nil {
 			return nil, err
 		}
 

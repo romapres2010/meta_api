@@ -265,7 +265,7 @@ func (s *Service) PopulateEntityCache(ctx context.Context, entity *_meta.Entity)
 	if s != nil && s.cache != nil && entity != nil {
 		var tic = time.Now()
 
-		_, _, err = s.selectCache(ctx, 0, 0, entity, nil, nil, false, nil)
+		_, _, err = s.selectCache(ctx, 0, 0, entity, nil, nil, nil, false, nil)
 		if err != nil {
 			return err
 		}

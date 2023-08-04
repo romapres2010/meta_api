@@ -14,9 +14,9 @@ import (
 )
 
 // processPrePut - перед выполнение Put, после разбора marshaling
-func (s *Service) processPrePut(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, rowIn *_meta.Object, rowOut *_meta.Object, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, action _meta.ExprAction, cascadeUp int, cascadeDown int, mess *_mes.Messages, errors *_err.Errors) (err error) {
+func (s *Service) processPrePut(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, processOptions *ProcessOptions, rowIn *_meta.Object, rowOut *_meta.Object, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, action _meta.ExprAction, cascadeUp int, cascadeDown int, mess *_mes.Messages, errors *_err.Errors) (err error) {
 
-	if s != nil && entity != nil && rowOut != nil && entity == rowOut.Entity {
+	if s != nil && entity != nil && rowOut != nil && entity == rowOut.Entity && processOptions != nil {
 
 		tic := time.Now()
 		//_log.Debug("START: requestID, entityName", requestID, entity.Name)
@@ -30,7 +30,7 @@ func (s *Service) processPrePut(ctx context.Context, requestID uint64, txExterna
 			// Обработать FK M:1 - при отрицательном cascadeUp - обрабатываем все уровни без ограничений
 			if len(entity.AssociationMap()) > 0 && (cascadeUp > 0 || cascadeUp < 0) {
 				//  уровень уменьшаем на 1, 0 - означает только себя
-				if err = s.processPrePutAssociation(ctx, requestID, txExternalId, entity, rowOut, queryOptions, useCache, embedError, validate, outTrace, keepRLock, action, cascadeUp-1, 0, mess); err != nil {
+				if err = s.processPrePutAssociation(ctx, requestID, txExternalId, entity, processOptions, rowOut, queryOptions, useCache, embedError, validate, outTrace, keepRLock, action, cascadeUp-1, 0, mess); err != nil {
 					errors.Append(requestID, err)
 				}
 			}
@@ -38,7 +38,7 @@ func (s *Service) processPrePut(ctx context.Context, requestID uint64, txExterna
 			// Обработать FK 1:M - при отрицательном cascadeDown - обрабатываем все уровни без ограничений
 			if len(entity.CompositionMap()) > 0 && (cascadeDown > 0 || cascadeDown < 0) {
 				//  уровень уменьшаем на 1, 0 - означает только себя
-				if err = s.processComposition(ctx, requestID, txExternalId, entity, rowOut, queryOptions, useCache, embedError, validate, outTrace, keepRLock, action, 0, cascadeDown-1, mess); err != nil {
+				if err = s.processComposition(ctx, requestID, txExternalId, entity, processOptions, rowOut, queryOptions, useCache, embedError, validate, outTrace, keepRLock, action, 0, cascadeDown-1, mess); err != nil {
 					errors.Append(requestID, err)
 				}
 			}
@@ -79,5 +79,5 @@ func (s *Service) processPrePut(ctx context.Context, requestID uint64, txExterna
 		}
 	}
 
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil && rowOut != nil && entity == rowOut.Entity {}", []interface{}{s, entity, rowOut}).PrintfError()
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil && rowOut != nil && entity == rowOut.Entity && processOptions != nil {}", []interface{}{s, entity, rowOut, processOptions}).PrintfError()
 }
