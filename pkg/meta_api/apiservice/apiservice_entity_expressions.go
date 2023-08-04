@@ -89,14 +89,6 @@ func (s *Service) processCompositionFiltering(requestID uint64, entity *_meta.En
 
 		_log.Debug("START: requestID, entityName, action", requestID, entity.Name, action)
 
-		//// по всем выражениям, зарегистрированных на полях
-		//for _, expr := range composition.Exprs {
-
-		//// Только выражения, которые применимы к типу запроса
-		//if !expr.CheckAction(action) {
-		//	continue
-		//}
-
 		if expr.Type == _meta.EXPR_FILTER {
 
 			// должно быть поле - composition, которое фильтруем
@@ -149,7 +141,6 @@ func (s *Service) processCompositionFiltering(requestID uint64, entity *_meta.En
 					}
 				}
 			}
-			//}
 		}
 
 		if mess.HasAnyError() {
