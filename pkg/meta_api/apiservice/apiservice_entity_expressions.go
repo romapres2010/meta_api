@@ -73,8 +73,8 @@ func (s *Service) processFieldsExpressions(requestID uint64, entity *_meta.Entit
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity {}", []interface{}{s, entity, row}).PrintfError()
 }
 
-// processCompositionFiltering
-func (s *Service) processCompositionFiltering(requestID uint64, entity *_meta.Entity, rowIn *_meta.Object, row *_meta.Object, compositionRowsIn *_meta.Object, composition *_meta.Reference, action _meta.ExprAction, mess *_mes.Messages) (compositionRowsOut *_meta.Object, err error) {
+// processCompositionFiltering - отфильтровать composition и вернуть новую composition
+func (s *Service) processCompositionFiltering(requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, expr *_meta.Expr, rowIn *_meta.Object, row *_meta.Object, compositionRowsIn *_meta.Object, composition *_meta.Reference, action _meta.ExprAction, mess *_mes.Messages) (compositionRowsOut *_meta.Object, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && row != nil && compositionRowsIn != nil && compositionRowsIn.IsSlice && entity == row.Entity && composition != nil {
 
 		tic := time.Now()
@@ -89,67 +89,67 @@ func (s *Service) processCompositionFiltering(requestID uint64, entity *_meta.En
 
 		_log.Debug("START: requestID, entityName, action", requestID, entity.Name, action)
 
-		// по всем выражениям, зарегистрированных на полях
-		for _, expr := range composition.Exprs {
+		//// по всем выражениям, зарегистрированных на полях
+		//for _, expr := range composition.Exprs {
 
-			// Только выражения, которые применимы к типу запроса
-			if !expr.CheckAction(action) {
-				continue
+		//// Только выражения, которые применимы к типу запроса
+		//if !expr.CheckAction(action) {
+		//	continue
+		//}
+
+		if expr.Type == _meta.EXPR_FILTER {
+
+			// должно быть поле - composition, которое фильтруем
+			compositionField := expr.Field()
+			if compositionField == nil {
+				return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if expr.Field() == nil {}", []interface{}{expr}).PrintfError()
 			}
 
-			if expr.Type == _meta.EXPR_FILTER {
+			// Выполним фильтрацию Composition
+			if filteredRows, err := expr.Filter(requestID, row); err != nil {
+				mess.AddTypedMessageErr(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, err, entity.Name, "", expr.Name)
+			} else {
+				//_log.Debug("Success filter: entityName, exprName, action, filteredRows", entity.Name, expr.Name, action, filteredRows)
+				_log.Debug("Success filter: entityName, exprName, action", entity.Name, expr.Name, action)
 
-				// должно быть поле - composition, которое фильтруем
-				compositionField := expr.Field()
-				if compositionField == nil {
-					return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if expr.Field() == nil {}", []interface{}{expr}).PrintfError()
-				}
+				if filteredRows != nil {
 
-				// Выполним фильтрацию Composition
-				if filteredRows, err := expr.Filter(requestID, row); err != nil {
-					mess.AddTypedMessageErr(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, err, entity.Name, "", expr.Name)
-				} else {
-					//_log.Debug("Success filter: entityName, exprName, action, filteredRows", entity.Name, expr.Name, action, filteredRows)
-					_log.Debug("Success filter: entityName, exprName, action", entity.Name, expr.Name, action)
+					// Создадим новый compositionRowsOut под тот же тип данных и набор полей
+					compositionRowsOut, err = s.newSliceRestrict(requestID, compositionRowsIn.Entity, compositionRowsIn.Fields, processOptions)
+					if err != nil {
+						return nil, err
+					}
 
-					if filteredRows != nil {
+					// Отфильтрованные строки, из которого будем считывать данные
+					filteredRowsRV := reflect.ValueOf(filteredRows)
 
-						// Создадим новый compositionRowsOut под тот же тип данных и набор полей
-						compositionRowsOut, err = s.newSliceRestrict(requestID, compositionRowsIn.Entity, compositionRowsIn.Fields)
-						if err != nil {
-							return nil, err
-						}
+					// Собственно compositionRowsIn, в который будем вставлять
+					compositionRowsOutRV := reflect.Indirect(compositionRowsOut.ReflectValue)
 
-						// Отфильтрованные строки, из которого будем считывать данные
-						filteredRowsRV := reflect.ValueOf(filteredRows)
+					// Обработаем все строки в отфильтрованном наборе
+					for i := 0; i < filteredRowsRV.Len(); i++ {
+						filteredRow := filteredRowsRV.Index(i).Interface()                                // Получаем одну структуру в виде interface{}
+						filteredRowRV := reflect.ValueOf(filteredRow)                                     // указатель на текущий элемент массива
+						compositionRowOut := compositionRowsOut.NewFromReflectValue(filteredRowRV, false) // Новый объект как копия из RF
+						compositionRowsOut.AppendObject(compositionRowOut)
+						compositionRowsOutRV.Set(reflect.Append(compositionRowsOutRV, reflect.Indirect(compositionRowOut.ReflectValue))) // добавляем в compositionRowsIn структуру
+					}
 
-						// Собственно compositionRowsIn, в который будем вставлять
-						compositionRowsOutRV := reflect.Indirect(compositionRowsOut.ReflectValue)
+					// Найдем значение поля, в которое поместить новый отфильтрованный slice
+					compositionFieldRV, err := row.FieldReflectValue(compositionField)
+					if err != nil {
+						return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Composition field='%s' value by in index", entity.Name, compositionField.Name))
+					}
 
-						// Обработаем все строки в отфильтрованном наборе
-						for i := 0; i < filteredRowsRV.Len(); i++ {
-							filteredRow := filteredRowsRV.Index(i).Interface()                                // Получаем одну структуру в виде interface{}
-							filteredRowRV := reflect.ValueOf(filteredRow)                                     // указатель на текущий элемент массива
-							compositionRowOut := compositionRowsOut.NewFromReflectValue(filteredRowRV, false) // Новый объект как копия из RF
-							compositionRowsOut.AppendObject(compositionRowOut)
-							compositionRowsOutRV.Set(reflect.Append(compositionRowsOutRV, reflect.Indirect(compositionRowOut.ReflectValue))) // добавляем в compositionRowsIn структуру
-						}
-
-						// Найдем значение поля, в которое поместить новый отфильтрованный slice
-						compositionFieldRV, err := row.FieldReflectValue(compositionField)
-						if err != nil {
-							return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Composition field='%s' value by in index", entity.Name, compositionField.Name))
-						}
-
-						// Если типы можно присваивать
-						if reflect.TypeOf(compositionRowsOut.PtrValue).AssignableTo(compositionField.ReflectType()) {
-							compositionFieldRV.Set(reflect.ValueOf(compositionRowsOut.PtrValue)) // Встроим указатель на compositionRowsOut в структуру
-						} else {
-							return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' incompatible Struct type CompositionField='%s' CompositionFieldType='%s', compositionRowsType='%s'", entity.Name, compositionField.Name, compositionField.ReflectType().String(), reflect.TypeOf(compositionRowsOut.PtrValue).String())).PrintfError()
-						}
+					// Если типы можно присваивать
+					if reflect.TypeOf(compositionRowsOut.PtrValue).AssignableTo(compositionField.ReflectType()) {
+						compositionFieldRV.Set(reflect.ValueOf(compositionRowsOut.PtrValue)) // Встроим указатель на compositionRowsOut в структуру
+					} else {
+						return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' incompatible Struct type CompositionField='%s' CompositionFieldType='%s', compositionRowsType='%s'", entity.Name, compositionField.Name, compositionField.ReflectType().String(), reflect.TypeOf(compositionRowsOut.PtrValue).String())).PrintfError()
 					}
 				}
 			}
+			//}
 		}
 
 		if mess.HasAnyError() {

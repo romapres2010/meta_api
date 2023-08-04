@@ -16,7 +16,7 @@ import (
 )
 
 // getAssociation извлечь данные в struct - FK 1:M
-func (s *Service) getAssociation(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, associationField *_meta.Field, queryOptions storage.QueryOptions, cascadeUp int, cascadeDown int) (exists bool, associationRow *_meta.Object, keyArgs []interface{}, err error) {
+func (s *Service) getAssociation(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, row *_meta.Object, associationField *_meta.Field, queryOptions storage.QueryOptions, cascadeUp int, cascadeDown int) (exists bool, associationRow *_meta.Object, keyArgs []interface{}, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && associationField != nil && processOptions != nil {
 
 		// Функция восстановления после паники в reflect
@@ -32,7 +32,7 @@ func (s *Service) getAssociation(ctx context.Context, requestID uint64, entity *
 		_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
 		var queryOptionsParseRef *QueryOptionsParse
-		var processOptionsRef *ProcessOptions
+		var processOptionsRef *_meta.Options
 		tic := time.Now()
 		reference := associationField.Reference()
 		toEntity := reference.ToEntity()
@@ -73,7 +73,7 @@ func (s *Service) getAssociation(ctx context.Context, requestID uint64, entity *
 }
 
 // processGetAssociation проверить наличие - FK M:1
-func (s *Service) processGetAssociation(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, queryOptions storage.QueryOptions, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
+func (s *Service) processGetAssociation(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, row *_meta.Object, queryOptions storage.QueryOptions, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
 	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && processOptions != nil {
 
 		// Функция восстановления после паники в reflect

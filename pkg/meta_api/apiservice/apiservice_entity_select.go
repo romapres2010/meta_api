@@ -22,7 +22,7 @@ func (s *Service) SelectMarshal(ctx context.Context, entityName string, inFormat
 	if s != nil && s.storageMap != nil && entityName != "" {
 
 		var queryOptionsParse *QueryOptionsParse
-		var processOptions *ProcessOptions
+		var processOptions *_meta.Options
 		var outObject *_meta.Object
 
 		tic := time.Now()
@@ -74,7 +74,7 @@ func (s *Service) SelectMarshal(ctx context.Context, entityName string, inFormat
 }
 
 // Select извлечь данные в slice - только запрошенные поля
-func (s *Service) Select(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, cascadeUp int, cascadeDown int, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowsOut *_meta.Object, err error) {
+func (s *Service) Select(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, cascadeUp int, cascadeDown int, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowsOut *_meta.Object, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && processOptions != nil {
 
 		tic := time.Now()
@@ -101,7 +101,7 @@ func (s *Service) Select(ctx context.Context, requestID uint64, entity *_meta.En
 					mess := _mes.Messages{}
 					localErrors := _err.Errors{}
 
-					if err = s.processPost(requestID, entity, processOptions, nil, rowsOut, _meta.EXPR_ACTION_POST_GET, &mess, &localErrors); err != nil {
+					if err = s.processPost(requestID, entity, processOptions, nil, rowsOut, queryOptions, _meta.EXPR_ACTION_POST_GET, &mess, &localErrors); err != nil {
 						return false, nil, err
 					} else {
 						if !processOptions.EmbedError { // Не встраиваем ошибки в тело данных
@@ -132,7 +132,7 @@ func (s *Service) Select(ctx context.Context, requestID uint64, entity *_meta.En
 }
 
 // Select извлечь данные в slice - только запрошенные поля
-func (s *Service) selectUnsafe(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, cascadeUp int, cascadeDown int, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowsOut *_meta.Object, err error) {
+func (s *Service) selectUnsafe(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, cascadeUp int, cascadeDown int, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowsOut *_meta.Object, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && processOptions != nil {
 
 		tic := time.Now()
@@ -217,7 +217,7 @@ func (s *Service) selectUnsafe(ctx context.Context, requestID uint64, entity *_m
 }
 
 // selectCache извлечь данные в slice - все поля
-func (s *Service) selectCache(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowsOut *_meta.Object, err error) {
+func (s *Service) selectCache(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowsOut *_meta.Object, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && processOptions != nil {
 
 		tic := time.Now()
@@ -265,7 +265,7 @@ func (s *Service) selectCache(ctx context.Context, requestID uint64, entity *_me
 }
 
 // selectExternal извлечь данные в slice - только запрошенные поля
-func (s *Service) selectExternal(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowsOut *_meta.Object, err error) {
+func (s *Service) selectExternal(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowsOut *_meta.Object, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && processOptions != nil {
 
 		tic := time.Now()
@@ -281,7 +281,7 @@ func (s *Service) selectExternal(ctx context.Context, requestID uint64, entity *
 			return false, nil, err
 		}
 
-		if rowsOut, err = s.newSliceRestrict(requestID, entity, outFields); err != nil {
+		if rowsOut, err = s.newSliceRestrict(requestID, entity, outFields, processOptions); err != nil {
 			return false, nil, err
 		}
 

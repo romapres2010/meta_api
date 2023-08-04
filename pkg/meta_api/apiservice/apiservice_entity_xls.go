@@ -2,6 +2,7 @@ package apiservice
 
 import (
 	"context"
+	"github.com/romapres2010/meta_api/pkg/common/meta"
 	"reflect"
 	"time"
 
@@ -20,7 +21,7 @@ func (s *Service) XlsMarshal(ctx context.Context, entityName string, queryOption
 		var requestID = _ctx.FromContextHTTPRequestID(ctx) // RequestID передается через context
 		var tic = time.Now()
 		var queryOptionsParse *QueryOptionsParse
-		var processOptions *ProcessOptions
+		var processOptions *meta.Options
 		var rowsOutPtr interface{}
 
 		_log.Debug("START: requestID, entityName", requestID, entityName)

@@ -2,7 +2,6 @@ package apiservice
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	_err "github.com/romapres2010/meta_api/pkg/common/error"
@@ -14,7 +13,7 @@ import (
 )
 
 // processGet - обработка одной строки при считывании данных, включая валидацию
-func (s *Service) processGet(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, rowIn *_meta.Object, rowOut *_meta.Object, queryOptions storage.QueryOptions, action _meta.ExprAction, cascadeUp int, cascadeDown int, mess *_mes.Messages, errors *_err.Errors) (err error) {
+func (s *Service) processGet(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, rowIn *_meta.Object, rowOut *_meta.Object, queryOptions storage.QueryOptions, action _meta.ExprAction, cascadeUp int, cascadeDown int, mess *_mes.Messages, errors *_err.Errors) (err error) {
 
 	if s != nil && entity != nil && rowOut != nil && entity == rowOut.Entity && processOptions != nil {
 
@@ -77,112 +76,6 @@ func (s *Service) processGet(ctx context.Context, requestID uint64, entity *_met
 	}
 
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil && rowOut != nil && entity == rowOut.Entity && processOptions != nil {}", []interface{}{s, entity, rowOut, processOptions}).PrintfError()
-}
-
-// processPost - рекурсивная пост обработка, включая валидацию и вычисление полей
-func (s *Service) processPost(requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, objectIn *_meta.Object, object *_meta.Object, action _meta.ExprAction, mess *_mes.Messages, errors *_err.Errors) (err error) {
-	if s != nil && entity != nil && object != nil && entity == object.Entity && processOptions != nil {
-
-		tic := time.Now()
-
-		_log.Debug("START: requestID, entityName, object.IsSlice", requestID, entity.Name, object.IsSlice)
-
-		if object.IsSlice {
-
-			sliceObject := object // обработка массива - slice
-
-			for _, row := range sliceObject.Objects {
-				localErrors := _err.Errors{}
-				if err = s.processPost(requestID, row.Entity, processOptions, objectIn, row, action, mess, &localErrors); err != nil {
-					errors.Append(requestID, err)
-				} else {
-					if !processOptions.EmbedError { // Не встраиваем ошибки в тело данных
-						errors.AppendErrors(requestID, localErrors)
-					}
-				}
-			}
-
-		} else {
-
-			rowObject := object // обработка одного объекта - struct
-
-			// Вычисляемые поля
-			if err = s.processFieldsExpressions(requestID, entity, objectIn, rowObject, action, mess); err != nil {
-				errors.Append(requestID, err)
-			}
-
-			// Валидация данных
-			if processOptions.Validate && s.validator != nil {
-				if err = s.validator.ValidateStructByEntity(requestID, entity, rowObject, mess); err != nil {
-					errors.Append(requestID, err)
-				}
-			}
-
-			// Обработать Association
-			for _, associationRow := range rowObject.AssociationMap {
-				localErrors := _err.Errors{}
-				if err = s.processPost(requestID, associationRow.Entity, processOptions, objectIn, associationRow, action, mess, &localErrors); err != nil {
-					errors.Append(requestID, err)
-				} else {
-					if !processOptions.EmbedError { // Не встраиваем ошибки в тело данных
-						errors.AppendErrors(requestID, localErrors)
-					}
-				}
-			}
-
-			// Обработать Composition
-			for composition, compositionRows := range rowObject.CompositionMap {
-				localErrors := _err.Errors{}
-				if err = s.processPost(requestID, compositionRows.Entity, processOptions, objectIn, compositionRows, action, mess, &localErrors); err != nil {
-					errors.Append(requestID, err)
-				} else {
-					if !processOptions.EmbedError { // Не встраиваем ошибки в тело данных
-						errors.AppendErrors(requestID, localErrors)
-					}
-				}
-
-				if processOptions.Filter {
-					// Фильтрация Composition
-					if compositionRowsOut, err := s.processCompositionFiltering(requestID, entity, nil, rowObject, compositionRows, composition, action, mess); err != nil {
-						errors.Append(requestID, err)
-					} else {
-						// Переопределим текущую композицию после фильтрации
-						rowObject.CompositionMap[composition] = compositionRowsOut
-					}
-				}
-			}
-
-			//// Вычисления на уровне сущности
-			//if err = s.processEntityExpressions(requestID, entity, nil, rowObject, action, mess); err != nil {
-			//	errors.Append(requestID, err)
-			//}
-
-			// Встроить ошибку
-			if len(*errors) > 0 || mess.HasAnyError() {
-				_log.Debug("ERROR: requestID, entityName, duration, errors", requestID, entity.Name, time.Now().Sub(tic), errors)
-
-				if processOptions.EmbedError { // Встраиваем ошибки в тело данных
-
-					if mess.HasAnyError() {
-						mesErrors := mess.GetMessages().Errors(processOptions.OutTrace, 3) // Соберем сообщения в набор ошибок
-						errors.AppendErrors(requestID, mesErrors)
-					}
-
-					if err = rowObject.SetErrorValue(errors); err != nil {
-						return err
-					}
-				} else {
-					return errors.Error(requestID, fmt.Sprintf("processPost '%s' - ERROR", entity.Name))
-				}
-			} else {
-				_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
-			}
-		}
-
-		return nil
-	}
-
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil && object != nil && entity == object.Entity && processOptions != nil {}", []interface{}{s, entity, object, processOptions}).PrintfError()
 }
 
 //

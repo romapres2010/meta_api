@@ -24,7 +24,7 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
 	if s != nil && s.storageMap != nil && entityName != "" {
 
 		var queryOptionsParse *QueryOptionsParse
-		var processOptions *ProcessOptions
+		var processOptions *_meta.Options
 		var inFields _meta.FieldsMap
 		var inObject *_meta.Object
 		var outObject *_meta.Object
@@ -49,12 +49,12 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
 
 		if queryOptionsParse.MultiRow {
 			// Распарсить многострочный запрос - список полей для JSON вернется только те, что в запросе
-			if inObject, err = s.unmarshalMulti(requestID, queryOptionsParse.Entity, inBuf, inFormat, queryOptionsParse.IgnoreExtraField); err != nil {
+			if inObject, err = s.unmarshalMulti(requestID, queryOptionsParse.Entity, processOptions, inBuf, inFormat, queryOptionsParse.IgnoreExtraField); err != nil {
 				return nil, inFormat, err
 			}
 		} else {
 			// Распарсить однострочный запрос - список полей полный для сущности
-			if inObject, err = s.unmarshalSingle(requestID, queryOptionsParse.Entity, inBuf, inFormat, queryOptionsParse.IgnoreExtraField); err != nil {
+			if inObject, err = s.unmarshalSingle(requestID, queryOptionsParse.Entity, processOptions, inBuf, inFormat, queryOptionsParse.IgnoreExtraField); err != nil {
 				return nil, inFormat, err
 			}
 		}
@@ -112,7 +112,7 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
 }
 
 // createMultiUnsafe создать строки во внешнем сервисе
-func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, queryOptions storage.QueryOptions, rowsIn *_meta.Object, outFields _meta.FieldsMap) (rowsOut *_meta.Object, err error) {
+func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, queryOptions storage.QueryOptions, rowsIn *_meta.Object, outFields _meta.FieldsMap) (rowsOut *_meta.Object, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && rowsIn != nil && processOptions != nil {
 
 		tic := time.Now()
@@ -139,7 +139,7 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entit
 		}
 
 		// Сформировать выходную структуру - указатель на slice
-		if rowsOut, err = s.newSliceRestrict(requestID, entity, outFields); err != nil {
+		if rowsOut, err = s.newSliceRestrict(requestID, entity, outFields, processOptions); err != nil {
 			return nil, err
 		}
 
@@ -197,7 +197,7 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entit
 }
 
 // createSingleUnsafe создать строку во внешнем сервисе
-func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, queryOptions storage.QueryOptions, rowIn *_meta.Object, outFields _meta.FieldsMap) (rowOut *_meta.Object, err error) {
+func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, queryOptions storage.QueryOptions, rowIn *_meta.Object, outFields _meta.FieldsMap) (rowOut *_meta.Object, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && rowIn != nil && processOptions != nil {
 
 		tic := time.Now()
@@ -284,7 +284,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 
 							// TODO - вынести в общий блок rowInPtr и rowResultPtr
 							// Сформировать выходную структуру с нужным составом полей
-							if rowOut, err = s.newRowRestrict(requestID, entity, outFields); err != nil {
+							if rowOut, err = s.newRowRestrict(requestID, entity, outFields, processOptions); err != nil {
 								errors.Append(requestID, err)
 							} else {
 								// Скопируем только те поля, которые нужные в ответе
@@ -351,7 +351,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 
 					// TODO - вынести в общий блок rowInPtr и rowResultPtr
 					// Скопировать данные из rowInPtr - возвращаем только указанные поля
-					if rowInRestrict, err := s.newRowRestrict(requestID, entity, outFields); err != nil {
+					if rowInRestrict, err := s.newRowRestrict(requestID, entity, outFields, processOptions); err != nil {
 						return nil, err
 					} else {
 						// Скопируем только те поля, которые нужные в ответе
@@ -378,7 +378,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 }
 
 // createCacheSingle создать строку во внешнем сервисе
-func (s *Service) createCacheSingle(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, rowIn *_meta.Object, outFields _meta.FieldsMap) (rowOut *_meta.Object, err error) {
+func (s *Service) createCacheSingle(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, rowIn *_meta.Object, outFields _meta.FieldsMap) (rowOut *_meta.Object, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && rowIn != nil && processOptions != nil {
 
 		tic := time.Now()
@@ -416,7 +416,7 @@ func (s *Service) createCacheSingle(ctx context.Context, requestID uint64, entit
 }
 
 // createExternalSingle создать строку во внешнем сервисе
-func (s *Service) createExternalSingle(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, rowIn *_meta.Object, outFields _meta.FieldsMap) (rowOut *_meta.Object, err error) {
+func (s *Service) createExternalSingle(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, rowIn *_meta.Object, outFields _meta.FieldsMap) (rowOut *_meta.Object, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && rowIn != nil && processOptions != nil {
 
 		tic := time.Now()
@@ -432,7 +432,7 @@ func (s *Service) createExternalSingle(ctx context.Context, requestID uint64, en
 			return nil, err
 		}
 
-		if rowOut, err = s.newRowRestrict(requestID, entity, outFields); err != nil {
+		if rowOut, err = s.newRowRestrict(requestID, entity, outFields, processOptions); err != nil {
 			return nil, err
 		}
 

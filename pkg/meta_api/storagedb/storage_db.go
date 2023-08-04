@@ -17,12 +17,14 @@ type Config struct {
 }
 
 type QueryOptionConfig struct {
-	NameFormat string `yaml:"name_format" json:"name_format"` // [name_format] формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
-	Delimiter  string `yaml:"delimiter" json:"delimiter"`     // [] разделить для определения спец параметров
-	DbOrder    string `yaml:"db_order" json:"db_order"`       // [db_order] последовательность сортировки строк в ответе
-	DbWhere    string `yaml:"db_where" json:"db_where"`       // [db_where] фраза where для встраивания в запрос
-	DbLimit    string `yaml:"db_limit" json:"db_limit"`       // [db_limit] ограничение на выборку данных в запросе
-	DbOffset   string `yaml:"db_offset" json:"db_offset"`     // [db_offset] сдвиг строки, с которой начать выводить данные в запросе
+	//Delimiter  string `yaml:"delimiter" json:"delimiter"`     // [] разделить для определения спец параметров
+	NameFormat     string `yaml:"name_format" json:"name_format"`         // [name_format] формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
+	DelimiterStart string `yaml:"delimiter_start" json:"delimiter_start"` // [ разделить начало для определения спец параметров
+	DelimiterEnd   string `yaml:"delimiter_end" json:"delimiter_end"`     // ] разделить конец для определения спец параметров
+	DbOrder        string `yaml:"db_order" json:"db_order"`               // [db_order] последовательность сортировки строк в ответе
+	DbWhere        string `yaml:"db_where" json:"db_where"`               // [db_where] фраза where для встраивания в запрос
+	DbLimit        string `yaml:"db_limit" json:"db_limit"`               // [db_limit] ограничение на выборку данных в запросе
+	DbOffset       string `yaml:"db_offset" json:"db_offset"`             // [db_offset] сдвиг строки, с которой начать выводить данные в запросе
 }
 
 // Service represent DB API services

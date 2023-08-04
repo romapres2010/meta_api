@@ -143,6 +143,10 @@ func (ex *Expr) Field() *Field {
 func (ex *Expr) CheckAction(action ExprAction) bool {
 	if ex != nil && ex.entity != nil {
 
+		if ex.Status != STATUS_ENABLED {
+			return false
+		}
+
 		// Только выражения, которые применимы к типу запроса
 		if action == EXPR_ACTION_GET {
 			if !(ex.Action == EXPR_ACTION_ALL || ex.Action == EXPR_ACTION_GET || ex.Action == EXPR_ACTION_INSIDE_GET || ex.Action == EXPR_ACTION_POST_GET) {

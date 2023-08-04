@@ -14,7 +14,7 @@ import (
 )
 
 // processPrePut - перед выполнение Put, после разбора marshaling
-func (s *Service) processPrePut(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, rowIn *_meta.Object, rowOut *_meta.Object, queryOptions storage.QueryOptions, action _meta.ExprAction, cascadeUp int, cascadeDown int, mess *_mes.Messages, errors *_err.Errors) (err error) {
+func (s *Service) processPrePut(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, rowIn *_meta.Object, rowOut *_meta.Object, queryOptions storage.QueryOptions, action _meta.ExprAction, cascadeUp int, cascadeDown int, mess *_mes.Messages, errors *_err.Errors) (err error) {
 
 	if s != nil && entity != nil && rowOut != nil && entity == rowOut.Entity && processOptions != nil {
 

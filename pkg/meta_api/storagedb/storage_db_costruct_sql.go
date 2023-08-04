@@ -18,24 +18,28 @@ func (s *Service) constructSqlSelect(requestID uint64, entity *_meta.Entity, out
 	if s != nil && entity != nil {
 		_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
-		var tic = time.Now()
-		var argCnt = 1
-		var sqlFrom string
-		var sqlColumn string
-		var sqlTable string
-		var sqlWhere string = "WHERE 1=1"
-		var sqlOrder string
-		var sqlLimit string
-		var sqlOffset string
-		var columns = make([]string, 0, len(entity.StructFields()))
-		var delimiter = s.cfg.QueryOption.Delimiter
-		var whereOption = queryOptions[s.cfg.QueryOption.DbWhere]
-		var orderOption = queryOptions[s.cfg.QueryOption.DbOrder]
-		var limitOption = queryOptions[s.cfg.QueryOption.DbLimit]
-		var offsetOption = queryOptions[s.cfg.QueryOption.DbOffset]
-		var nameFormatOption = queryOptions[s.cfg.QueryOption.NameFormat]
-		var restrict = outFields != nil && len(outFields) > 0
-		var directFrom = useDirectSql && entity.DbStorage.DirectSqlSelect != ""
+		var (
+			tic       = time.Now()
+			argCnt    = 1
+			sqlFrom   string
+			sqlColumn string
+			sqlTable  string
+			sqlWhere  string = "WHERE 1=1"
+			sqlOrder  string
+			sqlLimit  string
+			sqlOffset string
+			columns   = make([]string, 0, len(entity.StructFields()))
+			//var delimiter = s.cfg.QueryOption.Delimiter
+			delimiterStart   = s.cfg.QueryOption.DelimiterStart
+			delimiterEnd     = s.cfg.QueryOption.DelimiterEnd
+			whereOption      = queryOptions[delimiterStart+s.cfg.QueryOption.DbWhere+delimiterEnd]
+			orderOption      = queryOptions[delimiterStart+s.cfg.QueryOption.DbOrder+delimiterEnd]
+			limitOption      = queryOptions[delimiterStart+s.cfg.QueryOption.DbLimit+delimiterEnd]
+			offsetOption     = queryOptions[delimiterStart+s.cfg.QueryOption.DbOffset+delimiterEnd]
+			nameFormatOption = queryOptions[delimiterStart+s.cfg.QueryOption.NameFormat+delimiterEnd]
+			restrict         = outFields != nil && len(outFields) > 0
+			directFrom       = useDirectSql && entity.DbStorage.DirectSqlSelect != ""
+		)
 
 		// Если не задано, то формат берем из запроса, иначе "name"
 		if nameFormatOption == "" {
@@ -127,7 +131,7 @@ func (s *Service) constructSqlSelect(requestID uint64, entity *_meta.Entity, out
 			for fieldName, val := range queryOptions {
 				if len(val) != 0 {
 					// все что не в [] трактуем как поля для дополнительной фильтрации запроса
-					if !strings.ContainsAny(fieldName, delimiter) {
+					if !(strings.ContainsAny(fieldName, delimiterStart) || strings.ContainsAny(fieldName, delimiterEnd)) {
 
 						if field := entity.FieldByTagName(nameFormatOption, fieldName); field == nil {
 							// не найденные поля игнорируем, только если в них есть "." - это может относиться к вложенным сущностям

@@ -16,7 +16,7 @@ import (
 )
 
 // getComposition извлечь данные в struct - FK 1:M
-func (s *Service) getComposition(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, compositionField *_meta.Field, queryOptions storage.QueryOptions, cascadeUp int, cascadeDown int) (exists bool, compositionRows *_meta.Object, keyArgs []interface{}, err error) {
+func (s *Service) getComposition(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, row *_meta.Object, compositionField *_meta.Field, queryOptions storage.QueryOptions, cascadeUp int, cascadeDown int) (exists bool, compositionRows *_meta.Object, keyArgs []interface{}, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && compositionField != nil && processOptions != nil {
 
 		// Функция восстановления после паники в reflect
@@ -32,7 +32,7 @@ func (s *Service) getComposition(ctx context.Context, requestID uint64, entity *
 		_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
 		var queryOptionsParseRef *QueryOptionsParse
-		var processOptionsRef *ProcessOptions
+		var processOptionsRef *_meta.Options
 		tic := time.Now()
 		reference := compositionField.Reference()
 		toEntity := reference.ToEntity()
@@ -74,7 +74,7 @@ func (s *Service) getComposition(ctx context.Context, requestID uint64, entity *
 }
 
 // processGetComposition проверить наличие - FK 1:M
-func (s *Service) processGetComposition(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, queryOptions storage.QueryOptions, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
+func (s *Service) processGetComposition(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, row *_meta.Object, queryOptions storage.QueryOptions, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
 	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && processOptions != nil {
 
 		// Функция восстановления после паники в reflect
@@ -167,7 +167,7 @@ func (s *Service) processGetComposition(ctx context.Context, requestID uint64, e
 
 									// Создать копию объекта без тегов, чтобы исключить рекурсии при выводе в JSON / XML
 									// Сформировать выходную структуру - все поля, но без tag
-									if rowAssociation, err = s.newRowAllEmptyTag(requestID, entity); err != nil {
+									if rowAssociation, err = s.newRowAllEmptyTag(requestID, entity, processOptions); err != nil {
 										return err
 									} else {
 										// Скопируем только

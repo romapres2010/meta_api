@@ -231,12 +231,14 @@ http_logger:
 # конфигурация сервиса БД для API
 api_db_storage:
     query_option:
-        delimiter: "[]"               # [] разделить для определения спец параметров
-        name_format: "[name_format]"  # [name_format] формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
-        db_order: "[db_order]"        # [db_order] последовательность сортировки строк в ответе
-        db_where: "[db_where]"        # [db_where] фраза where для встраивания в запрос
-        db_limit: "[db_limit]"        # [db_limit] ограничение на выборку данных в запросе
-        db_offset: "[db_offset]"      # [db_offset] сдвиг строки, с которой начать выводить данные в запросе
+#        delimiter: "[]"            # [] разделить для определения спец параметров
+        delimiter_start: "["        # [ разделить начала для определения спец параметров
+        delimiter_end: "]"          # ] разделить конца для определения спец параметров
+        name_format: "name_format"  # [name_format] формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
+        db_order: "db_order"        # [db_order] последовательность сортировки строк в ответе
+        db_where: "db_where"        # [db_where] фраза where для встраивания в запрос
+        db_limit: "db_limit"        # [db_limit] ограничение на выборку данных в запросе
+        db_offset: "db_offset"      # [db_offset] сдвиг строки, с которой начать выводить данные в запросе
     storages:
         Utce:
             name: Utce                  # имя подключения
@@ -274,21 +276,24 @@ api_service:
     entity_config_file: /app/defcfg/meta/global_entities.yaml  # глобальное имя файл с описанием meta, каждая сущность россыпью в каталоге
     populate_cache_on_start: false                   # наполнить cache при старте из БД
     query_option:
-        delimiter: "[]"                             # [] разделить для определения спец параметров
-        tx: "[tx]"                                  # [tx] идентификатор внешней транзакции
-        fields: "[fields]"                          # [fields] фильтрация список полей в ответе
-        from_entity: "[from_entity]"                # [from_entity] имя входной сущности
-        skip_cache: "[skip_cache]"                  # [skip_cache] принудительно считать из внешнего источника
-        use_cache: "[use_cache]"                    # [use_cache] принудительно использовать кеширование - имеет приоритет над skip_cache
-        embed_error: "[embed_error]"                # [embed_error] встраивать отдельные типы некритичных ошибок в текст ответа
-        cascade_up: "[cascade_up]"                  # [cascade_up] сколько уровней вверх по FK
-        cascade_down: "[cascade_down]"              # [cascade_down] сколько уровней вниз по FK
-        name_format: "[name_format]"                # [name_format] формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
-        out_format: "[out_format]"                  # [out_format] формат вывода результата 'json', 'yaml', 'xml', 'xsl'
-        ignore_extra_field: "[ignore_extra_field]"  # [ignore_extra_field] идентификатор внешней транзакции
-        db_order: "[db_order]"                      # [db_order] последовательность сортировки строк в ответе
-        validate: "[validate]"                      # [validate] проверка данных
-        multi_row: "[multi_row]"                    # [multi_row] признак многострочной обработки
+#        delimiter: "[]"                          # [] разделить для определения спец параметров
+        delimiter_start: "["                      # [ разделить начала для определения спец параметров
+        delimiter_end: "]"                        # ] разделить конца для определения спец параметров
+        tx: "tx"                                  # [tx] идентификатор внешней транзакции
+        fields: "fields"                          # [fields] фильтрация список полей в ответе
+        from_entity: "from_entity"                # [from_entity] имя входной сущности
+        skip_cache: "skip_cache"                  # [skip_cache] принудительно считать из внешнего источника
+        use_cache: "use_cache"                    # [use_cache] принудительно использовать кеширование - имеет приоритет над skip_cache
+        embed_error: "embed_error"                # [embed_error] встраивать отдельные типы некритичных ошибок в текст ответа
+        cascade_up: "cascade_up"                  # [cascade_up] сколько уровней вверх по FK
+        cascade_down: "cascade_down"              # [cascade_down] сколько уровней вниз по FK
+        name_format: "name_format"                # [name_format] формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
+        out_format: "out_format"                  # [out_format] формат вывода результата 'json', 'yaml', 'xml', 'xsl'
+        ignore_extra_field: "ignore_extra_field"  # [ignore_extra_field] идентификатор внешней транзакции
+        db_order: "db_order"                      # [db_order] последовательность сортировки строк в ответе
+        validate: "validate"                      # [validate] проверка данных
+        multi_row: "multi_row"                    # [multi_row] признак многострочной обработки
+        filter: "filter"                          # [filter] признак динамической фильтрации
     entity_config:
         db:
             name: meta                  # имя подключения

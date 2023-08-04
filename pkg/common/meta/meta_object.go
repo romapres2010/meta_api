@@ -21,6 +21,7 @@ type Object struct {
 	ReflectValue reflect.Value // reflect.ValueOf(valPtr)
 	StructType   reflect.Type  // тип struct или slice с данными // TODO - отказаться для экономии памяти
 	IsSlice      bool          // признак, что объект является slice
+	Options      *Options      // Опции, на которых был построен объект
 
 	Objects        Objects            // для slice содержит массив объектов
 	AssociationMap ObjectReferenceMap // ассоциации, повешенные на поля
@@ -28,6 +29,20 @@ type Object struct {
 
 	cacheInvalid bool         // один объект может кешироваться с разными ключами - признак используется для инвалидации значения в кэше
 	mx           sync.RWMutex // блокировка объекта - используется для целостности по чтению из кэша и для инвалидации данных
+}
+
+// Options опции расчета
+type Options struct {
+	TxExternalId uint64               // [tx] идентификатор внешней транзакции
+	SkipCache    bool                 // [skip_cache] принудительно считать из внешнего источника
+	UseCache     bool                 // [use_cache] принудительно использовать кеширование - имеет приоритет над skip_cache
+	EmbedError   bool                 // [embed_error] встраивать отдельные типы некритичных ошибок в текст ответа
+	Validate     bool                 // [validate] проверка данных
+	OutTrace     bool                 // [out_trace] вывод трассировки
+	MultiRow     bool                 // [multi_row] признак многострочной обработки
+	Filter       bool                 // [filter] признак динамической фильтрации
+	KeepLock     bool                 // признак блокировать данные в cache
+	FilterExprs  map[*Reference]*Expr // правила фильтрации
 }
 
 func newObject(entity *Entity, fields FieldsMap, value interface{}, reflectValue reflect.Value, structType reflect.Type, isSlice bool) *Object {
@@ -66,6 +81,7 @@ func (o *Object) NewFromPtrValue(ptrValue *interface{}, isSlice bool) *Object {
 			ReflectValue: reflect.ValueOf(*ptrValue),
 			cacheInvalid: false,
 			IsSlice:      isSlice,
+			Options:      o.Options,
 		}
 
 		//if len(o.Entity.associationMap) > 0 {
@@ -93,6 +109,7 @@ func (o *Object) NewFromValue(value interface{}, isSlice bool) *Object {
 			ReflectValue: reflect.ValueOf(value),
 			cacheInvalid: false,
 			IsSlice:      isSlice,
+			Options:      o.Options,
 		}
 
 		//if len(o.Entity.associationMap) > 0 {
@@ -121,6 +138,7 @@ func (o *Object) NewFromReflectValue(reflectValue reflect.Value, isSlice bool) *
 			ReflectValue: reflectValue,
 			cacheInvalid: false,
 			IsSlice:      isSlice,
+			Options:      o.Options,
 		}
 
 		//if len(o.Entity.associationMap) > 0 {

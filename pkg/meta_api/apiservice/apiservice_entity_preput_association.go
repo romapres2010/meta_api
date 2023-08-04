@@ -15,7 +15,7 @@ import (
 	storage "github.com/romapres2010/meta_api/pkg/meta_api/storageservice"
 )
 
-func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, associationField *_meta.Field, queryOptions storage.QueryOptions, action _meta.ExprAction, cascadeUp int, cascadeDown int) (associationRow *_meta.Object, keyArgs []interface{}, err error) {
+func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, row *_meta.Object, associationField *_meta.Field, queryOptions storage.QueryOptions, action _meta.ExprAction, cascadeUp int, cascadeDown int) (associationRow *_meta.Object, keyArgs []interface{}, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && associationField != nil && processOptions != nil {
 
 		// Функция восстановления после паники в reflect
@@ -31,7 +31,7 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, entit
 		_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
 		var queryOptionsParseRef *QueryOptionsParse
-		var processOptionsRef *ProcessOptions
+		var processOptionsRef *_meta.Options
 		tic := time.Now()
 		reference := associationField.Reference()
 		toEntity := reference.ToEntity()
@@ -60,7 +60,7 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, entit
 			}
 
 			// Создадим структуру под список полей
-			associationRow, err = s.newRowRestrict(requestID, toEntity, queryOptionsParseRef.Fields)
+			associationRow, err = s.newRowRestrict(requestID, toEntity, queryOptionsParseRef.Fields, processOptionsRef)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -114,7 +114,7 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, entit
 	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && associationField != nil && processOptions != nil {}", []interface{}{s, entity, row, associationField, processOptions}).PrintfError()
 }
 
-func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, queryOptions storage.QueryOptions, action _meta.ExprAction, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
+func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, row *_meta.Object, queryOptions storage.QueryOptions, action _meta.ExprAction, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
 	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && processOptions != nil {
 
 		// Функция восстановления после паники в reflect

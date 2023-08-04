@@ -165,9 +165,29 @@ func (entity *Entity) AssociationMap() FieldsMap {
 	return nil
 }
 
+func (entity *Entity) GetAssociation(name string) *Reference {
+	if entity != nil && entity.associationMap != nil {
+		ref, ok := entity.associationMap[name]
+		if ok && ref != nil && ref.reference != nil {
+			return ref.reference
+		}
+	}
+	return nil
+}
+
 func (entity *Entity) CompositionMap() FieldsMap {
 	if entity != nil {
 		return entity.compositionMap
+	}
+	return nil
+}
+
+func (entity *Entity) GetComposition(name string) *Reference {
+	if entity != nil && entity.compositionMap != nil {
+		ref, ok := entity.compositionMap[name]
+		if ok && ref != nil && ref.reference != nil {
+			return ref.reference
+		}
 	}
 	return nil
 }

@@ -74,6 +74,32 @@ func ptrUUID(uuidValFrom *uuid.UUID) *uuid.UUID {
 	}
 }
 
+func NewExpr(entity *Entity, field *Field, Status string, Name string, Type ExprType, Action ExprAction, Code string, FieldsName []string, doInit bool) (ex *Expr, err error) {
+	if entity != nil {
+
+		// Создадим и инициируем новое Expression
+		ex = &Expr{
+			Status:     Status,
+			Name:       Name,
+			Type:       Type,
+			Action:     Action,
+			Code:       Code,
+			FieldsName: FieldsName,
+		}
+
+		if doInit {
+			if err = ex.init(entity, field); err != nil {
+				return nil, err
+			}
+			return ex, nil
+		} else {
+			return ex, nil
+		}
+
+	}
+	return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Expression '%s' - empty Entity or field", Name))
+}
+
 func (ex *Expr) init(entity *Entity, field *Field) (err error) {
 	if entity != nil {
 

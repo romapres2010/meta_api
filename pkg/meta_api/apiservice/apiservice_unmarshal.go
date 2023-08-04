@@ -47,7 +47,7 @@ func (s *Service) unmarshal(requestID uint64, buf []byte, val any, name string, 
 }
 
 // unmarshalSingle - распарсить одну строку в структуру
-func (s *Service) unmarshalSingle(requestID uint64, entity *_meta.Entity, inBuf []byte, inFormat string, ignoreExtra bool) (rowIn *_meta.Object, err error) {
+func (s *Service) unmarshalSingle(requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, inBuf []byte, inFormat string, ignoreExtra bool) (rowIn *_meta.Object, err error) {
 	if s != nil && entity != nil && inBuf != nil {
 
 		tic := time.Now()
@@ -67,7 +67,7 @@ func (s *Service) unmarshalSingle(requestID uint64, entity *_meta.Entity, inBuf 
 				if err = codec.NewDecoderBytes(inBuf, &codec.JsonHandle{}).Decode(&fieldsVal); err != nil {
 					// Сформировать структуру как образец JSON
 					myErr := _err.WithCauseTyped(_err.ERR_JSON_UNMARSHAL_ERROR, requestID, err)
-					if rowExpected, err := s.newRowAll(requestID, entity); err == nil {
+					if rowExpected, err := s.newRowAll(requestID, entity, processOptions); err == nil {
 						myErr.Extra = rowExpected.PtrValue
 					}
 					//myErr.Extra, _, _ = s.newRowPtrRestrict(requestID, entity, nil) // вернем ожидаемый формат структуры
@@ -109,7 +109,7 @@ func (s *Service) unmarshalSingle(requestID uint64, entity *_meta.Entity, inBuf 
 				//}
 
 				//Сформировать входную структуру
-				if rowIn, err = s.newRowAll(requestID, entity); err != nil {
+				if rowIn, err = s.newRowAll(requestID, entity, processOptions); err != nil {
 					return nil, err
 				}
 			} // Формирование полного набора полей
@@ -146,7 +146,7 @@ func (s *Service) unmarshalSingle(requestID uint64, entity *_meta.Entity, inBuf 
 			//}
 
 			//Сформировать входную структуру
-			if rowIn, err = s.newRowAll(requestID, entity); err != nil {
+			if rowIn, err = s.newRowAll(requestID, entity, processOptions); err != nil {
 				return nil, err
 			}
 
@@ -164,7 +164,7 @@ func (s *Service) unmarshalSingle(requestID uint64, entity *_meta.Entity, inBuf 
 }
 
 // unmarshalMulti - распарсить много строк в структуру
-func (s *Service) unmarshalMulti(requestID uint64, entity *_meta.Entity, inBuf []byte, inFormat string, ignoreExtra bool) (rowsIn *_meta.Object, err error) {
+func (s *Service) unmarshalMulti(requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, inBuf []byte, inFormat string, ignoreExtra bool) (rowsIn *_meta.Object, err error) {
 	if s != nil && entity != nil && inBuf != nil {
 
 		tic := time.Now()
@@ -178,7 +178,7 @@ func (s *Service) unmarshalMulti(requestID uint64, entity *_meta.Entity, inBuf [
 		//}
 
 		//Сформировать входную структуру
-		if rowsIn, err = s.newSliceAll(requestID, entity); err != nil {
+		if rowsIn, err = s.newSliceAll(requestID, entity, processOptions); err != nil {
 			return nil, err
 		}
 

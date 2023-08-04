@@ -22,7 +22,7 @@ func (s *Service) GetMarshal(ctx context.Context, entityName string, inFormat st
 	if s != nil && s.storageMap != nil && entityName != "" {
 
 		var queryOptionsParse *QueryOptionsParse
-		var processOptions *ProcessOptions
+		var processOptions *_meta.Options
 		var outObject *_meta.Object
 
 		tic := time.Now()
@@ -92,7 +92,7 @@ func (s *Service) GetMarshal(ctx context.Context, entityName string, inFormat st
 }
 
 // Get извлечь данные в struct - только запрошенные поля
-func (s *Service) Get(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, cascadeUp int, cascadeDown int, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowOut *_meta.Object, err error) {
+func (s *Service) Get(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, cascadeUp int, cascadeDown int, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowOut *_meta.Object, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && processOptions != nil {
 
 		tic := time.Now()
@@ -124,7 +124,7 @@ func (s *Service) Get(ctx context.Context, requestID uint64, entity *_meta.Entit
 					mess := _mes.Messages{}
 					localErrors := _err.Errors{}
 
-					if err = s.processPost(requestID, entity, processOptions, nil, rowOut, _meta.EXPR_ACTION_POST_GET, &mess, &localErrors); err != nil {
+					if err = s.processPost(requestID, entity, processOptions, nil, rowOut, queryOptions, _meta.EXPR_ACTION_POST_GET, &mess, &localErrors); err != nil {
 						return false, nil, err
 					} else {
 						if !processOptions.EmbedError { // Не встраиваем ошибки в тело данных
@@ -155,7 +155,7 @@ func (s *Service) Get(ctx context.Context, requestID uint64, entity *_meta.Entit
 }
 
 // getUnsafe извлечь данные в struct - только запрошенные поля
-func (s *Service) getUnsafe(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, cascadeUp int, cascadeDown int, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowOut *_meta.Object, err error) {
+func (s *Service) getUnsafe(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, cascadeUp int, cascadeDown int, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowOut *_meta.Object, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && processOptions != nil {
 
 		tic := time.Now()
@@ -186,7 +186,7 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, entity *_meta
 					if exists && rowResult != nil {
 
 						// Сформировать выходную структуру
-						if rowOut, err = s.newRowRestrict(requestID, entity, outFields); err != nil {
+						if rowOut, err = s.newRowRestrict(requestID, entity, outFields, processOptions); err != nil {
 							errors.Append(requestID, err)
 						} else {
 							// Скопируем только те поля, которые нужные в ответе
@@ -281,7 +281,7 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, entity *_meta
 }
 
 // getByKeyUnsafe считать поля ключа
-func (s *Service) getByKeyUnsafe(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, queryOptions storage.QueryOptions, rowIn *_meta.Object, outFields _meta.FieldsMap, key *_meta.Key) (exists bool, rowOut *_meta.Object, keyArgs []interface{}, err error) {
+func (s *Service) getByKeyUnsafe(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, queryOptions storage.QueryOptions, rowIn *_meta.Object, outFields _meta.FieldsMap, key *_meta.Key) (exists bool, rowOut *_meta.Object, keyArgs []interface{}, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && rowIn != nil && key != nil && processOptions != nil {
 
 		tic := time.Now()
@@ -316,7 +316,7 @@ func (s *Service) getByKeyUnsafe(ctx context.Context, requestID uint64, entity *
 }
 
 // getCache извлечь данные в struct - все поля
-func (s *Service) getCache(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowOut *_meta.Object, err error) {
+func (s *Service) getCache(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowOut *_meta.Object, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && processOptions != nil {
 
 		tic := time.Now()
@@ -366,7 +366,7 @@ func (s *Service) getCache(ctx context.Context, requestID uint64, entity *_meta.
 }
 
 // getExternal извлечь данные в struct - только запрошенные поля
-func (s *Service) getExternal(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowOut *_meta.Object, err error) {
+func (s *Service) getExternal(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowOut *_meta.Object, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && processOptions != nil {
 
 		tic := time.Now()
@@ -382,7 +382,7 @@ func (s *Service) getExternal(ctx context.Context, requestID uint64, entity *_me
 			return false, nil, err
 		}
 
-		if rowOut, err = s.newRowRestrict(requestID, entity, outFields); err != nil {
+		if rowOut, err = s.newRowRestrict(requestID, entity, outFields, processOptions); err != nil {
 			return false, nil, err
 		}
 

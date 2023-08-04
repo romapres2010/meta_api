@@ -15,7 +15,7 @@ import (
 	storage "github.com/romapres2010/meta_api/pkg/meta_api/storageservice"
 )
 
-func (s *Service) prePutComposition(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, compositionField *_meta.Field, queryOptions storage.QueryOptions, action _meta.ExprAction, cascadeUp int, cascadeDown int) (compositionRows *_meta.Object, keyArgs []interface{}, err error) {
+func (s *Service) prePutComposition(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, row *_meta.Object, compositionField *_meta.Field, queryOptions storage.QueryOptions, action _meta.ExprAction, cascadeUp int, cascadeDown int) (compositionRows *_meta.Object, keyArgs []interface{}, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && compositionField != nil && processOptions != nil {
 
 		// Функция восстановления после паники в reflect
@@ -32,7 +32,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, entit
 		_log.Info("START: requestID, entityName, PKValue()", requestID, entity.Name, _meta.ArgsToString("','", row.PKValue()...))
 
 		var queryOptionsParseRef *QueryOptionsParse
-		var processOptionsRef *ProcessOptions
+		var processOptionsRef *_meta.Options
 		tic := time.Now()
 		reference := compositionField.Reference()
 		toEntity := reference.ToEntity()
@@ -65,7 +65,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, entit
 			}
 
 			// Создадим slice под список полей
-			if compositionRows, err = s.newSliceRestrict(requestID, toEntity, queryOptionsParseRef.Fields); err != nil {
+			if compositionRows, err = s.newSliceRestrict(requestID, toEntity, queryOptionsParseRef.Fields, processOptionsRef); err != nil {
 				return nil, nil, err
 			}
 
@@ -80,7 +80,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, entit
 				compositionRowFieldValue := compositionSliceValue.Index(i).Addr() // указатель на текущий элемент массива
 
 				// Создадим структуру под список полей
-				compositionRow, err := s.newRowRestrict(requestID, toEntity, queryOptionsParseRef.Fields)
+				compositionRow, err := s.newRowRestrict(requestID, toEntity, queryOptionsParseRef.Fields, processOptionsRef)
 				if err != nil {
 					return nil, nil, err
 				}
@@ -164,7 +164,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, entit
 	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && compositionField != nil && processOptions != nil {}", []interface{}{s, entity, row, compositionField, processOptions}).PrintfError()
 }
 
-func (s *Service) processComposition(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, queryOptions storage.QueryOptions, action _meta.ExprAction, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
+func (s *Service) processComposition(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, row *_meta.Object, queryOptions storage.QueryOptions, action _meta.ExprAction, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
 	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity {
 
 		// Функция восстановления после паники в reflect

@@ -6,7 +6,7 @@ import (
 	_meta "github.com/romapres2010/meta_api/pkg/common/meta"
 )
 
-func (s *Service) newSlice(requestID uint64, entity *_meta.Entity, fieldsMap _meta.FieldsMap, typeCacheKey string) (slice *_meta.Object, err error) {
+func (s *Service) newSlice(requestID uint64, entity *_meta.Entity, fieldsMap _meta.FieldsMap, typeCacheKey string, processOptions *_meta.Options) (slice *_meta.Object, err error) {
 	if s != nil && entity != nil {
 
 		cacheHit := false
@@ -15,6 +15,7 @@ func (s *Service) newSlice(requestID uint64, entity *_meta.Entity, fieldsMap _me
 		if cacheHit, slice, err = entity.NewSlice(fieldsMap, typeCacheKey); err != nil {
 			return nil, err
 		}
+		slice.Options = processOptions
 
 		// регистрируем правило на созданный тип структуры если его еще не было в cache
 		if !cacheHit {
@@ -28,14 +29,14 @@ func (s *Service) newSlice(requestID uint64, entity *_meta.Entity, fieldsMap _me
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
 }
 
-func (s *Service) newSliceAll(requestID uint64, entity *_meta.Entity) (slice *_meta.Object, err error) {
+func (s *Service) newSliceAll(requestID uint64, entity *_meta.Entity, processOptions *_meta.Options) (slice *_meta.Object, err error) {
 	if s != nil && entity != nil {
-		return s.newSlice(requestID, entity, nil, entity.DefTypeCacheKey())
+		return s.newSlice(requestID, entity, nil, entity.DefTypeCacheKey(), processOptions)
 	}
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
 }
 
-func (s *Service) newSliceRestrict(requestID uint64, entity *_meta.Entity, fieldsMap _meta.FieldsMap) (slice *_meta.Object, err error) {
+func (s *Service) newSliceRestrict(requestID uint64, entity *_meta.Entity, fieldsMap _meta.FieldsMap, processOptions *_meta.Options) (slice *_meta.Object, err error) {
 	if s != nil && entity != nil {
 
 		if fieldsMap != nil {
@@ -45,7 +46,7 @@ func (s *Service) newSliceRestrict(requestID uint64, entity *_meta.Entity, field
 
 		typeCacheKey := entity.TypeCacheKey(_meta.TYPE_CACHE_KEY_PREFIX_ALL, fieldsMap)
 
-		slice, err = s.newSlice(requestID, entity, fieldsMap, typeCacheKey)
+		slice, err = s.newSlice(requestID, entity, fieldsMap, typeCacheKey, processOptions)
 		if err != nil {
 			return nil, err
 		}
@@ -55,7 +56,7 @@ func (s *Service) newSliceRestrict(requestID uint64, entity *_meta.Entity, field
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
 }
 
-func (s *Service) newRow(requestID uint64, entity *_meta.Entity, fieldsMap _meta.FieldsMap, typeCacheKey string) (row *_meta.Object, err error) {
+func (s *Service) newRow(requestID uint64, entity *_meta.Entity, fieldsMap _meta.FieldsMap, typeCacheKey string, processOptions *_meta.Options) (row *_meta.Object, err error) {
 	if s != nil && entity != nil {
 
 		cacheHit := false
@@ -65,6 +66,7 @@ func (s *Service) newRow(requestID uint64, entity *_meta.Entity, fieldsMap _meta
 		if err != nil {
 			return nil, err
 		}
+		row.Options = processOptions
 
 		// регистрируем правило на созданный тип структуры если его еще не было в cache
 		if !cacheHit {
@@ -78,21 +80,21 @@ func (s *Service) newRow(requestID uint64, entity *_meta.Entity, fieldsMap _meta
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
 }
 
-func (s *Service) newRowAll(requestID uint64, entity *_meta.Entity) (row *_meta.Object, err error) {
+func (s *Service) newRowAll(requestID uint64, entity *_meta.Entity, processOptions *_meta.Options) (row *_meta.Object, err error) {
 	if s != nil && entity != nil {
-		return s.newRow(requestID, entity, nil, entity.DefTypeCacheKey())
+		return s.newRow(requestID, entity, nil, entity.DefTypeCacheKey(), processOptions)
 	}
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
 }
 
-func (s *Service) newRowAllEmptyTag(requestID uint64, entity *_meta.Entity) (row *_meta.Object, err error) {
+func (s *Service) newRowAllEmptyTag(requestID uint64, entity *_meta.Entity, processOptions *_meta.Options) (row *_meta.Object, err error) {
 	if s != nil && entity != nil {
-		return s.newRow(requestID, entity, nil, entity.DefTypeCacheKeyEmptyTag())
+		return s.newRow(requestID, entity, nil, entity.DefTypeCacheKeyEmptyTag(), processOptions)
 	}
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
 }
 
-func (s *Service) newRowRestrict(requestID uint64, entity *_meta.Entity, fieldsMap _meta.FieldsMap) (row *_meta.Object, err error) {
+func (s *Service) newRowRestrict(requestID uint64, entity *_meta.Entity, fieldsMap _meta.FieldsMap, processOptions *_meta.Options) (row *_meta.Object, err error) {
 	if s != nil && entity != nil {
 
 		if fieldsMap != nil {
@@ -102,7 +104,7 @@ func (s *Service) newRowRestrict(requestID uint64, entity *_meta.Entity, fieldsM
 
 		typeCacheKey := entity.TypeCacheKey(_meta.TYPE_CACHE_KEY_PREFIX_ALL, fieldsMap)
 
-		row, err = s.newRow(requestID, entity, fieldsMap, typeCacheKey)
+		row, err = s.newRow(requestID, entity, fieldsMap, typeCacheKey, processOptions)
 		if err != nil {
 			return nil, err
 		}
