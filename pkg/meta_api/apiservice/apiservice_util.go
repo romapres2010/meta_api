@@ -14,28 +14,28 @@ import (
 
 // ProcessOptions опции расчета
 type ProcessOptions struct {
-	txExternalId uint64 // [tx] идентификатор внешней транзакции
-	skipCache    bool   // [skip_cache] принудительно считать из внешнего источника
-	useCache     bool   // [use_cache] принудительно использовать кеширование - имеет приоритет над skip_cache
-	embedError   bool   // [embed_error] встраивать отдельные типы некритичных ошибок в текст ответа
-	validate     bool   // [validate] проверка данных
-	outTrace     bool   // [out_trace] вывод трассировки
-	multiRow     bool   // [multi_row] признак многострочной обработки
-	filter       bool   // [filter] признак динамической фильтрации
-	keepLock     bool   // признак блокировать данные в cache
+	TxExternalId uint64 // [tx] идентификатор внешней транзакции
+	SkipCache    bool   // [skip_cache] принудительно считать из внешнего источника
+	UseCache     bool   // [use_cache] принудительно использовать кеширование - имеет приоритет над skip_cache
+	EmbedError   bool   // [embed_error] встраивать отдельные типы некритичных ошибок в текст ответа
+	Validate     bool   // [validate] проверка данных
+	OutTrace     bool   // [out_trace] вывод трассировки
+	MultiRow     bool   // [multi_row] признак многострочной обработки
+	Filter       bool   // [filter] признак динамической фильтрации
+	KeepLock     bool   // признак блокировать данные в cache
 }
 
 func (qopt *QueryOptionsParse) newProcessOptions() *ProcessOptions {
 	if qopt != nil {
 		popt := ProcessOptions{}
 
-		popt.txExternalId = qopt.TxExternalId
-		popt.useCache = qopt.UseCache
-		popt.embedError = qopt.EmbedError
-		popt.validate = qopt.Validate
-		popt.outTrace = qopt.OutTrace
-		popt.multiRow = qopt.MultiRow
-		popt.filter = qopt.Filter
+		popt.TxExternalId = qopt.TxExternalId
+		popt.UseCache = qopt.UseCache
+		popt.EmbedError = qopt.EmbedError
+		popt.Validate = qopt.Validate
+		popt.OutTrace = qopt.OutTrace
+		popt.MultiRow = qopt.MultiRow
+		popt.Filter = qopt.Filter
 
 		return &popt
 	}
@@ -78,6 +78,7 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entit
 			outFormatOption   = queryOptions[s.cfg.QueryOption.OutFormat]        // формат вывода результата 'json', 'yaml', 'xml', 'xsl'
 			outTraceOption    = queryOptions[s.cfg.QueryOption.OutTrace]         // вывод трассировки
 			multiRowOption    = queryOptions[s.cfg.QueryOption.MultiRow]         // признак многострочной обработки
+			filterOption      = queryOptions[s.cfg.QueryOption.Filter]           // признак динамической фильтрации
 			fromEntityOption  = queryOptions[s.cfg.QueryOption.FromEntity]       // имя входной сущности
 		)
 
@@ -135,6 +136,8 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entit
 		qopt.EmbedError = embedErrorOption == "true"
 
 		qopt.MultiRow = multiRowOption == "true"
+
+		qopt.Filter = filterOption == "true"
 
 		qopt.OutTrace = outTraceOption == "true"
 

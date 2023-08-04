@@ -50,7 +50,7 @@ func (s *Service) processPrePut(ctx context.Context, requestID uint64, entity *_
 
 			// TODO - в какой момент вызывать валидацию
 			// Валидация данных
-			if processOptions.validate && s.validator != nil {
+			if processOptions.Validate && s.validator != nil {
 				if err = s.validator.ValidateStructByEntity(requestID, entity, rowOut, mess); err != nil {
 					errors.Append(requestID, err)
 				}
@@ -59,10 +59,10 @@ func (s *Service) processPrePut(ctx context.Context, requestID uint64, entity *_
 			if len(*errors) > 0 || mess.HasAnyError() {
 				_log.Debug("ERROR: requestID, entityName, duration, errors", requestID, entity.Name, time.Now().Sub(tic), errors)
 
-				if processOptions.embedError { // Встраиваем ошибки в тело данных
+				if processOptions.EmbedError { // Встраиваем ошибки в тело данных
 
 					if mess.HasAnyError() {
-						mesErrors := mess.GetMessages().Errors(processOptions.outTrace, 3) // Соберем сообщения в набор ошибок
+						mesErrors := mess.GetMessages().Errors(processOptions.OutTrace, 3) // Соберем сообщения в набор ошибок
 						errors.AppendErrors(requestID, mesErrors)
 					}
 

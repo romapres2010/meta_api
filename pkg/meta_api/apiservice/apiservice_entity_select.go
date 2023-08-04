@@ -104,11 +104,11 @@ func (s *Service) Select(ctx context.Context, requestID uint64, entity *_meta.En
 					if err = s.processPost(requestID, entity, processOptions, nil, rowsOut, _meta.EXPR_ACTION_POST_GET, &mess, &localErrors); err != nil {
 						return false, nil, err
 					} else {
-						if !processOptions.embedError { // Не встраиваем ошибки в тело данных
+						if !processOptions.EmbedError { // Не встраиваем ошибки в тело данных
 							errors.AppendErrors(requestID, localErrors)
 
 							if mess.HasAnyError() {
-								mesErrors := mess.GetMessages().Errors(processOptions.outTrace, 3) // Соберем сообщения в набор ошибок
+								mesErrors := mess.GetMessages().Errors(processOptions.OutTrace, 3) // Соберем сообщения в набор ошибок
 								errors.AppendErrors(requestID, mesErrors)
 							}
 						}
@@ -187,11 +187,11 @@ func (s *Service) selectUnsafe(ctx context.Context, requestID uint64, entity *_m
 							if err = s.processGet(ctx, requestID, entity, processOptions, nil, row, queryOptions, _meta.EXPR_ACTION_INSIDE_GET, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
 								return false, nil, err
 							} else {
-								if !processOptions.embedError { // Не встраиваем ошибки в тело данных
+								if !processOptions.EmbedError { // Не встраиваем ошибки в тело данных
 									errors.AppendErrors(requestID, localErrors)
 
 									if mess.HasAnyError() {
-										mesErrors := mess.GetMessages().Errors(processOptions.outTrace, 3) // Соберем сообщения в набор ошибок
+										mesErrors := mess.GetMessages().Errors(processOptions.OutTrace, 3) // Соберем сообщения в набор ошибок
 										errors.AppendErrors(requestID, mesErrors)
 									}
 								}
@@ -286,7 +286,7 @@ func (s *Service) selectExternal(ctx context.Context, requestID uint64, entity *
 		}
 
 		// Запрос во внешний сервис - массив срок с пагинацией
-		exists, err = strg.Select(ctx, requestID, processOptions.txExternalId, rowsOut, queryOptions, key, keyArgs...)
+		exists, err = strg.Select(ctx, requestID, processOptions.TxExternalId, rowsOut, queryOptions, key, keyArgs...)
 		if err != nil {
 			return false, nil, err
 		}

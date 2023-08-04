@@ -168,7 +168,7 @@ func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, enti
 			if rowOut, err = s.convertSingleUnsafe(ctx, requestID, entityIn, processOptions, entityOut, queryOptions, rowIn, outFields); err != nil {
 
 				// Если ошибки встраиваем, то добавить структуру ответа в общий список
-				if processOptions.embedError && rowOut != nil {
+				if processOptions.EmbedError && rowOut != nil {
 					// добавляем в slice структуру из указателя - ошибки встроены
 					rowsOutRV.Set(reflect.Append(rowsOutRV, reflect.Indirect(rowOut.ReflectValue)))
 				} else {
@@ -228,7 +228,7 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, ent
 
 				// Все ошибки накапливаем общем массиве
 				if mess.HasAnyError() {
-					mesErrors := mess.GetMessages().Errors(processOptions.outTrace, 3) // Соберем сообщения в набор ошибок
+					mesErrors := mess.GetMessages().Errors(processOptions.OutTrace, 3) // Соберем сообщения в набор ошибок
 					errors.AppendErrors(requestID, mesErrors)
 				}
 			}
@@ -343,7 +343,7 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, ent
 			_log.Debug("ERROR: requestID, entityName, duration, errors", requestID, entityOut.Name, time.Now().Sub(tic), errors)
 			resultErr := errors.Error(requestID, fmt.Sprintf("Create Single Entity '%s' - ERROR", entityOut.Name))
 
-			if !processOptions.embedError {
+			if !processOptions.EmbedError {
 				return nil, resultErr // возвращаем обобщенную ошибку
 			} else {
 				if rowOut != nil {

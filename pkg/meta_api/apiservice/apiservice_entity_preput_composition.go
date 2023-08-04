@@ -91,7 +91,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, entit
 				if err = toEntity.CopyMapToStruct(reflect.Indirect(reflect.Indirect(compositionRowFieldValue)).Interface(), compositionRow, queryOptionsParseRef.Fields); err != nil {
 
 					// Если ошибки встраиваем
-					if processOptions.embedError {
+					if processOptions.EmbedError {
 
 						localErrors := _err.Errors{}
 						localErrors.Append(requestID, err)
@@ -124,7 +124,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, entit
 						//if err = s.processPrePut(ctx, requestID, txExternalId, toEntity, processOptions, nil, compositionRow, queryOptions, useCache, embedError, validate, outTrace, keepRLock, action, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
 						if err = s.processPrePut(ctx, requestID, queryOptionsParseRef.Entity, processOptionsRef, nil, compositionRow, queryOptionsParseRef.QueryOptions, action, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
 							//return nil, nil, err
-							if !processOptions.embedError {
+							if !processOptions.EmbedError {
 								// Не встраиваем ошибки - накапливаем
 								//errLocal := _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("processPrePut error - Entity '%s', PK['%s'], Composition '%s'", entity.Name, _meta.ArgsToString("','", compositionRow.PKValue()...), compositionField.Name))
 								errors.AppendErrors(requestID, localErrors)

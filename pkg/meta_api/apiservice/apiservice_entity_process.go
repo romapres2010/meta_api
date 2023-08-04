@@ -49,7 +49,7 @@ func (s *Service) processGet(ctx context.Context, requestID uint64, entity *_met
 
 			// TODO - в какой момент вызывать валидацию
 			// Валидация данных
-			if processOptions.validate && s.validator != nil {
+			if processOptions.Validate && s.validator != nil {
 				if err = s.validator.ValidateStructByEntity(requestID, entity, rowOut, mess); err != nil {
 					errors.Append(requestID, err)
 				}
@@ -58,10 +58,10 @@ func (s *Service) processGet(ctx context.Context, requestID uint64, entity *_met
 			if len(*errors) > 0 || mess.HasAnyError() {
 				_log.Debug("ERROR: requestID, entityName, duration, errors", requestID, entity.Name, time.Now().Sub(tic), errors)
 
-				if processOptions.embedError { // Встраиваем ошибки в тело данных
+				if processOptions.EmbedError { // Встраиваем ошибки в тело данных
 
 					if mess.HasAnyError() {
-						mesErrors := mess.GetMessages().Errors(processOptions.outTrace, 3) // Соберем сообщения в набор ошибок
+						mesErrors := mess.GetMessages().Errors(processOptions.OutTrace, 3) // Соберем сообщения в набор ошибок
 						errors.AppendErrors(requestID, mesErrors)
 					}
 
@@ -96,7 +96,7 @@ func (s *Service) processPost(requestID uint64, entity *_meta.Entity, processOpt
 				if err = s.processPost(requestID, row.Entity, processOptions, objectIn, row, action, mess, &localErrors); err != nil {
 					errors.Append(requestID, err)
 				} else {
-					if !processOptions.embedError { // Не встраиваем ошибки в тело данных
+					if !processOptions.EmbedError { // Не встраиваем ошибки в тело данных
 						errors.AppendErrors(requestID, localErrors)
 					}
 				}
@@ -112,7 +112,7 @@ func (s *Service) processPost(requestID uint64, entity *_meta.Entity, processOpt
 			}
 
 			// Валидация данных
-			if processOptions.validate && s.validator != nil {
+			if processOptions.Validate && s.validator != nil {
 				if err = s.validator.ValidateStructByEntity(requestID, entity, rowObject, mess); err != nil {
 					errors.Append(requestID, err)
 				}
@@ -124,7 +124,7 @@ func (s *Service) processPost(requestID uint64, entity *_meta.Entity, processOpt
 				if err = s.processPost(requestID, associationRow.Entity, processOptions, objectIn, associationRow, action, mess, &localErrors); err != nil {
 					errors.Append(requestID, err)
 				} else {
-					if !processOptions.embedError { // Не встраиваем ошибки в тело данных
+					if !processOptions.EmbedError { // Не встраиваем ошибки в тело данных
 						errors.AppendErrors(requestID, localErrors)
 					}
 				}
@@ -136,17 +136,19 @@ func (s *Service) processPost(requestID uint64, entity *_meta.Entity, processOpt
 				if err = s.processPost(requestID, compositionRows.Entity, processOptions, objectIn, compositionRows, action, mess, &localErrors); err != nil {
 					errors.Append(requestID, err)
 				} else {
-					if !processOptions.embedError { // Не встраиваем ошибки в тело данных
+					if !processOptions.EmbedError { // Не встраиваем ошибки в тело данных
 						errors.AppendErrors(requestID, localErrors)
 					}
 				}
 
-				// Фильтрация Composition
-				if compositionRowsOut, err := s.processCompositionFiltering(requestID, entity, nil, rowObject, compositionRows, composition, action, mess); err != nil {
-					errors.Append(requestID, err)
-				} else {
-					// Переопределим текущую композицию после фильтрации
-					rowObject.CompositionMap[composition] = compositionRowsOut
+				if processOptions.Filter {
+					// Фильтрация Composition
+					if compositionRowsOut, err := s.processCompositionFiltering(requestID, entity, nil, rowObject, compositionRows, composition, action, mess); err != nil {
+						errors.Append(requestID, err)
+					} else {
+						// Переопределим текущую композицию после фильтрации
+						rowObject.CompositionMap[composition] = compositionRowsOut
+					}
 				}
 			}
 
@@ -159,10 +161,10 @@ func (s *Service) processPost(requestID uint64, entity *_meta.Entity, processOpt
 			if len(*errors) > 0 || mess.HasAnyError() {
 				_log.Debug("ERROR: requestID, entityName, duration, errors", requestID, entity.Name, time.Now().Sub(tic), errors)
 
-				if processOptions.embedError { // Встраиваем ошибки в тело данных
+				if processOptions.EmbedError { // Встраиваем ошибки в тело данных
 
 					if mess.HasAnyError() {
-						mesErrors := mess.GetMessages().Errors(processOptions.outTrace, 3) // Соберем сообщения в набор ошибок
+						mesErrors := mess.GetMessages().Errors(processOptions.OutTrace, 3) // Соберем сообщения в набор ошибок
 						errors.AppendErrors(requestID, mesErrors)
 					}
 

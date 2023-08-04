@@ -162,7 +162,7 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entit
 			if rowOut, err = s.createSingleUnsafe(ctx, requestID, entity, processOptions, queryOptions, rowIn, outFields); err != nil {
 
 				// Если ошибки встраиваем, то добавить структуру ответа в общий список
-				if processOptions.embedError && rowOut != nil {
+				if processOptions.EmbedError && rowOut != nil {
 					// добавляем в slice структуру из указателя - ошибки встроены
 					rowsOutValue.Set(reflect.Append(rowsOutValue, reflect.Indirect(rowOut.ReflectValue)))
 
@@ -232,7 +232,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 
 				// Все ошибки накапливаем общем массиве
 				if mess.HasAnyError() {
-					mesErrors := mess.GetMessages().Errors(processOptions.outTrace, 3) // Соберем сообщения в набор ошибок
+					mesErrors := mess.GetMessages().Errors(processOptions.OutTrace, 3) // Соберем сообщения в набор ошибок
 					errors.AppendErrors(requestID, mesErrors)
 				}
 			}
@@ -260,7 +260,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 
 			// Все ошибки накапливаем общем массиве
 			if mess.HasAnyError() {
-				localErrors := mess.GetMessages().Errors(processOptions.outTrace, 3) // Соберем сообщения в набор ошибок
+				localErrors := mess.GetMessages().Errors(processOptions.OutTrace, 3) // Соберем сообщения в набор ошибок
 				errors.AppendErrors(requestID, localErrors)
 			}
 		} // Проверка ключей
@@ -269,7 +269,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 			if len(errors) == 0 {
 				var rowResult *_meta.Object
 
-				if processOptions.useCache {
+				if processOptions.UseCache {
 					// При использовании кэша будут созданы и возвращены все поля
 					if rowResult, err = s.createCacheSingle(ctx, requestID, entity, processOptions, rowIn, outFields); err != nil {
 						errors.Append(requestID, err)
@@ -320,7 +320,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 
 						// Все ошибки накапливаем общем массиве
 						if mess.HasAnyError() {
-							mesErrors := mess.GetMessages().Errors(processOptions.outTrace, 3) // Соберем сообщения в набор ошибок
+							mesErrors := mess.GetMessages().Errors(processOptions.OutTrace, 3) // Соберем сообщения в набор ошибок
 							errors.AppendErrors(requestID, mesErrors)
 						}
 					}
@@ -335,7 +335,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 			_log.Debug("ERROR: requestID, entityName, duration, errors", requestID, entity.Name, time.Now().Sub(tic), errors)
 			resultErr := errors.Error(requestID, fmt.Sprintf("Create Single Entity '%s' - ERROR", entity.Name))
 
-			if !processOptions.embedError {
+			if !processOptions.EmbedError {
 				return nil, resultErr // возвращаем обобщенную ошибку
 			} else {
 				if rowOut != nil {
@@ -437,7 +437,7 @@ func (s *Service) createExternalSingle(ctx context.Context, requestID uint64, en
 		}
 
 		// создать строку и получить назад указанные поля из БД
-		if err = strg.Create(ctx, requestID, processOptions.txExternalId, rowIn, rowOut); err != nil {
+		if err = strg.Create(ctx, requestID, processOptions.TxExternalId, rowIn, rowOut); err != nil {
 			return nil, err
 		}
 
