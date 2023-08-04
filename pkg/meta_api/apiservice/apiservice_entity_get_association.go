@@ -16,7 +16,7 @@ import (
 )
 
 // getAssociation извлечь данные в struct - FK 1:M
-func (s *Service) getAssociation(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, associationField *_meta.Field, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, cascadeUp int, cascadeDown int) (exists bool, associationRow *_meta.Object, keyArgs []interface{}, err error) {
+func (s *Service) getAssociation(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, associationField *_meta.Field, queryOptions storage.QueryOptions, cascadeUp int, cascadeDown int) (exists bool, associationRow *_meta.Object, keyArgs []interface{}, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && associationField != nil && processOptions != nil {
 
 		// Функция восстановления после паники в reflect
@@ -52,7 +52,7 @@ func (s *Service) getAssociation(ctx context.Context, requestID uint64, txExtern
 		}
 
 		// Найти в cache или считать из внешнего сервиса
-		exists, associationRow, err = s.getUnsafe(ctx, requestID, txExternalId, queryOptionsParseRef.Entity, processOptionsRef, queryOptionsParseRef.Fields, queryOptionsParseRef.QueryOptions, useCache, embedError, validate, outTrace, keepRLock, cascadeUp, cascadeDown, toKey, keyArgs...)
+		exists, associationRow, err = s.getUnsafe(ctx, requestID, queryOptionsParseRef.Entity, processOptionsRef, queryOptionsParseRef.Fields, queryOptionsParseRef.QueryOptions, cascadeUp, cascadeDown, toKey, keyArgs...)
 		if err != nil {
 			return false, nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Association '%s', reference Entity '%s' - ERROR get", entity.Name, associationField.Name, queryOptionsParseRef.Entity.Name)).PrintfError()
 		}
@@ -73,7 +73,7 @@ func (s *Service) getAssociation(ctx context.Context, requestID uint64, txExtern
 }
 
 // processGetAssociation проверить наличие - FK M:1
-func (s *Service) processGetAssociation(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
+func (s *Service) processGetAssociation(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, queryOptions storage.QueryOptions, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
 	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && processOptions != nil {
 
 		// Функция восстановления после паники в reflect
@@ -129,7 +129,7 @@ func (s *Service) processGetAssociation(ctx context.Context, requestID uint64, t
 			}
 
 			// Найдем строку через ссылочное поле associationField
-			exists, associationRow, keyArgs, err := s.getAssociation(ctx, requestID, txExternalId, entity, processOptions, row, associationField, queryOptions, useCache, embedError, validate, outTrace, keepRLock, cascadeUp, cascadeDown)
+			exists, associationRow, keyArgs, err := s.getAssociation(ctx, requestID, entity, processOptions, row, associationField, queryOptions, cascadeUp, cascadeDown)
 			if err != nil {
 				return err
 			}

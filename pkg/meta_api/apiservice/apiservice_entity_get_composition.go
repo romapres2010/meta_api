@@ -16,7 +16,7 @@ import (
 )
 
 // getComposition извлечь данные в struct - FK 1:M
-func (s *Service) getComposition(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, compositionField *_meta.Field, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, cascadeUp int, cascadeDown int) (exists bool, compositionRows *_meta.Object, keyArgs []interface{}, err error) {
+func (s *Service) getComposition(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, compositionField *_meta.Field, queryOptions storage.QueryOptions, cascadeUp int, cascadeDown int) (exists bool, compositionRows *_meta.Object, keyArgs []interface{}, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && compositionField != nil && processOptions != nil {
 
 		// Функция восстановления после паники в reflect
@@ -52,7 +52,7 @@ func (s *Service) getComposition(ctx context.Context, requestID uint64, txExtern
 		}
 
 		// Найти в cache или считать из внешнего сервиса
-		exists, compositionRows, err = s.selectUnsafe(ctx, requestID, txExternalId, queryOptionsParseRef.Entity, processOptionsRef, queryOptionsParseRef.Fields, queryOptionsParseRef.QueryOptions, useCache, embedError, validate, outTrace, keepRLock, cascadeUp, cascadeDown, toKey, keyArgs...)
+		exists, compositionRows, err = s.selectUnsafe(ctx, requestID, queryOptionsParseRef.Entity, processOptionsRef, queryOptionsParseRef.Fields, queryOptionsParseRef.QueryOptions, cascadeUp, cascadeDown, toKey, keyArgs...)
 		if err != nil {
 			return false, nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition '%s', reference Entity '%s' - ERROR get", entity.Name, compositionField.Name, queryOptionsParseRef.Entity.Name)).PrintfError()
 		}
@@ -74,7 +74,7 @@ func (s *Service) getComposition(ctx context.Context, requestID uint64, txExtern
 }
 
 // processGetComposition проверить наличие - FK 1:M
-func (s *Service) processGetComposition(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
+func (s *Service) processGetComposition(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, queryOptions storage.QueryOptions, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
 	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && processOptions != nil {
 
 		// Функция восстановления после паники в reflect
@@ -130,7 +130,7 @@ func (s *Service) processGetComposition(ctx context.Context, requestID uint64, t
 			}
 
 			// Найдем строку через ссылочное поле compositionField
-			exists, compositionRows, keyArgs, err := s.getComposition(ctx, requestID, txExternalId, entity, processOptions, row, compositionField, queryOptions, useCache, embedError, validate, outTrace, keepRLock, cascadeUp, cascadeDown)
+			exists, compositionRows, keyArgs, err := s.getComposition(ctx, requestID, entity, processOptions, row, compositionField, queryOptions, cascadeUp, cascadeDown)
 			if err != nil {
 				return err
 			}

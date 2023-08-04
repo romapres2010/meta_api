@@ -15,7 +15,7 @@ import (
 	storage "github.com/romapres2010/meta_api/pkg/meta_api/storageservice"
 )
 
-func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, associationField *_meta.Field, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, action _meta.ExprAction, cascadeUp int, cascadeDown int) (associationRow *_meta.Object, keyArgs []interface{}, err error) {
+func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, associationField *_meta.Field, queryOptions storage.QueryOptions, action _meta.ExprAction, cascadeUp int, cascadeDown int) (associationRow *_meta.Object, keyArgs []interface{}, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && associationField != nil && processOptions != nil {
 
 		// Функция восстановления после паники в reflect
@@ -68,7 +68,7 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, txExt
 			// Скопируем только те поля, которые нужные в ответе
 			if err = toEntity.CopyMapToStruct(reflect.Indirect(reflect.Indirect(associationFieldRV)).Interface(), associationRow, queryOptionsParseRef.Fields); err != nil {
 				// Если ошибки встраиваем
-				if embedError && associationRow != nil {
+				if processOptions.embedError && associationRow != nil {
 					localErrors := _err.Errors{}
 					localErrors.Append(requestID, err)
 
@@ -97,7 +97,7 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, txExt
 				mess := _mes.Messages{}
 				localErrors := _err.Errors{}
 				// TODO - обработать ошибки от рекурсии
-				if err = s.processPrePut(ctx, requestID, txExternalId, queryOptionsParseRef.Entity, processOptionsRef, nil, associationRow, queryOptionsParseRef.QueryOptions, useCache, embedError, validate, outTrace, keepRLock, action, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
+				if err = s.processPrePut(ctx, requestID, queryOptionsParseRef.Entity, processOptionsRef, nil, associationRow, queryOptionsParseRef.QueryOptions, action, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
 					return nil, nil, err
 				}
 			} // Рекурсивная обработка каскадно
@@ -114,7 +114,7 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, txExt
 	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && associationField != nil && processOptions != nil {}", []interface{}{s, entity, row, associationField, processOptions}).PrintfError()
 }
 
-func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, action _meta.ExprAction, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
+func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, queryOptions storage.QueryOptions, action _meta.ExprAction, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
 	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && processOptions != nil {
 
 		// Функция восстановления после паники в reflect
@@ -175,7 +175,7 @@ func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64
 			}
 
 			// Сформируем строку через ссылочное поле associationField
-			associationRow, keyArgs, err := s.prePutAssociation(ctx, requestID, txExternalId, entity, processOptions, row, associationField, queryOptions, useCache, embedError, validate, outTrace, keepRLock, action, cascadeUp, cascadeDown)
+			associationRow, keyArgs, err := s.prePutAssociation(ctx, requestID, entity, processOptions, row, associationField, queryOptions, action, cascadeUp, cascadeDown)
 			if err != nil {
 				return err
 			}

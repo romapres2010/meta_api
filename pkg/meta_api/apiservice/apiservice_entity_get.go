@@ -24,7 +24,6 @@ func (s *Service) GetMarshal(ctx context.Context, entityName string, inFormat st
 		var queryOptionsParse *QueryOptionsParse
 		var processOptions *ProcessOptions
 		var outObject *_meta.Object
-		keepRLock := false
 
 		tic := time.Now()
 
@@ -52,7 +51,7 @@ func (s *Service) GetMarshal(ctx context.Context, entityName string, inFormat st
 		}
 
 		// Найти в cache или считать из внешнего сервиса
-		if exists, outObject, err = s.Get(ctx, requestID, queryOptionsParse.TxExternalId, queryOptionsParse.Entity, processOptions, queryOptionsParse.Fields, queryOptions, queryOptionsParse.UseCache, queryOptionsParse.EmbedError, queryOptionsParse.Validate, queryOptionsParse.OutTrace, keepRLock, queryOptionsParse.CascadeUp, queryOptionsParse.CascadeDown, queryOptionsParse.Entity.PKKey(), keyArgs...); err != nil {
+		if exists, outObject, err = s.Get(ctx, requestID, queryOptionsParse.Entity, processOptions, queryOptionsParse.Fields, queryOptions, queryOptionsParse.CascadeUp, queryOptionsParse.CascadeDown, queryOptionsParse.Entity.PKKey(), keyArgs...); err != nil {
 			if outObject == nil { // структуры с встроенной ошибкой нет - возвращаем просто ошибки
 				return false, nil, inFormat, err
 			}
@@ -93,7 +92,7 @@ func (s *Service) GetMarshal(ctx context.Context, entityName string, inFormat st
 }
 
 // Get извлечь данные в struct - только запрошенные поля
-func (s *Service) Get(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, processOptions *ProcessOptions, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, cascadeUp int, cascadeDown int, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowOut *_meta.Object, err error) {
+func (s *Service) Get(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, cascadeUp int, cascadeDown int, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowOut *_meta.Object, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && processOptions != nil {
 
 		tic := time.Now()
@@ -114,7 +113,7 @@ func (s *Service) Get(ctx context.Context, requestID uint64, txExternalId uint64
 		// TODO - начать транзакцию на чтение, если txExternalId == 0
 
 		// Найти в cache или считать из внешнего сервиса
-		exists, rowOut, err = s.getUnsafe(ctx, requestID, txExternalId, entity, processOptions, outFields, queryOptions, useCache, embedError, validate, outTrace, keepRLock, cascadeUp, cascadeDown, key, keyArgs...)
+		exists, rowOut, err = s.getUnsafe(ctx, requestID, entity, processOptions, outFields, queryOptions, cascadeUp, cascadeDown, key, keyArgs...)
 		if err != nil {
 			return false, nil, err
 		}
@@ -125,14 +124,14 @@ func (s *Service) Get(ctx context.Context, requestID uint64, txExternalId uint64
 					mess := _mes.Messages{}
 					localErrors := _err.Errors{}
 
-					if err = s.processPost(requestID, entity, processOptions, nil, rowOut, embedError, validate, outTrace, _meta.EXPR_ACTION_POST_GET, &mess, &localErrors); err != nil {
+					if err = s.processPost(requestID, entity, processOptions, nil, rowOut, _meta.EXPR_ACTION_POST_GET, &mess, &localErrors); err != nil {
 						return false, nil, err
 					} else {
-						if !embedError { // Не встраиваем ошибки в тело данных
+						if !processOptions.embedError { // Не встраиваем ошибки в тело данных
 							errors.AppendErrors(requestID, localErrors)
 
 							if mess.HasAnyError() {
-								mesErrors := mess.GetMessages().Errors(outTrace, 3) // Соберем сообщения в набор ошибок
+								mesErrors := mess.GetMessages().Errors(processOptions.outTrace, 3) // Соберем сообщения в набор ошибок
 								errors.AppendErrors(requestID, mesErrors)
 							}
 						}
@@ -156,7 +155,7 @@ func (s *Service) Get(ctx context.Context, requestID uint64, txExternalId uint64
 }
 
 // getUnsafe извлечь данные в struct - только запрошенные поля
-func (s *Service) getUnsafe(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, processOptions *ProcessOptions, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, cascadeUp int, cascadeDown int, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowOut *_meta.Object, err error) {
+func (s *Service) getUnsafe(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, cascadeUp int, cascadeDown int, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowOut *_meta.Object, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && processOptions != nil {
 
 		tic := time.Now()
@@ -177,10 +176,10 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, txExternalId 
 		{ // Извлечь из cache или внешнего источника
 			var rowResult *_meta.Object
 
-			if useCache {
+			if processOptions.useCache {
 				// Найти в cache или считать из внешнего сервиса все поля
 				// Найденная запись будет заблокирована на чтение до завершения текущей операции
-				exists, rowResult, err = s.getCache(ctx, requestID, txExternalId, entity, processOptions, nil, queryOptions, keepRLock, key, keyArgs...)
+				exists, rowResult, err = s.getCache(ctx, requestID, entity, processOptions, nil, queryOptions, key, keyArgs...)
 				if err != nil {
 					errors.Append(requestID, err)
 				} else {
@@ -199,7 +198,7 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, txExternalId 
 					}
 				}
 			} else {
-				exists, rowResult, err = s.getExternal(ctx, requestID, txExternalId, entity, processOptions, outFields, queryOptions, key, keyArgs...)
+				exists, rowResult, err = s.getExternal(ctx, requestID, entity, processOptions, outFields, queryOptions, key, keyArgs...)
 				if err != nil {
 					errors.Append(requestID, err)
 				} else {
@@ -218,7 +217,7 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, txExternalId 
 						localErrors := _err.Errors{}
 
 						// Пост обработка только для полей, которые нужно возвращать
-						if err = s.processGet(ctx, requestID, txExternalId, entity, processOptions, nil, rowOut, queryOptions, useCache, false, validate, outTrace, keepRLock, _meta.EXPR_ACTION_INSIDE_GET, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
+						if err = s.processGet(ctx, requestID, entity, processOptions, nil, rowOut, queryOptions, _meta.EXPR_ACTION_INSIDE_GET, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
 							// TODO - подумать место, где разблокировать
 							return false, nil, err
 						} else {
@@ -226,7 +225,7 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, txExternalId 
 
 							// Все ошибки накапливаем общем массиве
 							if mess.HasAnyError() {
-								mesErrors := mess.GetMessages().Errors(outTrace, 3) // Соберем сообщения в набор ошибок
+								mesErrors := mess.GetMessages().Errors(processOptions.outTrace, 3) // Соберем сообщения в набор ошибок
 								errors.AppendErrors(requestID, mesErrors)
 							}
 
@@ -248,7 +247,7 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, txExternalId 
 			_log.Debug("ERROR: requestID, entityName, keyName, keyArgs, duration", requestID, entity.Name, key.Name, keyArgs, time.Now().Sub(tic))
 			resultErr := errors.Error(requestID, fmt.Sprintf("Get Single Entity '%s' - ERROR", entity.Name))
 
-			if !embedError {
+			if !processOptions.embedError {
 				_log.Debug("ERROR: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
 				return false, nil, resultErr // возвращаем обобщенную ошибку
 			} else {
@@ -282,7 +281,7 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, txExternalId 
 }
 
 // getByKeyUnsafe считать поля ключа
-func (s *Service) getByKeyUnsafe(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, processOptions *ProcessOptions, queryOptions storage.QueryOptions, rowIn *_meta.Object, outFields _meta.FieldsMap, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, key *_meta.Key) (exists bool, rowOut *_meta.Object, keyArgs []interface{}, err error) {
+func (s *Service) getByKeyUnsafe(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, queryOptions storage.QueryOptions, rowIn *_meta.Object, outFields _meta.FieldsMap, key *_meta.Key) (exists bool, rowOut *_meta.Object, keyArgs []interface{}, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && rowIn != nil && key != nil && processOptions != nil {
 
 		tic := time.Now()
@@ -303,7 +302,7 @@ func (s *Service) getByKeyUnsafe(ctx context.Context, requestID uint64, txExtern
 			return false, nil, nil, err
 		} else {
 			// Найти в cache или считать из внешнего сервиса, возврат только полей ключа
-			exists, rowOut, err = s.getUnsafe(ctx, requestID, txExternalId, entity, processOptions, outFields, queryOptions, useCache, embedError, validate, outTrace, keepRLock, 0, 0, key, keyArgs...)
+			exists, rowOut, err = s.getUnsafe(ctx, requestID, entity, processOptions, outFields, queryOptions, 0, 0, key, keyArgs...)
 			if err != nil {
 				return false, nil, nil, err
 			}
@@ -317,7 +316,7 @@ func (s *Service) getByKeyUnsafe(ctx context.Context, requestID uint64, txExtern
 }
 
 // getCache извлечь данные в struct - все поля
-func (s *Service) getCache(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, processOptions *ProcessOptions, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, keepRLock bool, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowOut *_meta.Object, err error) {
+func (s *Service) getCache(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowOut *_meta.Object, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && processOptions != nil {
 
 		tic := time.Now()
@@ -326,7 +325,7 @@ func (s *Service) getCache(ctx context.Context, requestID uint64, txExternalId u
 		_log.Debug("START: requestID, entityName, keyName, keyArgs", requestID, entity.Name, key.Name, keyArgs)
 
 		// Ищем в cache - там содержится полный набор полей
-		if cacheHit, rowOut, err = s.cacheGetRowUnsafeByKey(entity, key, keepRLock, keyArgs...); cacheHit {
+		if cacheHit, rowOut, err = s.cacheGetRowUnsafeByKey(entity, key, processOptions.keepLock, keyArgs...); cacheHit {
 			//_log.Info("START - found in cache: requestID, entityName, keyName, keyArgs, object.PtrValue", requestID, entity.Name, key.Name, keyArgs, &rowOut.PtrValue)
 			return true, rowOut, nil
 			//} else {
@@ -335,7 +334,7 @@ func (s *Service) getCache(ctx context.Context, requestID uint64, txExternalId u
 
 		// Запрашиваем все поля для наполнения cache
 		_log.Debug("USE cache - get ALL fields from external service: entityName", entity.Name)
-		if exists, rowOut, err = s.getExternal(ctx, requestID, txExternalId, entity, processOptions, nil, queryOptions, key, keyArgs...); err != nil {
+		if exists, rowOut, err = s.getExternal(ctx, requestID, entity, processOptions, nil, queryOptions, key, keyArgs...); err != nil {
 			return false, nil, err
 		}
 
@@ -367,7 +366,7 @@ func (s *Service) getCache(ctx context.Context, requestID uint64, txExternalId u
 }
 
 // getExternal извлечь данные в struct - только запрошенные поля
-func (s *Service) getExternal(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, processOptions *ProcessOptions, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowOut *_meta.Object, err error) {
+func (s *Service) getExternal(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, outFields _meta.FieldsMap, queryOptions storage.QueryOptions, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowOut *_meta.Object, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && processOptions != nil {
 
 		tic := time.Now()
@@ -388,7 +387,7 @@ func (s *Service) getExternal(ctx context.Context, requestID uint64, txExternalI
 		}
 
 		// Запрос во внешний сервис
-		exists, err = strg.Get(ctx, requestID, txExternalId, rowOut, queryOptions, key, keyArgs...)
+		exists, err = strg.Get(ctx, requestID, processOptions.txExternalId, rowOut, queryOptions, key, keyArgs...)
 		if err != nil {
 			return false, nil, err
 		}

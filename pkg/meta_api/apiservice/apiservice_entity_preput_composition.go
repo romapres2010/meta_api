@@ -15,7 +15,7 @@ import (
 	storage "github.com/romapres2010/meta_api/pkg/meta_api/storageservice"
 )
 
-func (s *Service) prePutComposition(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, compositionField *_meta.Field, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, action _meta.ExprAction, cascadeUp int, cascadeDown int) (compositionRows *_meta.Object, keyArgs []interface{}, err error) {
+func (s *Service) prePutComposition(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, compositionField *_meta.Field, queryOptions storage.QueryOptions, action _meta.ExprAction, cascadeUp int, cascadeDown int) (compositionRows *_meta.Object, keyArgs []interface{}, err error) {
 	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && compositionField != nil && processOptions != nil {
 
 		// Функция восстановления после паники в reflect
@@ -91,7 +91,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, txExt
 				if err = toEntity.CopyMapToStruct(reflect.Indirect(reflect.Indirect(compositionRowFieldValue)).Interface(), compositionRow, queryOptionsParseRef.Fields); err != nil {
 
 					// Если ошибки встраиваем
-					if embedError {
+					if processOptions.embedError {
 
 						localErrors := _err.Errors{}
 						localErrors.Append(requestID, err)
@@ -122,9 +122,9 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, txExt
 						mess := _mes.Messages{}
 						localErrors := _err.Errors{}
 						//if err = s.processPrePut(ctx, requestID, txExternalId, toEntity, processOptions, nil, compositionRow, queryOptions, useCache, embedError, validate, outTrace, keepRLock, action, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
-						if err = s.processPrePut(ctx, requestID, txExternalId, queryOptionsParseRef.Entity, processOptionsRef, nil, compositionRow, queryOptionsParseRef.QueryOptions, useCache, embedError, validate, outTrace, keepRLock, action, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
+						if err = s.processPrePut(ctx, requestID, queryOptionsParseRef.Entity, processOptionsRef, nil, compositionRow, queryOptionsParseRef.QueryOptions, action, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
 							//return nil, nil, err
-							if !embedError {
+							if !processOptions.embedError {
 								// Не встраиваем ошибки - накапливаем
 								//errLocal := _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("processPrePut error - Entity '%s', PK['%s'], Composition '%s'", entity.Name, _meta.ArgsToString("','", compositionRow.PKValue()...), compositionField.Name))
 								errors.AppendErrors(requestID, localErrors)
@@ -164,7 +164,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, txExt
 	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity && compositionField != nil && processOptions != nil {}", []interface{}{s, entity, row, compositionField, processOptions}).PrintfError()
 }
 
-func (s *Service) processComposition(ctx context.Context, requestID uint64, txExternalId uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, queryOptions storage.QueryOptions, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool, action _meta.ExprAction, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
+func (s *Service) processComposition(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *ProcessOptions, row *_meta.Object, queryOptions storage.QueryOptions, action _meta.ExprAction, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
 	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity {
 
 		// Функция восстановления после паники в reflect
@@ -226,7 +226,7 @@ func (s *Service) processComposition(ctx context.Context, requestID uint64, txEx
 			}
 
 			// Найдем строку через ссылочное поле compositionField
-			compositionRows, keyArgs, err := s.prePutComposition(ctx, requestID, txExternalId, entity, processOptions, row, compositionField, queryOptions, useCache, embedError, validate, outTrace, keepRLock, action, cascadeUp, cascadeDown)
+			compositionRows, keyArgs, err := s.prePutComposition(ctx, requestID, entity, processOptions, row, compositionField, queryOptions, action, cascadeUp, cascadeDown)
 			if err != nil {
 				return err
 			}

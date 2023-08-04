@@ -28,9 +28,7 @@ func (s *Service) ConvertMarshal(ctx context.Context, entityName string, inBuf [
 		var inFields _meta.FieldsMap
 		var inObject *_meta.Object
 		var outObject *_meta.Object
-		var txExternalId uint64 // TODO заменить на входные параметры
 		var queryOptions = inQueryOptions.Copy()
-		keepRLock := false
 
 		tic := time.Now()
 
@@ -84,14 +82,14 @@ func (s *Service) ConvertMarshal(ctx context.Context, entityName string, inBuf [
 
 		if queryOptionsParse.MultiRow {
 			// конвертировать массив строк
-			if outObject, err = s.convertMultiUnsafe(ctx, requestID, txExternalId, queryOptionsParse.FromEntity, processOptions, queryOptionsParse.Entity, queryOptions, inObject, queryOptionsParse.Fields, queryOptionsParse.UseCache, queryOptionsParse.EmbedError, queryOptionsParse.Validate, queryOptionsParse.OutTrace, keepRLock); err != nil {
+			if outObject, err = s.convertMultiUnsafe(ctx, requestID, queryOptionsParse.FromEntity, processOptions, queryOptionsParse.Entity, queryOptions, inObject, queryOptionsParse.Fields); err != nil {
 				if outObject == nil { // структуры с встроенной ошибкой нет - возвращаем просто ошибки
 					return nil, inFormat, err
 				}
 			}
 		} else {
 			// конвертировать строку
-			if outObject, err = s.convertSingleUnsafe(ctx, requestID, txExternalId, queryOptionsParse.FromEntity, processOptions, queryOptionsParse.Entity, queryOptions, inObject, queryOptionsParse.Fields, queryOptionsParse.UseCache, queryOptionsParse.EmbedError, queryOptionsParse.Validate, queryOptionsParse.OutTrace, keepRLock); err != nil {
+			if outObject, err = s.convertSingleUnsafe(ctx, requestID, queryOptionsParse.FromEntity, processOptions, queryOptionsParse.Entity, queryOptions, inObject, queryOptionsParse.Fields); err != nil {
 				if outObject == nil { // структуры с встроенной ошибкой нет - возвращаем просто ошибки
 					return nil, inFormat, err
 				}
@@ -119,7 +117,7 @@ func (s *Service) ConvertMarshal(ctx context.Context, entityName string, inBuf [
 	return nil, inFormat, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entityName != '' {}", []interface{}{s, entityName}).PrintfError()
 }
 
-func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, txExternalId uint64, entityIn *_meta.Entity, processOptions *ProcessOptions, entityOut *_meta.Entity, queryOptions storage.QueryOptions, rowsIn *_meta.Object, outFields _meta.FieldsMap, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool) (rowsOut *_meta.Object, err error) {
+func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, entityIn *_meta.Entity, processOptions *ProcessOptions, entityOut *_meta.Entity, queryOptions storage.QueryOptions, rowsIn *_meta.Object, outFields _meta.FieldsMap) (rowsOut *_meta.Object, err error) {
 	if s != nil && s.storageMap != nil && entityIn != nil && entityOut != nil && rowsIn != nil && processOptions != nil {
 
 		tic := time.Now()
@@ -167,10 +165,10 @@ func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, txEx
 			rowsIn.AppendObject(rowIn)
 
 			// создать строку во внешнем сервисе
-			if rowOut, err = s.convertSingleUnsafe(ctx, requestID, txExternalId, entityIn, processOptions, entityOut, queryOptions, rowIn, outFields, useCache, embedError, validate, outTrace, keepRLock); err != nil {
+			if rowOut, err = s.convertSingleUnsafe(ctx, requestID, entityIn, processOptions, entityOut, queryOptions, rowIn, outFields); err != nil {
 
 				// Если ошибки встраиваем, то добавить структуру ответа в общий список
-				if embedError && rowOut != nil {
+				if processOptions.embedError && rowOut != nil {
 					// добавляем в slice структуру из указателя - ошибки встроены
 					rowsOutRV.Set(reflect.Append(rowsOutRV, reflect.Indirect(rowOut.ReflectValue)))
 				} else {
@@ -194,7 +192,7 @@ func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, txEx
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entityIn != nil && entityOut != nil && rowsIn != nil && processOptions != nil {}", []interface{}{s, entityIn, entityOut, rowsIn, processOptions}).PrintfError()
 }
 
-func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, txExternalId uint64, entityIn *_meta.Entity, processOptions *ProcessOptions, entityOut *_meta.Entity, queryOptions storage.QueryOptions, rowIn *_meta.Object, outFields _meta.FieldsMap, useCache bool, embedError bool, validate bool, outTrace bool, keepRLock bool) (rowOut *_meta.Object, err error) {
+func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, entityIn *_meta.Entity, processOptions *ProcessOptions, entityOut *_meta.Entity, queryOptions storage.QueryOptions, rowIn *_meta.Object, outFields _meta.FieldsMap) (rowOut *_meta.Object, err error) {
 	if s != nil && s.storageMap != nil && entityIn != nil && entityOut != nil && rowIn != nil && processOptions != nil {
 
 		tic := time.Now()
@@ -223,14 +221,14 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, txE
 			}
 
 			// В ходе предобработки нужно вычислить поля, перед их вставкой
-			if err = s.processPrePut(ctx, requestID, txExternalId, entityIn, processOptions, nil, rowIn, queryOptions, useCache, embedError, validate, outTrace, keepRLock, _meta.EXPR_ACTION_PRE_PUT, -1, -1, &mess, &localErrors); err != nil {
+			if err = s.processPrePut(ctx, requestID, entityIn, processOptions, nil, rowIn, queryOptions, _meta.EXPR_ACTION_PRE_PUT, -1, -1, &mess, &localErrors); err != nil {
 				return nil, err
 			} else {
 				errors.AppendErrors(requestID, localErrors)
 
 				// Все ошибки накапливаем общем массиве
 				if mess.HasAnyError() {
-					mesErrors := mess.GetMessages().Errors(outTrace, 3) // Соберем сообщения в набор ошибок
+					mesErrors := mess.GetMessages().Errors(processOptions.outTrace, 3) // Соберем сообщения в набор ошибок
 					errors.AppendErrors(requestID, mesErrors)
 				}
 			}
@@ -345,7 +343,7 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, txE
 			_log.Debug("ERROR: requestID, entityName, duration, errors", requestID, entityOut.Name, time.Now().Sub(tic), errors)
 			resultErr := errors.Error(requestID, fmt.Sprintf("Create Single Entity '%s' - ERROR", entityOut.Name))
 
-			if !embedError {
+			if !processOptions.embedError {
 				return nil, resultErr // возвращаем обобщенную ошибку
 			} else {
 				if rowOut != nil {
@@ -387,7 +385,7 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, txE
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entityIn != nil  && entityOut != nil && rowIn != nil && processOptions != nil {}", []interface{}{s, entityIn, entityOut, rowIn, processOptions}).PrintfError()
 }
 
-func (s *Service) convertCacheSingle(ctx context.Context, requestID uint64, txExternalId uint64, entityIn *_meta.Entity, processOptions *ProcessOptions, entityOut *_meta.Entity, rowIn *_meta.Object, outFields _meta.FieldsMap, keepLock bool) (rowOut *_meta.Object, err error) {
+func (s *Service) convertCacheSingle(ctx context.Context, requestID uint64, entityIn *_meta.Entity, processOptions *ProcessOptions, entityOut *_meta.Entity, rowIn *_meta.Object, outFields _meta.FieldsMap) (rowOut *_meta.Object, err error) {
 	if s != nil && s.storageMap != nil && entityIn != nil && entityOut != nil && rowIn != nil && processOptions != nil {
 
 		tic := time.Now()
@@ -395,7 +393,7 @@ func (s *Service) convertCacheSingle(ctx context.Context, requestID uint64, txEx
 		_log.Debug("START: requestID, entityName", requestID, entityOut.Name)
 
 		// Создадим во внешнем сервисе и вернем ВСЕ поля
-		if rowOut, err = s.convertExternalSingle(ctx, requestID, txExternalId, entityIn, processOptions, entityOut, rowIn, nil); err != nil {
+		if rowOut, err = s.convertExternalSingle(ctx, requestID, entityIn, processOptions, entityOut, rowIn, nil); err != nil {
 			return nil, err
 		}
 
@@ -424,7 +422,7 @@ func (s *Service) convertCacheSingle(ctx context.Context, requestID uint64, txEx
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "f s != nil && s.storageMap != nil && entityIn != nil && entityOut != nil && rowIn != nil && processOptions != nil {}", []interface{}{s, entityIn, entityOut, rowIn, processOptions}).PrintfError()
 }
 
-func (s *Service) convertExternalSingle(ctx context.Context, requestID uint64, txExternalId uint64, entityIn *_meta.Entity, processOptions *ProcessOptions, entityOut *_meta.Entity, rowIn *_meta.Object, outFields _meta.FieldsMap) (rowOut *_meta.Object, err error) {
+func (s *Service) convertExternalSingle(ctx context.Context, requestID uint64, entityIn *_meta.Entity, processOptions *ProcessOptions, entityOut *_meta.Entity, rowIn *_meta.Object, outFields _meta.FieldsMap) (rowOut *_meta.Object, err error) {
 	if s != nil && s.storageMap != nil && entityIn != nil && entityOut != nil && rowIn != nil && processOptions != nil {
 
 		tic := time.Now()

@@ -22,7 +22,6 @@ func (s *Service) XlsMarshal(ctx context.Context, entityName string, queryOption
 		var queryOptionsParse *QueryOptionsParse
 		var processOptions *ProcessOptions
 		var rowsOutPtr interface{}
-		keepRLock := false
 
 		_log.Debug("START: requestID, entityName", requestID, entityName)
 
@@ -30,7 +29,7 @@ func (s *Service) XlsMarshal(ctx context.Context, entityName string, queryOption
 			return nil, err
 		}
 
-		if _, rowsOutPtr, err = s.selectUnsafe(ctx, requestID, queryOptionsParse.TxExternalId, queryOptionsParse.Entity, processOptions, queryOptionsParse.Fields, queryOptions, queryOptionsParse.UseCache, queryOptionsParse.EmbedError, queryOptionsParse.Validate, queryOptionsParse.OutTrace, keepRLock, queryOptionsParse.CascadeUp, queryOptionsParse.CascadeDown, nil); err != nil {
+		if _, rowsOutPtr, err = s.selectUnsafe(ctx, requestID, queryOptionsParse.Entity, processOptions, queryOptionsParse.Fields, queryOptions, queryOptionsParse.CascadeUp, queryOptionsParse.CascadeDown, nil); err != nil {
 			return nil, err
 		}
 
