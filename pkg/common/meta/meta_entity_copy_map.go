@@ -14,9 +14,9 @@ import (
 )
 
 // CopyMapToStruct - Копирование map в struct
-func (entity *Entity) CopyMapToStruct(fromMapInterface interface{}, toStruct *Object, outFields FieldsMap) (err error) {
+func (entity *Entity) CopyMapToStruct(fromMapInterface interface{}, toRow *Object, outFields FieldsMap) (err error) {
 
-	if fromMapInterface != nil && toStruct != nil {
+	if fromMapInterface != nil && toRow != nil {
 		//https://www.golinuxcloud.com/go-map-to-struct/
 
 		var fromMap map[string]interface{}
@@ -49,16 +49,16 @@ func (entity *Entity) CopyMapToStruct(fromMapInterface interface{}, toStruct *Ob
 		}
 
 		// На вход получаем только указатели на struct
-		if toStruct.ReflectValue.Kind() != reflect.Ptr || reflect.Indirect(toStruct.ReflectValue).Kind() != reflect.Struct {
-			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "toStruct.Value must to be pointer to struct", []interface{}{toStruct.ReflectValue.Kind().String(), reflect.Indirect(toStruct.ReflectValue).Kind()}).PrintfError()
+		if toRow.ReflectValue.Kind() != reflect.Ptr || reflect.Indirect(toRow.ReflectValue).Kind() != reflect.Struct {
+			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "toRow.Value must to be pointer to struct", []interface{}{toRow.ReflectValue.Kind().String(), reflect.Indirect(toRow.ReflectValue).Kind()}).PrintfError()
 		}
 
 		// Собственно структура
-		toRowRV := reflect.Indirect(toStruct.ReflectValue)
+		toRowRV := reflect.Indirect(toRow.ReflectValue)
 
 		// Копируем по конкретным именам полей и их индексам
 		// TODO - добавить проверку по лишним полям в fromMap
-		for _, field := range toStruct.Entity.StructFields() {
+		for _, field := range toRow.Entity.StructFields() {
 
 			// Ограничить поля определенным списком
 			if restrict {
@@ -67,7 +67,7 @@ func (entity *Entity) CopyMapToStruct(fromMapInterface interface{}, toStruct *Ob
 				}
 			}
 
-			toFieldIndex := field.indexMap[toStruct.StructType]
+			toFieldIndex := field.indexMap[toRow.StructType]
 			if toFieldIndex == nil {
 				err = _err.NewTypedTraceEmpty(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s', Field '%s' - deep struct copy error: destination field index does not exists", entity.Name, field.Name)).PrintfError()
 				errors.Append(_err.ERR_UNDEFINED_ID, err)
@@ -169,7 +169,7 @@ func (entity *Entity) CopyMapToStruct(fromMapInterface interface{}, toStruct *Ob
 		}
 		return nil
 	}
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if fromMapInterface != nil && toStruct != nil {}", []interface{}{fromMapInterface, toStruct}).PrintfError()
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if fromMapInterface != nil && toRow != nil {}", []interface{}{fromMapInterface, toRow}).PrintfError()
 }
 
 func floatToReflectValue(entityName string, fieldName string, floatValue float64, value reflect.Value) error {

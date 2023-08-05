@@ -29,7 +29,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
 		}()
 
 		//_log.Debug("START: requestID, entityName", requestID, row.Entity.Name)
-		_log.Info("START: requestID, entityName, PKValue()", requestID, row.Entity.Name, _meta.ArgsToString("','", row.PKValue()...))
+		//_log.Info("START: requestID, entityName, PKValue()", requestID, row.Entity.Name, _meta.ArgsToString("','", row.PKValue()...))
 
 		var queryOptionsParseRef *QueryOptionsParse
 		var processOptionsRef *_meta.Options
@@ -69,7 +69,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
 				return nil, nil, err
 			}
 
-			_log.Info(fmt.Sprintf("PRE: newSliceRestrict: \n'%+v', \n'%+v'", compositionRows.PtrValue, compositionRows.Value))
+			//_log.Info(fmt.Sprintf("PRE: newSliceRestrict: \n'%+v', \n'%+v'", compositionRows.PtrValue, compositionRows.Value))
 
 			// Собственно slice, в который будем вставлять
 			compositionRowsValue := reflect.Indirect(compositionRows.ReflectValue)
@@ -117,7 +117,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
 					//_log.Debug("START - processPrePut recursion: requestID, entityName, compositionRow.PKValue()", requestID, _meta.ArgsToString("','", compositionRow.PKValue()...))
 
 					{ // Рекурсивная обработка каскадно
-						_log.Info(fmt.Sprintf("PRE recursion processPrePut: \n'%s', \n'%+v', \n'%+v'", _meta.ArgsToString("','", compositionRow.PKValue()...), compositionRow.PtrValue, compositionRow.Value))
+						//_log.Info(fmt.Sprintf("PRE recursion processPrePut: \n'%s', \n'%+v', \n'%+v'", _meta.ArgsToString("','", compositionRow.PKValue()...), compositionRow.PtrValue, compositionRow.Value))
 
 						mess := _mes.Messages{}
 						localErrors := _err.Errors{}
@@ -131,7 +131,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
 							}
 						}
 
-						_log.Info(fmt.Sprintf("POST recursion processPrePut: \n'%s', \n'%+v', \n'%+v'", _meta.ArgsToString("','", compositionRow.PKValue()...), compositionRow.PtrValue, compositionRow.Value))
+						//_log.Info(fmt.Sprintf("POST recursion processPrePut: \n'%s', \n'%+v', \n'%+v'", _meta.ArgsToString("','", compositionRow.PKValue()...), compositionRow.PtrValue, compositionRow.Value))
 
 					} // Рекурсивная обработка каскадно
 
@@ -146,7 +146,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
 				}
 			}
 
-			_log.Info(fmt.Sprintf("POST: newSliceRestrict: \n'%+v', \n'%+v'", compositionRows.PtrValue, compositionRows.Value))
+			//_log.Info(fmt.Sprintf("POST: newSliceRestrict: \n'%+v', \n'%+v'", compositionRows.PtrValue, compositionRows.Value))
 
 			if len(errors) > 0 {
 				_log.Debug("ERROR: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
@@ -176,7 +176,7 @@ func (s *Service) processComposition(ctx context.Context, requestID uint64, row 
 		}()
 
 		//_log.Debug("START: requestID, entityName", requestID, row.Entity.Name)
-		_log.Info("START: requestID, entityName, PKValue()", requestID, row.Entity.Name, _meta.ArgsToString("','", row.PKValue()...))
+		//_log.Info("START: requestID, entityName, PKValue()", requestID, row.Entity.Name, _meta.ArgsToString("','", row.PKValue()...))
 
 		tic := time.Now()
 
@@ -241,8 +241,8 @@ func (s *Service) processComposition(ctx context.Context, requestID uint64, row 
 
 				compositionRowsPtrRV := reflect.ValueOf(compositionRows.PtrValue) // приведем структуру к тиму указателя на произвольный интерфейс
 
-				//_log.Info(fmt.Sprintf("PRE compositionFieldRV.Set: \n'%s', \n'%+v', \n'%+v'", _meta.ArgsToString("','", row.PKValue()...), compositionRows.PtrValue, compositionRows.Value))
-				_log.Info(fmt.Sprintf("PRE compositionFieldRV.Set: \n'%s', \n'%+v', \n'%+v'", _meta.ArgsToString("','", row.PKValue()...), compositionRows.PtrValue, row.Value))
+				////_log.Info(fmt.Sprintf("PRE compositionFieldRV.Set: \n'%s', \n'%+v', \n'%+v'", _meta.ArgsToString("','", row.PKValue()...), compositionRows.PtrValue, compositionRows.Value))
+				//_log.Info(fmt.Sprintf("PRE compositionFieldRV.Set: \n'%s', \n'%+v', \n'%+v'", _meta.ArgsToString("','", row.PKValue()...), compositionRows.PtrValue, row.Value))
 
 				// Если типы можно присваивать
 				//if reflect.TypeOf(compositionRowsPtrRV.Interface()).AssignableTo(compositionField.ReflectType()) {
@@ -307,8 +307,8 @@ func (s *Service) processComposition(ctx context.Context, requestID uint64, row 
 					//	}
 					//} // Добавить себя в реверсивную ссылку Composition-Association
 
-					//_log.Info(fmt.Sprintf("POST compositionFieldRV.Set: \n'%s', \n'%+v', \n'%+v'", _meta.ArgsToString("','", row.PKValue()...), compositionRows.PtrValue, compositionRows.Value))
-					_log.Info(fmt.Sprintf("POST compositionFieldRV.Set: \n'%s', \n'%+v', \n'%+v'", _meta.ArgsToString("','", row.PKValue()...), compositionRows.PtrValue, row.Value))
+					////_log.Info(fmt.Sprintf("POST compositionFieldRV.Set: \n'%s', \n'%+v', \n'%+v'", _meta.ArgsToString("','", row.PKValue()...), compositionRows.PtrValue, compositionRows.Value))
+					//_log.Info(fmt.Sprintf("POST compositionFieldRV.Set: \n'%s', \n'%+v', \n'%+v'", _meta.ArgsToString("','", row.PKValue()...), compositionRows.PtrValue, row.Value))
 
 				} else {
 					return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' incompatible Struct type CompositionField='%s' CompositionFieldType='%s', compositionRowsType='%s'", row.Entity.Name, compositionField.Name, compositionField.ReflectType().String(), reflect.TypeOf(compositionRows.PtrValue).String())).PrintfError()
