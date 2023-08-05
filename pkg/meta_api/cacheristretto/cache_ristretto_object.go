@@ -8,13 +8,13 @@ import (
 	_meta "github.com/romapres2010/meta_api/pkg/common/meta"
 )
 
-func (s *Service) Set(entity *_meta.Entity, key *_meta.Key, object *_meta.Object, keyArgs ...interface{}) bool {
-	if s.cache != nil && entity != nil && key != nil && object != nil {
-		s.RLock(entity)
-		defer s.RUnlock(entity)
-		//s.Lock(entity)
-		//defer s.Unlock(entity)
-		return s.SetUnsafe(entity, key, object, keyArgs...)
+func (s *Service) Set(key *_meta.Key, object *_meta.Object, keyArgs ...interface{}) bool {
+	if s.cache != nil && object != nil && key != nil && object.Entity != nil {
+		s.RLock(object.Entity)
+		defer s.RUnlock(object.Entity)
+		//s.Lock(object.Entity)
+		//defer s.Unlock(object.Entity)
+		return s.SetUnsafe(key, object, keyArgs...)
 	}
 	return false
 }
@@ -38,12 +38,12 @@ func (s *Service) Del(entity *_meta.Entity, key *_meta.Key, keyArgs ...interface
 	}
 }
 
-func (s *Service) SetUnsafe(entity *_meta.Entity, key *_meta.Key, object *_meta.Object, keyArgs ...interface{}) bool {
-	if s.cache != nil && entity != nil && key != nil && object != nil {
-		cacheKey := formatCacheKeyStr(entity, key, "__ALL__", keyArgs...)
-		entry := newCacheEntry(entity, key, cacheKey, object)
+func (s *Service) SetUnsafe(key *_meta.Key, object *_meta.Object, keyArgs ...interface{}) bool {
+	if s.cache != nil && object != nil && key != nil && object.Entity != nil {
+		cacheKey := formatCacheKeyStr(object.Entity, key, "__ALL__", keyArgs...)
+		entry := newCacheEntry(key, cacheKey, object)
 
-		return s.setUnsafe(entity, cacheKey, entry)
+		return s.setUnsafe(object.Entity, cacheKey, entry)
 	}
 	return false
 }

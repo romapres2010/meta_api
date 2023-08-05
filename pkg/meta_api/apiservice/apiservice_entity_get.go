@@ -345,7 +345,7 @@ func (s *Service) getCache(ctx context.Context, requestID uint64, entity *_meta.
 			//// Заблокируем объект - теперь его можно использовать на чтение
 			//rowOut.RLock()
 
-			if err = s.cacheSetRowUnsafe(entity, nil, rowOut); err != nil { // кэшируем все кличи
+			if err = s.cacheSetRowUnsafe(nil, rowOut); err != nil { // кэшируем все кличи
 				//rowOut.RUnlock()
 				return false, nil, err
 				//} else {

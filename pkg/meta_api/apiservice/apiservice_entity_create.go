@@ -397,7 +397,7 @@ func (s *Service) createCacheSingle(ctx context.Context, requestID uint64, entit
 			//rowOut.Lock()
 
 			// В кэш сохраняем все поля из внешнего сервиса со всеми ключами
-			if err = s.cacheSetRowUnsafe(entity, nil, rowOut); err != nil {
+			if err = s.cacheSetRowUnsafe(nil, rowOut); err != nil {
 				//rowOut.Unlock()
 				return nil, err
 			}

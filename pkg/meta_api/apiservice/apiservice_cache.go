@@ -60,26 +60,26 @@ func (s *Service) cacheSetRowUnsafePtr(entity *_meta.Entity, key *_meta.Key, row
 	return nil // не используется cache
 }
 
-func (s *Service) cacheSetRowUnsafe(entity *_meta.Entity, key *_meta.Key, row *_meta.Object) (err error) {
+func (s *Service) cacheSetRowUnsafe(key *_meta.Key, row *_meta.Object) (err error) {
 	if s != nil && s.cache != nil {
-		if entity != nil && row != nil {
+		if row != nil && row.Entity != nil {
 
 			if key == nil {
 				// Если key пустой, кешируем на все ключи, которые есть в сущности
-				for _, k := range entity.Keys {
+				for _, k := range row.Entity.Keys {
 					if k.Type == _meta.KEY_TYPE_PK || k.Type == _meta.KEY_TYPE_UK {
-						if err = s.cacheSetRowUnsafeByKey(entity, k, row); err != nil {
+						if err = s.cacheSetRowUnsafeByKey(k, row); err != nil {
 							return err
 						}
 					}
 				}
 			} else {
 				// Кешируем конкретный ключ
-				return s.cacheSetRowUnsafeByKey(entity, key, row)
+				return s.cacheSetRowUnsafeByKey(key, row)
 			}
 			return nil
 		}
-		return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if entity != nil && row != nil {}", []interface{}{entity, row, key}).PrintfError()
+		return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if row != nil && row.Entity != nil {}", []interface{}{row, key}).PrintfError()
 	}
 	return nil // не используется cache
 }
@@ -115,35 +115,35 @@ func (s *Service) cacheSetRowUnsafePtrByKey(entity *_meta.Entity, key *_meta.Key
 	return nil // не используется cache
 }
 
-func (s *Service) cacheSetRowUnsafeByKey(entity *_meta.Entity, key *_meta.Key, row *_meta.Object) (err error) {
+func (s *Service) cacheSetRowUnsafeByKey(key *_meta.Key, row *_meta.Object) (err error) {
 	if s != nil && s.cache != nil {
 
-		if entity != nil && row != nil && key != nil {
+		if row != nil && row.Entity != nil && key != nil {
 
 			// Функция восстановления после паники
 			defer func() {
 				r := recover()
 				if r != nil {
-					err = _recover.GetRecoverError(r, _err.ERR_UNDEFINED_ID, "cacheSetRowUnsafeByKey", entity.Name)
+					err = _recover.GetRecoverError(r, _err.ERR_UNDEFINED_ID, "cacheSetRowUnsafeByKey", row.Entity.Name)
 				}
 			}()
 
-			keyArgs, err := entity.KeyFieldsValue(key, row)
+			keyArgs, err := row.Entity.KeyFieldsValue(key, row)
 			if err != nil {
-				return _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s', Key '%s' - error get fields value", entity.Name, key.Name))
+				return _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s', Key '%s' - error get fields value", row.Entity.Name, key.Name))
 			}
 
 			if len(keyArgs) > 0 {
-				//cacheHit := s.cache.setEntityUnsafe(entity, key, row, keyArgs...)
-				cacheHit := s.cache.Set(entity, key, row, keyArgs...)
+				//cacheHit := s.cache.setEntityUnsafe(row.Entity, key, row, keyArgs...)
+				cacheHit := s.cache.Set(key, row, keyArgs...)
 				if !cacheHit {
-					_log.Info("DO NOT add Entity in cache - cache rejected: entityName, keyArgs", entity.Name, keyArgs)
+					_log.Info("DO NOT add Entity in cache - cache rejected: entityName, keyArgs", row.Entity.Name, keyArgs)
 				}
 			}
 
 			return nil
 		}
-		return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if entity != nil && row != nil && key != nil {}", []interface{}{entity, row, key}).PrintfError()
+		return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if row!= nil && row.Entity  != nil && key != nil {}", []interface{}{row, key}).PrintfError()
 	}
 	return nil // не используется cache
 }

@@ -123,11 +123,11 @@ type CacheEntry struct {
 	mx       sync.RWMutex
 }
 
-func newCacheEntry(entity *_meta.Entity, key *_meta.Key, cacheKey string, object *_meta.Object) *CacheEntry {
+func newCacheEntry(key *_meta.Key, cacheKey string, object *_meta.Object) *CacheEntry {
 	if object != nil {
 		e := &CacheEntry{
 			cacheKey: cacheKey,
-			entity:   entity,
+			entity:   object.Entity,
 			key:      key,
 			object:   object,
 		}

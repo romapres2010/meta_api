@@ -18,8 +18,8 @@ type CacheService interface {
 	DelPtr(entity *_meta.Entity, key *_meta.Key, keyArgs ...interface{})
 	DelPtrUnsafe(entity *_meta.Entity, key *_meta.Key, keyArgs ...interface{})
 
-	Set(entity *_meta.Entity, key *_meta.Key, object *_meta.Object, keyArgs ...interface{}) bool
-	SetUnsafe(entity *_meta.Entity, key *_meta.Key, object *_meta.Object, keyArgs ...interface{}) bool
+	Set(key *_meta.Key, object *_meta.Object, keyArgs ...interface{}) bool
+	SetUnsafe(key *_meta.Key, object *_meta.Object, keyArgs ...interface{}) bool
 	Get(entity *_meta.Entity, key *_meta.Key, keepRLock bool, keyArgs ...interface{}) (*_meta.Object, bool)
 	GetUnsafe(entity *_meta.Entity, key *_meta.Key, keepRLock bool, keyArgs ...interface{}) (*_meta.Object, bool)
 	Del(entity *_meta.Entity, key *_meta.Key, keyArgs ...interface{})
