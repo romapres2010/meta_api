@@ -150,20 +150,20 @@ func (v *Validator) ValidateStruct(externalId uint64, val any) (err error) {
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if val != nil && v != nil && v.Validator != nil {}", []interface{}{val, v}).PrintfError()
 }
 
-func (v *Validator) ValidateStructByEntity(externalId uint64, entity *_meta.Entity, row *_meta.Object, mess *_mes.Messages) (err error) {
+func (v *Validator) ValidateObject(externalId uint64, row *_meta.Object, mess *_mes.Messages) (err error) {
 
-	if v != nil && v.Validator != nil && entity != nil && mess != nil && row != nil && entity == row.Entity {
+	if v != nil && v.Validator != nil && row != nil && mess != nil && row.Entity != nil {
 
 		// Обрабатываем только структуры
 		if row.IsSlice {
-			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if row.IsSlice {}", []interface{}{v, entity, row}).PrintfError()
+			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if row.IsSlice {}", []interface{}{v, row}).PrintfError()
 		}
 
 		// Функция восстановления после паники
 		defer func() {
 			r := recover()
 			if r != nil {
-				errRecover := _recover.GetRecoverError(r, externalId, "validateStruct '"+entity.Alias.FullName+"'")
+				errRecover := _recover.GetRecoverError(r, externalId, "validateStruct '"+row.Entity.Alias.FullName+"'")
 				err = _err.WithCauseTyped(_err.ERR_VALIDATOR_COMMON_ERROR, externalId, errRecover, fmt.Sprintf("%+v", errRecover)).PrintfError()
 			}
 		}()
@@ -174,7 +174,7 @@ func (v *Validator) ValidateStructByEntity(externalId uint64, entity *_meta.Enti
 		// returns nil or ValidationErrors ( []FieldError )
 		if err = v.Validator.Struct(row.Value); err != nil {
 
-			entityFullName := entity.Name
+			entityFullName := row.Entity.Name
 
 			if _, ok := err.(*validator.InvalidValidationError); ok {
 				return _err.WithCauseTyped(_err.ERR_VALIDATOR_COMMON_ERROR, externalId, err, fmt.Sprintf("%+v", err)).PrintfError()
@@ -183,7 +183,7 @@ func (v *Validator) ValidateStructByEntity(externalId uint64, entity *_meta.Enti
 			// Дополнительные сообщения об ошибке с переводом
 			for _, validationError := range err.(validator.ValidationErrors) {
 				errorFieldName := validationError.StructField()
-				field := entity.FieldByName(errorFieldName)
+				field := row.Entity.FieldByName(errorFieldName)
 
 				if field != nil && field.Status == _meta.STATUS_ENABLED {
 					entityFieldName := field.Name
@@ -196,7 +196,7 @@ func (v *Validator) ValidateStructByEntity(externalId uint64, entity *_meta.Enti
 			return nil
 		}
 	}
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if v != nil && v.Validator != nil && entity != nil && mess != nil && row != nil && entity == row.Entity {}", []interface{}{v, row, entity, mess}).PrintfError()
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if v != nil && v.Validator != nil && row != nil && mess != nil && row.Entity != nil {}", []interface{}{v, row, mess}).PrintfError()
 }
 
 func (v *Validator) ValidateStructByEntityPtr(externalId uint64, entity *_meta.Entity, val any, mess *_mes.Messages) (err error) {

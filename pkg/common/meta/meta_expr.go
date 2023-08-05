@@ -330,7 +330,7 @@ func (ex *Expr) CalculateField(externalId uint64, row *Object) (output interface
 		}
 
 		// Установим поле по результатам расчета
-		if err = ex.entity.SetFieldValue(ex.field, row, reflect.ValueOf(output)); err != nil {
+		if err = row.SetFieldValue(ex.field, reflect.ValueOf(output)); err != nil {
 			return nil, err
 		}
 
@@ -387,7 +387,7 @@ func (ex *Expr) CopyField(externalId uint64, rowIn *Object, rowOut *Object) (out
 		}
 
 		// Установим поле по результатам расчета
-		if err = ex.entity.SetFieldValue(ex.field, rowOut, reflect.Indirect(reflect.ValueOf(output))); err != nil {
+		if err = rowOut.SetFieldValue(ex.field, reflect.Indirect(reflect.ValueOf(output))); err != nil {
 			return nil, err
 		}
 
@@ -436,7 +436,7 @@ func (ex *Expr) Convert(externalId uint64, rowIn *Object, rowOut *Object) (outpu
 		}
 
 		// Установим поле по результатам расчета
-		if err = ex.entity.SetFieldValue(ex.field, rowOut, reflect.Indirect(reflect.ValueOf(output))); err != nil {
+		if err = rowOut.SetFieldValue(ex.field, reflect.Indirect(reflect.ValueOf(output))); err != nil {
 			return nil, err
 		}
 

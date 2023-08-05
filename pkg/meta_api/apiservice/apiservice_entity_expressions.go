@@ -13,8 +13,8 @@ import (
 )
 
 // processFieldsExpressions выполнить расчет полей
-func (s *Service) processFieldsExpressions(requestID uint64, entity *_meta.Entity, rowIn *_meta.Object, row *_meta.Object, action _meta.ExprAction, mess *_mes.Messages) (err error) {
-	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity {
+func (s *Service) processFieldsExpressions(requestID uint64, rowIn *_meta.Object, row *_meta.Object, action _meta.ExprAction, mess *_mes.Messages) (err error) {
+	if s != nil && row != nil && row.Entity != nil {
 
 		tic := time.Now()
 		restrict := len(row.Fields) > 0
@@ -23,14 +23,14 @@ func (s *Service) processFieldsExpressions(requestID uint64, entity *_meta.Entit
 		defer func() {
 			r := recover()
 			if r != nil {
-				err = _recover.GetRecoverError(r, requestID, "processFieldsExpressionsPtr", entity.Name)
+				err = _recover.GetRecoverError(r, requestID, "processFieldsExpressionsPtr", row.Entity.Name)
 			}
 		}()
 
-		_log.Debug("START: requestID, entityName, action", requestID, entity.Name, action)
+		_log.Debug("START: requestID, entityName, action", requestID, row.Entity.Name, action)
 
 		// по всем выражениям, зарегистрированных на полях
-		for _, expr := range entity.FieldsExpr() {
+		for _, expr := range row.Entity.FieldsExpr() {
 			if expr.Field() != nil {
 
 				// Лишние поля не считаем
@@ -48,34 +48,34 @@ func (s *Service) processFieldsExpressions(requestID uint64, entity *_meta.Entit
 				if expr.Type == _meta.EXPR_CALCULATE {
 					// Вычислим поля
 					if output, err := expr.CalculateField(requestID, row); err != nil {
-						mess.AddTypedMessageErr(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, err, entity.Name, expr.Field().Name, expr.Name)
+						mess.AddTypedMessageErr(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, err, row.Entity.Name, expr.Field().Name, expr.Name)
 					} else {
-						_log.Debug("Success calculate: entityName, exprName, action, output", entity.Name, expr.Name, action, output)
+						_log.Debug("Success calculate: entityName, exprName, action, output", row.Entity.Name, expr.Name, action, output)
 					}
 				} else if expr.Type == _meta.EXPR_COPY && rowIn != nil {
 					// Скопируем поля из входной структуры, если ее нет - то не считать ошибкой
 					if output, err := expr.CopyField(requestID, rowIn, row); err != nil {
-						mess.AddTypedMessageErr(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, err, entity.Name, expr.Field().Name, expr.Name)
+						mess.AddTypedMessageErr(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, err, row.Entity.Name, expr.Field().Name, expr.Name)
 					} else {
-						_log.Debug("Success copy: entityName, exprName, action, output", entity.Name, expr.Name, action, output)
+						_log.Debug("Success copy: entityName, exprName, action, output", row.Entity.Name, expr.Name, action, output)
 					}
 				}
 			}
 		}
 
 		if mess.HasAnyError() {
-			_log.Debug("ERROR: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
+			_log.Debug("ERROR: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
 		} else {
-			_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
+			_log.Debug("SUCCESS: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
 		}
 		return nil
 	}
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity {}", []interface{}{s, entity, row}).PrintfError()
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil && row.Entity != nil {}", []interface{}{s, row}).PrintfError()
 }
 
 // processCompositionFiltering - отфильтровать composition и вернуть новую composition
-func (s *Service) processCompositionFiltering(requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, expr *_meta.Expr, rowIn *_meta.Object, row *_meta.Object, compositionRowsIn *_meta.Object, composition *_meta.Reference, action _meta.ExprAction, mess *_mes.Messages) (compositionRowsOut *_meta.Object, err error) {
-	if s != nil && s.storageMap != nil && entity != nil && row != nil && compositionRowsIn != nil && compositionRowsIn.IsSlice && entity == row.Entity && composition != nil {
+func (s *Service) processCompositionFiltering(requestID uint64, expr *_meta.Expr, rowIn *_meta.Object, row *_meta.Object, compositionRowsIn *_meta.Object, composition *_meta.Reference, action _meta.ExprAction, mess *_mes.Messages) (compositionRowsOut *_meta.Object, err error) {
+	if s != nil && row != nil && row.Entity != nil && compositionRowsIn != nil && compositionRowsIn.IsSlice && composition != nil {
 
 		tic := time.Now()
 
@@ -83,11 +83,11 @@ func (s *Service) processCompositionFiltering(requestID uint64, entity *_meta.En
 		defer func() {
 			r := recover()
 			if r != nil {
-				err = _recover.GetRecoverError(r, requestID, "processFieldsExpressionsPtr", entity.Name)
+				err = _recover.GetRecoverError(r, requestID, "processFieldsExpressionsPtr", row.Entity.Name)
 			}
 		}()
 
-		_log.Debug("START: requestID, entityName, action", requestID, entity.Name, action)
+		_log.Debug("START: requestID, entityName, action", requestID, row.Entity.Name, action)
 
 		if expr.Type == _meta.EXPR_FILTER {
 
@@ -99,15 +99,15 @@ func (s *Service) processCompositionFiltering(requestID uint64, entity *_meta.En
 
 			// Выполним фильтрацию Composition
 			if filteredRows, err := expr.Filter(requestID, row); err != nil {
-				mess.AddTypedMessageErr(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, err, entity.Name, "", expr.Name)
+				mess.AddTypedMessageErr(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, err, row.Entity.Name, "", expr.Name)
 			} else {
-				//_log.Debug("Success filter: entityName, exprName, action, filteredRows", entity.Name, expr.Name, action, filteredRows)
-				_log.Debug("Success filter: entityName, exprName, action", entity.Name, expr.Name, action)
+				//_log.Debug("Success filter: entityName, exprName, action, filteredRows", row.Entity.Name, expr.Name, action, filteredRows)
+				_log.Debug("Success filter: entityName, exprName, action", row.Entity.Name, expr.Name, action)
 
 				if filteredRows != nil {
 
 					// Создадим новый compositionRowsOut под тот же тип данных и набор полей
-					compositionRowsOut, err = s.newSliceRestrict(requestID, compositionRowsIn.Entity, compositionRowsIn.Fields, processOptions)
+					compositionRowsOut, err = s.newSliceRestrict(requestID, compositionRowsIn.Entity, compositionRowsIn.Fields, row.Options)
 					if err != nil {
 						return nil, err
 					}
@@ -130,32 +130,32 @@ func (s *Service) processCompositionFiltering(requestID uint64, entity *_meta.En
 					// Найдем значение поля, в которое поместить новый отфильтрованный slice
 					compositionFieldRV, err := row.FieldReflectValue(compositionField)
 					if err != nil {
-						return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Composition field='%s' value by in index", entity.Name, compositionField.Name))
+						return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Composition field='%s' value by in index", row.Entity.Name, compositionField.Name))
 					}
 
 					// Если типы можно присваивать
 					if reflect.TypeOf(compositionRowsOut.PtrValue).AssignableTo(compositionField.ReflectType()) {
 						compositionFieldRV.Set(reflect.ValueOf(compositionRowsOut.PtrValue)) // Встроим указатель на compositionRowsOut в структуру
 					} else {
-						return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' incompatible Struct type CompositionField='%s' CompositionFieldType='%s', compositionRowsType='%s'", entity.Name, compositionField.Name, compositionField.ReflectType().String(), reflect.TypeOf(compositionRowsOut.PtrValue).String())).PrintfError()
+						return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' incompatible Struct type CompositionField='%s' CompositionFieldType='%s', compositionRowsType='%s'", row.Entity.Name, compositionField.Name, compositionField.ReflectType().String(), reflect.TypeOf(compositionRowsOut.PtrValue).String())).PrintfError()
 					}
 				}
 			}
 		}
 
 		if mess.HasAnyError() {
-			_log.Debug("ERROR: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
+			_log.Debug("ERROR: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
 		} else {
-			_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
+			_log.Debug("SUCCESS: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
 		}
 		return compositionRowsOut, nil
 	}
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil && compositionRowsIn != nil && compositionRowsIn.IsSlice && entity == row.Entity && composition != nil {}", []interface{}{s, entity, row, compositionRowsIn, composition}).PrintfError()
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil  && row != nil && row.Entity != nil && compositionRowsIn != nil && compositionRowsIn.IsSlice && composition != nil {}", []interface{}{s, row, compositionRowsIn, composition}).PrintfError()
 }
 
 // processEntityExpressions выполнить расчеты
-func (s *Service) processEntityExpressions(requestID uint64, entity *_meta.Entity, rowIn *_meta.Object, row *_meta.Object, action _meta.ExprAction, mess *_mes.Messages) (err error) {
-	if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity {
+func (s *Service) processEntityExpressions(requestID uint64, rowIn *_meta.Object, row *_meta.Object, action _meta.ExprAction, mess *_mes.Messages) (err error) {
+	if s != nil && row != nil && row.Entity != nil {
 
 		tic := time.Now()
 
@@ -163,14 +163,14 @@ func (s *Service) processEntityExpressions(requestID uint64, entity *_meta.Entit
 		defer func() {
 			r := recover()
 			if r != nil {
-				err = _recover.GetRecoverError(r, requestID, "processFieldsExpressionsPtr", entity.Name)
+				err = _recover.GetRecoverError(r, requestID, "processFieldsExpressionsPtr", row.Entity.Name)
 			}
 		}()
 
-		_log.Debug("START: requestID, entityName, action", requestID, entity.Name, action)
+		_log.Debug("START: requestID, entityName, action", requestID, row.Entity.Name, action)
 
 		// по всем выражениям, зарегистрированных на полях
-		for _, expr := range entity.Exprs {
+		for _, expr := range row.Entity.Exprs {
 
 			// Только выражения, которые применимы к типу запроса
 			if !expr.CheckAction(action) {
@@ -180,27 +180,27 @@ func (s *Service) processEntityExpressions(requestID uint64, entity *_meta.Entit
 			if expr.Type == _meta.EXPR_FILTER {
 				// Вычислим
 				if output, err := expr.Filter(requestID, row); err != nil {
-					mess.AddTypedMessageErr(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, err, entity.Name, "", expr.Name)
+					mess.AddTypedMessageErr(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, err, row.Entity.Name, "", expr.Name)
 				} else {
-					_log.Debug("Success filter: entityName, exprName, action, output", entity.Name, expr.Name, action, output)
+					_log.Debug("Success filter: entityName, exprName, action, output", row.Entity.Name, expr.Name, action, output)
 				}
 			}
 		}
 
 		if mess.HasAnyError() {
-			_log.Debug("ERROR: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
+			_log.Debug("ERROR: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
 		} else {
-			_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
+			_log.Debug("SUCCESS: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
 		}
 		return nil
 	}
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && row != nil && entity == row.Entity {}", []interface{}{s, entity, row}).PrintfError()
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row!= nil && row.Entity  != nil {}", []interface{}{s, row}).PrintfError()
 }
 
 //
 //// processFieldsExpressionsPtr выполнить расчет полей
-//func (s *Service) processFieldsExpressionsPtr(requestID uint64, entity *_meta.Entity, outFields _meta.fieldsMap, rowInPtr interface{}, rowOutPtr interface{}, action _meta.ExprAction, mess *_mes.Messages) (err error) {
-//	if s != nil && s.storageMap != nil && entity != nil && rowOutPtr != nil {
+//func (s *Service) processFieldsExpressionsPtr(requestID uint64, row.Entity *_meta.Entity, outFields _meta.fieldsMap, rowInPtr interface{}, rowOutPtr interface{}, action _meta.ExprAction, mess *_mes.Messages) (err error) {
+//	if s != nil && s.storageMap != nil && row.Entity != nil && rowOutPtr != nil {
 //
 //		tic := time.Now()
 //
@@ -208,13 +208,13 @@ func (s *Service) processEntityExpressions(requestID uint64, entity *_meta.Entit
 //		defer func() {
 //			r := recover()
 //			if r != nil {
-//				err = _recover.GetRecoverError(r, requestID, "processFieldsExpressionsPtr", entity.Name)
+//				err = _recover.GetRecoverError(r, requestID, "processFieldsExpressionsPtr", row.Entity.Name)
 //			}
 //		}()
 //
-//		_log.Debug("START: requestID, entityName, action", requestID, entity.Name, action)
+//		_log.Debug("START: requestID, entityName, action", requestID, row.Entity.Name, action)
 //
-//		for _, expr := range entity.fieldsExpr {
+//		for _, expr := range row.Entity.fieldsExpr {
 //			if expr.field != nil {
 //				// Лишние поля не считаем
 //				if _, ok := outFields[expr.field.Name]; !ok {
@@ -231,33 +231,33 @@ func (s *Service) processEntityExpressions(requestID uint64, entity *_meta.Entit
 //						continue
 //					}
 //				} else {
-//					return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - incorrect action type. Allowed only 'PUT', 'GET'", entity.Name)).PrintfError()
+//					return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - incorrect action type. Allowed only 'PUT', 'GET'", row.Entity.Name)).PrintfError()
 //				}
 //
 //				if expr.Type == _meta.EXPR_CALCULATE {
 //					// Вычислим поля
 //					if output, err := expr.CalculatePtr(requestID, reflect.ValueOf(rowOutPtr)); err != nil {
-//						mess.AddTypedMessage(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, entity.Name, expr.field.Name, expr.Name, err.Error())
+//						mess.AddTypedMessage(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, row.Entity.Name, expr.field.Name, expr.Name, err.Error())
 //					} else {
-//						_log.Debug("Success calculate: entityName, fieldName, action, output", entity.Name, expr.Name, action, output)
+//						_log.Debug("Success calculate: entityName, fieldName, action, output", row.Entity.Name, expr.Name, action, output)
 //					}
 //				} else if expr.Type == _meta.EXPR_COPY && rowInPtr != nil {
 //					// Скопируем поля из входной структуры, если ее нет - то не считать ошибкой
 //					if output, err := expr.CopyPtr(requestID, reflect.ValueOf(rowInPtr), reflect.ValueOf(rowOutPtr)); err != nil {
-//						mess.AddTypedMessage(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, entity.Name, expr.field.Name, expr.Name, err.Error())
+//						mess.AddTypedMessage(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, row.Entity.Name, expr.field.Name, expr.Name, err.Error())
 //					} else {
-//						_log.Debug("Success copy: entityName, fieldName, action, output", entity.Name, expr.Name, action, output)
+//						_log.Debug("Success copy: entityName, fieldName, action, output", row.Entity.Name, expr.Name, action, output)
 //					}
 //				}
 //			}
 //		}
 //
 //		if mess.HasAnyError() {
-//			_log.Debug("ERROR: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
+//			_log.Debug("ERROR: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
 //		} else {
-//			_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
+//			_log.Debug("SUCCESS: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
 //		}
 //		return nil
 //	}
-//	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && rowOutPtr != nil {}", []interface{}{s, entity, rowOutPtr}).PrintfError()
+//	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && row.Entity != nil && rowOutPtr != nil {}", []interface{}{s, row.Entity, rowOutPtr}).PrintfError()
 //}

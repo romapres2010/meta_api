@@ -225,7 +225,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 			}
 
 			// В ходе предобработки нужно вычислить поля, перед их вставкой
-			if err = s.processGet(ctx, requestID, entity, processOptions, nil, rowIn, queryOptions, _meta.EXPR_ACTION_PUT, 1, 0, &mess, &localErrors); err != nil {
+			if err = s.processGet(ctx, requestID, nil, rowIn, queryOptions, _meta.EXPR_ACTION_PUT, 1, 0, &mess, &localErrors); err != nil {
 				return nil, err
 			} else {
 				errors.AppendErrors(requestID, localErrors)
@@ -312,7 +312,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 					localErrors := _err.Errors{}
 
 					// Пост обработка только для полей, которые нужно возвращать
-					if err = s.processGet(ctx, requestID, entity, processOptions, rowIn, rowOut, queryOptions, _meta.EXPR_ACTION_GET, 1, 0, &mess, &localErrors); err != nil {
+					if err = s.processGet(ctx, requestID, rowIn, rowOut, queryOptions, _meta.EXPR_ACTION_GET, 1, 0, &mess, &localErrors); err != nil {
 						// TODO - если ошибки после создания?? откат транзакции?
 						return nil, err
 					} else {

@@ -101,7 +101,7 @@ func (s *Service) Select(ctx context.Context, requestID uint64, entity *_meta.En
 					mess := _mes.Messages{}
 					localErrors := _err.Errors{}
 
-					if err = s.processPost(requestID, entity, processOptions, nil, rowsOut, queryOptions, _meta.EXPR_ACTION_POST_GET, &mess, &localErrors); err != nil {
+					if err = s.processPost(requestID, nil, rowsOut, queryOptions, _meta.EXPR_ACTION_POST_GET, &mess, &localErrors); err != nil {
 						return false, nil, err
 					} else {
 						if !processOptions.EmbedError { // Не встраиваем ошибки в тело данных
@@ -184,7 +184,7 @@ func (s *Service) selectUnsafe(ctx context.Context, requestID uint64, entity *_m
 							mess := _mes.Messages{}
 							localErrors := _err.Errors{}
 
-							if err = s.processGet(ctx, requestID, entity, processOptions, nil, row, queryOptions, _meta.EXPR_ACTION_INSIDE_GET, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
+							if err = s.processGet(ctx, requestID, nil, row, queryOptions, _meta.EXPR_ACTION_INSIDE_GET, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
 								return false, nil, err
 							} else {
 								if !processOptions.EmbedError { // Не встраиваем ошибки в тело данных

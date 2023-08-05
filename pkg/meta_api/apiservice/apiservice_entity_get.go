@@ -124,7 +124,7 @@ func (s *Service) Get(ctx context.Context, requestID uint64, entity *_meta.Entit
 					mess := _mes.Messages{}
 					localErrors := _err.Errors{}
 
-					if err = s.processPost(requestID, entity, processOptions, nil, rowOut, queryOptions, _meta.EXPR_ACTION_POST_GET, &mess, &localErrors); err != nil {
+					if err = s.processPost(requestID, nil, rowOut, queryOptions, _meta.EXPR_ACTION_POST_GET, &mess, &localErrors); err != nil {
 						return false, nil, err
 					} else {
 						if !processOptions.EmbedError { // Не встраиваем ошибки в тело данных
@@ -217,7 +217,7 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, entity *_meta
 						localErrors := _err.Errors{}
 
 						// Пост обработка только для полей, которые нужно возвращать
-						if err = s.processGet(ctx, requestID, entity, processOptions, nil, rowOut, queryOptions, _meta.EXPR_ACTION_INSIDE_GET, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
+						if err = s.processGet(ctx, requestID, nil, rowOut, queryOptions, _meta.EXPR_ACTION_INSIDE_GET, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
 							// TODO - подумать место, где разблокировать
 							return false, nil, err
 						} else {
@@ -297,7 +297,7 @@ func (s *Service) getByKeyUnsafe(ctx context.Context, requestID uint64, entity *
 		}
 
 		// Сформируем список критериев для поиска по ключу - порядок полей должен совпадать
-		keyArgs, err = entity.KeyFieldsValue(key, rowIn)
+		keyArgs, err = rowIn.KeyFieldsValue(key)
 		if err != nil {
 			return false, nil, nil, err
 		} else {

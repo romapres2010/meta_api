@@ -195,6 +195,27 @@ func (o *Object) SetXmlNameValue(xmlName xml.Name) (err error) {
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
 }
 
+func (o *Object) SetFieldValue(field *Field, val reflect.Value) (err error) {
+	if o != nil && o.Entity != nil {
+		return o.Entity.SetFieldValue(field, o, val)
+	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
+}
+
+func (o *Object) KeyFieldsValue(key *Key) (values []interface{}, err error) {
+	if o != nil && o.Entity != nil {
+		return o.Entity.KeyFieldsValue(key, o)
+	}
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
+}
+
+func (o *Object) ReferenceFieldsValue(reference *Reference) (values []interface{}, err error) {
+	if o != nil && o.Entity != nil {
+		return o.Entity.ReferenceFieldsValue(reference, o)
+	}
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
+}
+
 func (o *Object) SetXmlNameValueFromTag() (err error) {
 	if o != nil && o.Entity != nil {
 		return o.Entity.SetXmlNameValueFromTag(o)
