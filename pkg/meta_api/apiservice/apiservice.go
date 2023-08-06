@@ -35,7 +35,6 @@ type EntityConfig struct {
 }
 
 type QueryOptionConfig struct {
-	//Delimiter        string `yaml:"delimiter" json:"delimiter"`                   // [] разделить для определения спец параметров
 	DelimiterStart   string `yaml:"delimiter_start" json:"delimiter_start"`       // [ разделить начало для определения спец параметров
 	DelimiterEnd     string `yaml:"delimiter_end" json:"delimiter_end"`           // ] разделить конец для определения спец параметров
 	FromEntity       string `yaml:"from_entity" json:"from_entity"`               // [from_entity] имя входной сущности
@@ -53,7 +52,7 @@ type QueryOptionConfig struct {
 	DbOrder          string `yaml:"db_order" json:"db_order"`                     // [db_order] последовательность сортировки строк в ответе
 	Validate         string `yaml:"validate" json:"validate"`                     // [validate] проверка данных
 	MultiRow         string `yaml:"multi_row" json:"multi_row"`                   // [multi_row] признак многострочной обработки
-	Filter           string `yaml:"filter" json:"filter"`                         // [filter] признак динамической фильтрации
+	Filter           string `yaml:"filter" json:"filter"`                         // [filter] признак статической фильтрации
 }
 
 // Service represent API service

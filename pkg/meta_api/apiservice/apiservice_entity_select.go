@@ -92,8 +92,26 @@ func (s *Service) Select(ctx context.Context, requestID uint64, entity *_meta.En
 		// Найти в cache или считать из внешнего сервиса
 		exists, rowsOut, err = s.selectUnsafe(ctx, requestID, entity, processOptions, outFields, queryOptions, cascadeUp, cascadeDown, nil)
 		if err != nil {
-			return false, nil, err
+			// TODO - пересмотреть возврат всех остальных Get, Create, Convert
+			return false, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Select Entities '%s' - fetch error", entity.Name))
 		}
+
+		{ // Если в опциях есть динамическая фильтрация, то отработаем ее
+			if expr := rowsOut.Options.FilterExpr; expr != nil {
+
+				// Только выражения, которые применимы к типу запроса
+				if expr.CheckAction(_meta.EXPR_ACTION_POST_GET) {
+					if rowsOutFiltering, err := s.processEntityFiltering(requestID, expr, rowsOut); err != nil {
+						return false, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Select Entities '%s' - filtering error", entity.Name))
+
+					} else {
+						// TODO - встроить обработку ошибок, переданных через  &mess
+						// Переопределим текущую композицию после фильтрации
+						rowsOut = rowsOutFiltering
+					}
+				}
+			}
+		} // Если в опциях есть динамическая фильтрация, то отработаем ее
 
 		{ // Постобработка - каскадная обработка, вычисления, валидация
 			if exists {

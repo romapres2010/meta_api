@@ -17,7 +17,6 @@ type Config struct {
 }
 
 type QueryOptionConfig struct {
-	//Delimiter  string `yaml:"delimiter" json:"delimiter"`     // [] разделить для определения спец параметров
 	NameFormat     string `yaml:"name_format" json:"name_format"`         // [name_format] формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
 	DelimiterStart string `yaml:"delimiter_start" json:"delimiter_start"` // [ разделить начало для определения спец параметров
 	DelimiterEnd   string `yaml:"delimiter_end" json:"delimiter_end"`     // ] разделить конец для определения спец параметров

@@ -210,7 +210,7 @@ func (ex *Expr) Run(externalId uint64, env interface{}) (interface{}, error) {
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if ex != nil && ex.Entity != nil && ex.program != nil {}", []interface{}{ex}).PrintfError()
 }
 
-func (ex *Expr) Filter(externalId uint64, row *Object) (output interface{}, err error) {
+func (ex *Expr) FilterStruct(externalId uint64, row *Object) (output interface{}, err error) {
 	if ex != nil && ex.entity != nil && ex.program != nil && row != nil && row.ReflectValue.IsValid() {
 
 		// Функция восстановления после паники в reflect
@@ -246,6 +246,7 @@ func (ex *Expr) Filter(externalId uint64, row *Object) (output interface{}, err 
 				return nil, err
 			} else {
 
+				// TODO - вынести общую часть
 				if exprFieldRV.IsValid() && !exprFieldRV.IsZero() {
 
 					exprFieldValueIndirect := reflect.Indirect(exprFieldRV) // interface{}
@@ -278,6 +279,67 @@ func (ex *Expr) Filter(externalId uint64, row *Object) (output interface{}, err 
 		return nil, nil
 	}
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if ex != nil && ex.Entity != nil && ex.program != nil && row != nil && row.Value.IsValid() {}", []interface{}{ex, row}).PrintfError()
+}
+
+func (ex *Expr) FilterSlice(externalId uint64, rows *Object) (output interface{}, err error) {
+	if ex != nil && ex.entity != nil && ex.program != nil && rows != nil && rows.ReflectValue.IsValid() {
+
+		// Функция восстановления после паники в reflect
+		defer func() {
+			r := recover()
+			if r != nil {
+				err = _recover.GetRecoverError(r, externalId, "Filter", fmt.Sprintf("Entity '%s' Expression ['%s'] recover from panic - Code ['%s']", ex.entity.Name, ex.Name, ex.Code))
+			}
+		}()
+
+		if !ex.isInit {
+			return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Expression ['%s'] was not init", ex.entity.Name, ex.Name))
+		}
+
+		// На вход получаем только указатели на struct
+		if rows.ReflectValue.Kind() != reflect.Ptr || reflect.Indirect(rows.ReflectValue).Kind() != reflect.Slice {
+			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "rows.Value must to be pointer to slice", []interface{}{rows.ReflectValue.Kind().String(), reflect.Indirect(rows.ReflectValue).Kind().String()}).PrintfError()
+		}
+
+		if ex.Type != EXPR_FILTER {
+			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' Expression ['%s'] - incorrect 'type' '%s'. Must be '%s'", ex.entity.Name, ex.Name, ex.Type, EXPR_FILTER))
+		}
+
+		env := make(map[string]interface{})
+
+		exprFieldRV := rows.ReflectValue
+
+		// TODO - вынести общую часть
+		if exprFieldRV.IsValid() && !exprFieldRV.IsZero() {
+
+			exprFieldValueIndirect := reflect.Indirect(exprFieldRV) // interface{}
+
+			if exprFieldValueIndirect.IsValid() && !exprFieldValueIndirect.IsZero() {
+				exprSliceRV := reflect.Indirect(reflect.ValueOf(exprFieldValueIndirect.Interface())) // []struct
+
+				if exprSliceRV.IsValid() && !exprSliceRV.IsZero() {
+					env[rows.Entity.Name] = exprSliceRV.Interface() // []struct
+				}
+			}
+		}
+
+		if len(env) > 0 { // на пустом массиве запускать нельзя
+
+			// вызовем расчет
+			if output, err = ex.Run(externalId, env); err != nil {
+				return nil, err
+			}
+
+			if output == nil {
+				return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' Expression ['%s'] - empty filter result, fields ['%s'], values ['%s']", ex.entity.Name, ex.Name, strings.Join(ex.FieldsName, "','"), ArgsMapToStrings("','", env)))
+			}
+
+			return output, nil
+		}
+
+		return nil, nil
+	}
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if ex != nil && ex.Entity != nil && ex.program != nil && rows != nil && rows.Value.IsValid() {}", []interface{}{ex, rows}).PrintfError()
 }
 
 func (ex *Expr) CalculateField(externalId uint64, row *Object) (output interface{}, err error) {

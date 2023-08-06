@@ -74,8 +74,8 @@ func (s *Service) processPost(requestID uint64, objectIn *_meta.Object, object *
 					}
 				}
 
-				// Выполним статическую фильтрацию
-				if object.Options.Filter {
+				// Выполним статическую фильтрацию, встроенную в Meta
+				if object.Options.StaticFiltering {
 					for _, expr := range composition.Exprs {
 
 						// Только выражения, которые применимы к типу запроса
@@ -84,7 +84,7 @@ func (s *Service) processPost(requestID uint64, objectIn *_meta.Object, object *
 						}
 
 						// Фильтрация Composition
-						if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, nil, rowObject, compositionRows, composition, action, mess); err != nil {
+						if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, nil, rowObject, compositionRows, composition, mess); err != nil {
 							errors.Append(requestID, err)
 						} else {
 							// Переопределим текущую композицию после фильтрации
@@ -94,10 +94,10 @@ func (s *Service) processPost(requestID uint64, objectIn *_meta.Object, object *
 				}
 
 				// Если в опциях есть динамическая фильтрация, то отработаем ее
-				if object.Options.FilterExprs != nil {
+				if object.Options.FilterRefExprs != nil {
 
 					// Если определено выражение для расчета composition - выполним его
-					if expr, ok := object.Options.FilterExprs[composition]; ok {
+					if expr, ok := object.Options.FilterRefExprs[composition]; ok {
 
 						// Только выражения, которые применимы к типу запроса
 						if !expr.CheckAction(action) {
@@ -105,7 +105,7 @@ func (s *Service) processPost(requestID uint64, objectIn *_meta.Object, object *
 						}
 
 						// Фильтрация Composition
-						if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, nil, rowObject, compositionRows, composition, action, mess); err != nil {
+						if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, nil, rowObject, compositionRows, composition, mess); err != nil {
 							errors.Append(requestID, err)
 						} else {
 							// Переопределим текущую композицию после фильтрации

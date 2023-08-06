@@ -1,9 +1,10 @@
 package meta
 
 import (
-	"encoding/xml"
 	"reflect"
 	"sync"
+
+	"encoding/xml"
 
 	_err "github.com/romapres2010/meta_api/pkg/common/error"
 )
@@ -33,16 +34,17 @@ type Object struct {
 
 // Options опции расчета
 type Options struct {
-	TxExternalId uint64               // [tx] идентификатор внешней транзакции
-	SkipCache    bool                 // [skip_cache] принудительно считать из внешнего источника
-	UseCache     bool                 // [use_cache] принудительно использовать кеширование - имеет приоритет над skip_cache
-	EmbedError   bool                 // [embed_error] встраивать отдельные типы некритичных ошибок в текст ответа
-	Validate     bool                 // [validate] проверка данных
-	OutTrace     bool                 // [out_trace] вывод трассировки
-	MultiRow     bool                 // [multi_row] признак многострочной обработки
-	Filter       bool                 // [filter] признак динамической фильтрации
-	KeepLock     bool                 // признак блокировать данные в cache
-	FilterExprs  map[*Reference]*Expr // правила фильтрации
+	TxExternalId    uint64               // [tx] идентификатор внешней транзакции
+	SkipCache       bool                 // [skip_cache] принудительно считать из внешнего источника
+	UseCache        bool                 // [use_cache] принудительно использовать кеширование - имеет приоритет над skip_cache
+	EmbedError      bool                 // [embed_error] встраивать отдельные типы некритичных ошибок в текст ответа
+	Validate        bool                 // [validate] проверка данных
+	OutTrace        bool                 // [out_trace] вывод трассировки
+	MultiRow        bool                 // [multi_row] признак многострочной обработки
+	StaticFiltering bool                 // [filter] признак статической фильтрации
+	KeepLock        bool                 // признак блокировать данные в cache
+	FilterExpr      *Expr                // правило фильтрации текущего объекта
+	FilterRefExprs  map[*Reference]*Expr // правила фильтрации вложенных Reference
 }
 
 func newObject(entity *Entity, fields FieldsMap, value interface{}, reflectValue reflect.Value, structType reflect.Type, isSlice bool) *Object {

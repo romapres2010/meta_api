@@ -30,13 +30,14 @@ type QueryOptionsParse struct {
 	OutFormat        string               // формат вывода результата 'json', 'yaml', 'xml', 'xsl'
 	OutTrace         bool                 // вывод трассировки
 	MultiRow         bool                 // признак многострочной обработки
-	Filter           bool                 // признак динамической фильтрации
-	FiltersMap       map[string]string    // правила фильтрации
+	StaticFiltering  bool                 // признак статической фильтрации
+	FilterCode       string               // правила фильтрации текущего объекта
+	FilterCodeMap    map[string]string    // правила фильтрации вложенных Composition
 }
 
-func (qopt *QueryOptionsParse) newProcessOptions() (*_meta.Options, error) {
+func (qopt *QueryOptionsParse) prepareProcessOptions() (popt *_meta.Options, err error) {
 	if qopt != nil {
-		popt := _meta.Options{}
+		popt = &_meta.Options{}
 
 		//popt.Entity = qopt.Entity
 		popt.TxExternalId = qopt.TxExternalId
@@ -45,27 +46,38 @@ func (qopt *QueryOptionsParse) newProcessOptions() (*_meta.Options, error) {
 		popt.Validate = qopt.Validate
 		popt.OutTrace = qopt.OutTrace
 		popt.MultiRow = qopt.MultiRow
-		popt.Filter = qopt.Filter
+		popt.StaticFiltering = qopt.StaticFiltering
 
-		// Обработаем дополнительные условия фильтрации
-		for compositionName, filterCode := range qopt.FiltersMap {
-			if composition := qopt.Entity.GetComposition(compositionName); composition != nil {
-
-				// Создадим и инициируем выражение
-				expr, err := _meta.NewExpr(composition.Entity(), composition.Field(), _meta.STATUS_ENABLED, "Filter "+compositionName, _meta.EXPR_FILTER, _meta.EXPR_ACTION_POST_GET, filterCode, []string{composition.Field().Name}, true)
+		{ // Обработаем дополнительные условия фильтрации текущей сущности
+			if qopt.FilterCode != "" {
+				// Создадим и инициируем выражение фильтрации
+				popt.FilterExpr, err = _meta.NewExpr(qopt.Entity, nil, _meta.STATUS_ENABLED, "Filter", _meta.EXPR_FILTER, _meta.EXPR_ACTION_POST_GET, qopt.FilterCode, nil, true)
 				if err != nil {
-					return nil, err
+					return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - error prepare filter rule filterCode='%s'", qopt.Entity.Name, qopt.FilterCode)).PrintfError()
 				}
-
-				if popt.FilterExprs == nil {
-					popt.FilterExprs = make(map[*_meta.Reference]*_meta.Expr)
-				}
-
-				popt.FilterExprs[composition] = expr
 			}
-		}
+		} // Обработаем дополнительные условия фильтрации текущей сущности
 
-		return &popt, nil
+		{ // Обработаем дополнительные условия фильтрации Composition
+			for compositionName, filterCode := range qopt.FilterCodeMap {
+				if composition := qopt.Entity.GetComposition(compositionName); composition != nil {
+
+					// Создадим и инициируем выражение фильтрации
+					expr, err := _meta.NewExpr(composition.Entity(), composition.Field(), _meta.STATUS_ENABLED, "Filter "+compositionName, _meta.EXPR_FILTER, _meta.EXPR_ACTION_POST_GET, filterCode, []string{composition.Field().Name}, true)
+					if err != nil {
+						return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - error prepare filter rule for Composition '%s', filterCode='%s'", qopt.Entity.Name, compositionName, filterCode)).PrintfError()
+					}
+
+					if popt.FilterRefExprs == nil {
+						popt.FilterRefExprs = make(map[*_meta.Reference]*_meta.Expr)
+					}
+
+					popt.FilterRefExprs[composition] = expr
+				}
+			}
+		} // Обработаем дополнительные условия фильтрации Composition
+
+		return popt, nil
 	}
 	return nil, nil
 }
@@ -75,22 +87,23 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entit
 
 		var (
 			// TODO - добавлять delimiterStart+...+delimiterEnd один раз при инициализации конфига
-			delimiterStart    = s.cfg.QueryOption.DelimiterStart
-			delimiterEnd      = s.cfg.QueryOption.DelimiterEnd
-			skipCacheOption   = queryOptions[delimiterStart+s.cfg.QueryOption.SkipCache+delimiterEnd]        // принудительно считать из внешнего источника
-			useCacheOption    = queryOptions[delimiterStart+s.cfg.QueryOption.UseCache+delimiterEnd]         // принудительно использовать кеширование - имеет приоритет над skip_cache
-			embedErrorOption  = queryOptions[delimiterStart+s.cfg.QueryOption.EmbedError+delimiterEnd]       // встраивать отдельные типы некритичных ошибок в текст ответа
-			validateOption    = queryOptions[delimiterStart+s.cfg.QueryOption.Validate+delimiterEnd]         // выполнять валидация данных
-			cascadeUpOption   = queryOptions[delimiterStart+s.cfg.QueryOption.CascadeUp+delimiterEnd]        // сколько уровней вверх по FK
-			cascadeDownOption = queryOptions[delimiterStart+s.cfg.QueryOption.CascadeDown+delimiterEnd]      // сколько уровней вниз по FK
-			txExternalOption  = queryOptions[delimiterStart+s.cfg.QueryOption.TxExternal+delimiterEnd]       // идентификатор внешней транзакции
-			ignoreExtraField  = queryOptions[delimiterStart+s.cfg.QueryOption.IgnoreExtraField+delimiterEnd] // игнорировать лишние поля в параметрах запроса
-			nameFormatOption  = queryOptions[delimiterStart+s.cfg.QueryOption.NameFormat+delimiterEnd]       // формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
-			outFormatOption   = queryOptions[delimiterStart+s.cfg.QueryOption.OutFormat+delimiterEnd]        // формат вывода результата 'json', 'yaml', 'xml', 'xsl'
-			outTraceOption    = queryOptions[delimiterStart+s.cfg.QueryOption.OutTrace+delimiterEnd]         // вывод трассировки
-			multiRowOption    = queryOptions[delimiterStart+s.cfg.QueryOption.MultiRow+delimiterEnd]         // признак многострочной обработки
-			filterOption      = queryOptions[delimiterStart+s.cfg.QueryOption.Filter+delimiterEnd]           // признак динамической фильтрации
-			fromEntityOption  = queryOptions[delimiterStart+s.cfg.QueryOption.FromEntity+delimiterEnd]       // имя входной сущности
+			delimiterStart       = s.cfg.QueryOption.DelimiterStart
+			delimiterEnd         = s.cfg.QueryOption.DelimiterEnd
+			delimiterStartFilter = delimiterStart + s.cfg.QueryOption.Filter
+			skipCacheOption      = queryOptions[delimiterStart+s.cfg.QueryOption.SkipCache+delimiterEnd]        // принудительно считать из внешнего источника
+			useCacheOption       = queryOptions[delimiterStart+s.cfg.QueryOption.UseCache+delimiterEnd]         // принудительно использовать кеширование - имеет приоритет над skip_cache
+			embedErrorOption     = queryOptions[delimiterStart+s.cfg.QueryOption.EmbedError+delimiterEnd]       // встраивать отдельные типы некритичных ошибок в текст ответа
+			validateOption       = queryOptions[delimiterStart+s.cfg.QueryOption.Validate+delimiterEnd]         // выполнять валидация данных
+			cascadeUpOption      = queryOptions[delimiterStart+s.cfg.QueryOption.CascadeUp+delimiterEnd]        // сколько уровней вверх по FK
+			cascadeDownOption    = queryOptions[delimiterStart+s.cfg.QueryOption.CascadeDown+delimiterEnd]      // сколько уровней вниз по FK
+			txExternalOption     = queryOptions[delimiterStart+s.cfg.QueryOption.TxExternal+delimiterEnd]       // идентификатор внешней транзакции
+			ignoreExtraField     = queryOptions[delimiterStart+s.cfg.QueryOption.IgnoreExtraField+delimiterEnd] // игнорировать лишние поля в параметрах запроса
+			nameFormatOption     = queryOptions[delimiterStart+s.cfg.QueryOption.NameFormat+delimiterEnd]       // формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
+			outFormatOption      = queryOptions[delimiterStart+s.cfg.QueryOption.OutFormat+delimiterEnd]        // формат вывода результата 'json', 'yaml', 'xml', 'xsl'
+			outTraceOption       = queryOptions[delimiterStart+s.cfg.QueryOption.OutTrace+delimiterEnd]         // вывод трассировки
+			multiRowOption       = queryOptions[delimiterStart+s.cfg.QueryOption.MultiRow+delimiterEnd]         // признак многострочной обработки
+			filterOption         = queryOptions[delimiterStart+s.cfg.QueryOption.Filter+delimiterEnd]           // признак статической фильтрации
+			fromEntityOption     = queryOptions[delimiterStart+s.cfg.QueryOption.FromEntity+delimiterEnd]       // имя входной сущности
 		)
 
 		qopt = &QueryOptionsParse{}
@@ -148,7 +161,7 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entit
 
 		qopt.MultiRow = multiRowOption == "true"
 
-		qopt.Filter = filterOption == "true"
+		qopt.StaticFiltering = filterOption == "true"
 
 		qopt.OutTrace = outTraceOption == "true"
 
@@ -203,27 +216,33 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entit
 			for optName, optVal := range queryOptions {
 				if len(optVal) != 0 {
 					// Если поле начинается с [filter, то трактуем как доп параметры фильтрации Composition
-					if strings.HasPrefix(optName, delimiterStart+s.cfg.QueryOption.Filter) {
+					if strings.HasPrefix(optName, delimiterStartFilter) {
 
-						// Имя композиции, может быть иерархическим
-						compositionName := strings.TrimSuffix(strings.TrimPrefix(optName, delimiterStart+s.cfg.QueryOption.Filter), delimiterEnd)
+						// Имя композиции, может быть иерархическим - сформируем смысловую часть
+						compositionName := strings.TrimSuffix(strings.TrimPrefix(optName, delimiterStartFilter), delimiterEnd)
 
 						if compositionName != "" {
+							// Через "." указываются правила фильтрации на Composition
 							compositionName = strings.TrimPrefix(compositionName, ".")
 
-							// Через "." указываются правила фильтрации на подчиненные сущности
-							if !strings.ContainsAny(compositionName, ".") {
-								// Если точки нет - то проверяем Composition текущей сущности
+							if compositionName == "" {
+								// Если после "." ни чего нет, то это означает фильтрацию текущего объекта
+								qopt.FilterCode = optVal
+
+							} else if !strings.ContainsAny(compositionName, ".") {
+								// Если точки нет - то проверяем Composition текущей сущности, иначе это относится к подчиненным объектам
+								// TODO - выделить общую часть из parseQueryOptionsReference
 								if qopt.Entity.GetComposition(compositionName) != nil {
 									// Сохраним код фильтрации Composition
-									if qopt.FiltersMap == nil {
-										qopt.FiltersMap = make(map[string]string)
+									if qopt.FilterCodeMap == nil {
+										qopt.FilterCodeMap = make(map[string]string)
 									}
-									qopt.FiltersMap[compositionName] = optVal
+									qopt.FilterCodeMap[compositionName] = optVal
 								} else {
 									// Не существует такой Composition
-									return nil, nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - does not have Composition with name '%s', urlOption='%s:%s'", entityName, compositionName, optName, optVal)).PrintfError()
+									return nil, nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - does not have Composition with name '%s', urlOption='%s=%s'", entityName, compositionName, optName, optVal)).PrintfError()
 								}
+								// TODO - выделить общую часть из parseQueryOptionsReference
 							}
 						}
 					}
@@ -231,7 +250,7 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entit
 			}
 		} // Сформируем правила фильтрации Composition
 
-		if popt, err = qopt.newProcessOptions(); err != nil {
+		if popt, err = qopt.prepareProcessOptions(); err != nil {
 			return nil, nil, err
 		}
 
@@ -241,30 +260,31 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entit
 }
 
 // parseQueryOptionsReference - сформировать опции запроса для каскадного вызова
-func (s *Service) parseQueryOptionsReference(ctx context.Context, requestID uint64, entity *_meta.Entity, referenceField *_meta.Field, queryOptionsIn map[string]string) (qopt *QueryOptionsParse, popt *_meta.Options, err error) {
-	if s != nil && s.storageMap != nil && entity != nil && queryOptionsIn != nil && referenceField != nil && referenceField.Reference() != nil {
+func (s *Service) parseQueryOptionsReference(ctx context.Context, requestID uint64, referenceEntity *_meta.Entity, referenceField *_meta.Field, queryOptionsIn map[string]string) (qopt *QueryOptionsParse, popt *_meta.Options, err error) {
+	if s != nil && s.storageMap != nil && referenceEntity != nil && queryOptionsIn != nil && referenceField != nil && referenceField.Reference() != nil {
 
 		var (
 			// TODO - добавлять delimiterStart+...+delimiterEnd один раз при инициализации конфига
 			//delimiter        = s.cfg.QueryOption.Delimiter
-			delimiterStart   = s.cfg.QueryOption.DelimiterStart
-			delimiterEnd     = s.cfg.QueryOption.DelimiterEnd
-			fieldsOption     = queryOptionsIn[delimiterStart+s.cfg.QueryOption.Fields+delimiterEnd] // список полей
-			orderOption      = queryOptionsIn[delimiterStart+s.cfg.QueryOption.DbOrder+delimiterEnd]
-			ignoreExtraField = queryOptionsIn[delimiterStart+s.cfg.QueryOption.IgnoreExtraField+delimiterEnd] // идентификатор внешней транзакции
-			nameFormatOption = queryOptionsIn[delimiterStart+s.cfg.QueryOption.NameFormat+delimiterEnd]
-			queryOptionsOut  = make(map[string]string)
+			queryOptionsOut      = make(map[string]string)
+			delimiterStart       = s.cfg.QueryOption.DelimiterStart
+			delimiterEnd         = s.cfg.QueryOption.DelimiterEnd
+			delimiterStartFilter = delimiterStart + s.cfg.QueryOption.Filter
+			nameFormatOption     = queryOptionsIn[delimiterStart+s.cfg.QueryOption.NameFormat+delimiterEnd]
+			fieldsOption         = queryOptionsIn[delimiterStart+s.cfg.QueryOption.Fields+delimiterEnd]           // список полей
+			orderOption          = queryOptionsIn[delimiterStart+s.cfg.QueryOption.DbOrder+delimiterEnd]          // правила сортировки
+			ignoreExtraField     = queryOptionsIn[delimiterStart+s.cfg.QueryOption.IgnoreExtraField+delimiterEnd] // идентификатор внешней транзакции
 		)
 
 		qopt = &QueryOptionsParse{}
-		qopt.Entity = entity
+		qopt.Entity = referenceEntity
 		qopt.QueryOptions = queryOptionsOut
 		qopt.IgnoreExtraField = ignoreExtraField != "true"
 
-		_log.Debug("START: requestID, entityName", requestID, entity.Name)
+		_log.Debug("START: requestID, entityName", requestID, referenceEntity.Name)
 
-		if referenceField.Reference().ToEntity() != entity {
-			return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if referenceField.Reference().toEntity != entity {}", []interface{}{referenceField.Reference().ToEntity(), entity})
+		if referenceField.Reference().ToEntity() != referenceEntity {
+			return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if referenceField.Reference().toEntity != referenceEntity {}", []interface{}{referenceField.Reference().ToEntity(), referenceEntity})
 		}
 
 		// Если не задано, то формат берем из запроса, иначе "name"
@@ -274,14 +294,17 @@ func (s *Service) parseQueryOptionsReference(ctx context.Context, requestID uint
 		}
 		qopt.NameFormat = nameFormatOption
 
+		// Имя ссылочного поля с "." на конце
+		referenceFieldName := referenceField.GetTagName(qopt.NameFormat, true) + "."
+
 		{ // [db_order] для вложенной сущности
 			if orderOption != "" {
 				orderFields := strings.Split(orderOption, ",")
 				var orderRefFields []string
 				for _, orderField := range orderFields {
 					// Если наша сущность присутствует, то скопируем сортировку для под запроса
-					if strings.HasPrefix(orderField, referenceField.GetTagName(qopt.NameFormat, true)+".") {
-						fieldName := strings.TrimPrefix(orderField, referenceField.GetTagName(qopt.NameFormat, true)+".")
+					if strings.HasPrefix(orderField, referenceFieldName) {
+						fieldName := strings.TrimPrefix(orderField, referenceFieldName)
 						orderRefFields = append(orderRefFields, fieldName)
 					}
 				}
@@ -298,8 +321,8 @@ func (s *Service) parseQueryOptionsReference(ctx context.Context, requestID uint
 
 				// Если наша сущность присутствует, то скопируем поля для под запроса
 				for _, field := range fields {
-					if strings.HasPrefix(field, referenceField.GetTagName(qopt.NameFormat, true)+".") {
-						fieldName := strings.TrimPrefix(field, referenceField.GetTagName(qopt.NameFormat, true)+".")
+					if strings.HasPrefix(field, referenceFieldName) {
+						fieldName := strings.TrimPrefix(field, referenceFieldName)
 						outFields = append(outFields, fieldName)
 					}
 				}
@@ -333,9 +356,9 @@ func (s *Service) parseQueryOptionsReference(ctx context.Context, requestID uint
 					// все что не в [] трактуем как поля для дополнительной фильтрации запроса
 					if !(strings.ContainsAny(optName, delimiterStart) || strings.ContainsAny(optName, delimiterEnd)) {
 
-						// Если наша сущность присутствует, то скопируем поля для под запроса
-						if strings.HasPrefix(optName, referenceField.GetTagName(qopt.NameFormat, true)+".") {
-							fieldName := strings.TrimPrefix(optName, referenceField.GetTagName(qopt.NameFormat, true)+".")
+						// Если имя ссылочного поля присутствует, то скопируем поля для под запроса
+						if strings.HasPrefix(optName, referenceFieldName) {
+							fieldName := strings.TrimPrefix(optName, referenceFieldName)
 							queryOptionsOut[fieldName] = optVal
 						}
 					}
@@ -343,13 +366,65 @@ func (s *Service) parseQueryOptionsReference(ctx context.Context, requestID uint
 			}
 		} // Добавим условия поиска по остальным полям для вложенной сущности
 
-		if popt, err = qopt.newProcessOptions(); err != nil {
+		{ // Сформируем правила фильтрации Composition
+			for optName, optVal := range queryOptionsIn {
+				if len(optVal) != 0 {
+					// Если поле начинается с [filter, то трактуем как доп параметры фильтрации Composition
+					if strings.HasPrefix(optName, delimiterStartFilter) {
+
+						// Имя композиции, может быть иерархическим - сформируем смысловую часть
+						compositionName := strings.TrimSuffix(strings.TrimPrefix(optName, delimiterStartFilter), delimiterEnd)
+
+						if compositionName != "" {
+							// Через "." после [filter указываются правила фильтрации на Composition
+							compositionName = strings.TrimPrefix(compositionName, ".")
+
+							// Если точка есть - то проверяем Composition текущей сущности и формируем правила фильтрации для подчиненных
+							if strings.ContainsAny(compositionName, ".") {
+
+								// Если имя ссылочного поля присутствует, то скопируем правила фильтрации для под запроса
+								if strings.HasPrefix(compositionName, referenceFieldName) {
+									compositionName = strings.TrimPrefix(compositionName, referenceFieldName)
+
+									if compositionName == "" {
+										// Если после "." ни чего нет, то это означает фильтрацию текущего объекта
+										qopt.FilterCode = optVal
+
+									} else if !strings.ContainsAny(compositionName, ".") {
+										// Если точки нет - то проверяем Composition текущей сущности, иначе это относится к подчиненным объектам
+										// TODO - выделить общую часть из parseQueryOptionsReference
+										if qopt.Entity.GetComposition(compositionName) != nil {
+											// Сохраним код фильтрации Composition
+											if qopt.FilterCodeMap == nil {
+												qopt.FilterCodeMap = make(map[string]string)
+											}
+											qopt.FilterCodeMap[compositionName] = optVal
+										} else {
+											// Не существует такой Composition
+											return nil, nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - does not have Composition with name '%s', urlOption='%s=%s'", referenceEntity.Name, compositionName, optName, optVal)).PrintfError()
+										}
+										// TODO - выделить общую часть из parseQueryOptionsReference
+									} else {
+										// относится к подчиненным объектам - пробросим через рекурсию на уровень ниже
+										optFilterName := delimiterStartFilter + "." + compositionName + delimiterEnd // Сформируем правила для фильтрации
+										queryOptionsOut[optFilterName] = optVal
+									}
+								}
+
+							}
+						}
+					}
+				}
+			}
+		} // Сформируем правила фильтрации Composition
+
+		if popt, err = qopt.prepareProcessOptions(); err != nil {
 			return nil, nil, err
 		}
 
 		return qopt, popt, nil
 	}
-	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && queryOptionsIn != nil && referenceField != nil && referenceField.Reference() != nil {}", []interface{}{s, entity, queryOptionsIn, referenceField}).PrintfError()
+	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && referenceEntity != nil && queryOptionsIn != nil && referenceField != nil && referenceField.Reference() != nil {}", []interface{}{s, referenceEntity, queryOptionsIn, referenceField}).PrintfError()
 }
 
 // constructFieldsMap сформировать набор полей для ограничения возвращаемых полей
