@@ -129,8 +129,8 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entit
 		}()
 
 		// На вход получаем только указатели на slice
-		if rowsIn.ReflectValue.Kind() != reflect.Ptr || reflect.Indirect(rowsIn.ReflectValue).Kind() != reflect.Slice {
-			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowsIn.Value must to be pointer to slice", []interface{}{rowsIn.ReflectValue.Kind().String(), reflect.Indirect(rowsIn.ReflectValue).Kind().String()}).PrintfError()
+		if rowsIn.RV.Kind() != reflect.Ptr || reflect.Indirect(rowsIn.RV).Kind() != reflect.Slice {
+			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowsIn.Value must to be pointer to slice", []interface{}{rowsIn.RV.Kind().String(), reflect.Indirect(rowsIn.RV).Kind().String()}).PrintfError()
 		}
 
 		// Разрешено ли запрашивать
@@ -144,9 +144,9 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entit
 		}
 
 		// Собственно slice, из которого будем считывать данные
-		rowsInValue := reflect.Indirect(rowsIn.ReflectValue)
+		rowsInValue := reflect.Indirect(rowsIn.RV)
 		// Собственно slice, в который будем вставлять
-		rowsOutValue := reflect.Indirect(rowsOut.ReflectValue)
+		rowsOutValue := reflect.Indirect(rowsOut.RV)
 
 		// TODO - создавать в рамках одной транзакции ???
 		// Обработаем все строки во входной структуре
@@ -155,7 +155,7 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entit
 
 			rowInPtrValue := rowsInValue.Index(i).Addr() // указатель на текущую структуру
 
-			rowIn := rowsIn.NewFromReflectValue(rowInPtrValue, false)
+			rowIn := rowsIn.NewFromRV(rowInPtrValue, false)
 			rowsIn.AppendObject(rowIn)
 
 			// создать строку во внешнем сервисе
@@ -164,7 +164,7 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entit
 				// Если ошибки встраиваем, то добавить структуру ответа в общий список
 				if processOptions.EmbedError && rowOut != nil {
 					// добавляем в slice структуру из указателя - ошибки встроены
-					rowsOutValue.Set(reflect.Append(rowsOutValue, reflect.Indirect(rowOut.ReflectValue)))
+					rowsOutValue.Set(reflect.Append(rowsOutValue, reflect.Indirect(rowOut.RV)))
 
 					////rowOutType := reflect.TypeOf(reflect.Indirect(reflect.ValueOf(rowOut)).Interface()) // тип структуры в ответе
 					//if rowOut.StructType.AssignableTo(rowsOut.StructType) {
@@ -181,7 +181,7 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entit
 				}
 			} else {
 				// Успешная обработка - добавляем в slice структуру из указателя
-				rowsOutValue.Set(reflect.Append(rowsOutValue, reflect.Indirect(rowOut.ReflectValue)))
+				rowsOutValue.Set(reflect.Append(rowsOutValue, reflect.Indirect(rowOut.RV)))
 			}
 		}
 
@@ -206,8 +206,8 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 		_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
 		// На вход получаем только указатели на struct
-		if rowIn.ReflectValue.Kind() != reflect.Ptr || reflect.Indirect(rowIn.ReflectValue).Kind() != reflect.Struct {
-			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowIn.Value must to be pointer to struct", []interface{}{rowIn.ReflectValue.Kind().String(), reflect.Indirect(rowIn.ReflectValue).Kind()}).PrintfError()
+		if rowIn.RV.Kind() != reflect.Ptr || reflect.Indirect(rowIn.RV).Kind() != reflect.Struct {
+			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowIn.Value must to be pointer to struct", []interface{}{rowIn.RV.Kind().String(), reflect.Indirect(rowIn.RV).Kind()}).PrintfError()
 		}
 
 		// Разрешено ли создавать

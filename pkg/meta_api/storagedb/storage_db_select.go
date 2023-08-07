@@ -27,8 +27,8 @@ func (s *Storage) Select(ctx context.Context, requestID uint64, txExternalId uin
 		_ = externalTx
 
 		// На вход получаем только указатели на slice
-		if rowsOut.ReflectValue.Kind() != reflect.Ptr || reflect.Indirect(rowsOut.ReflectValue).Kind() != reflect.Slice {
-			return false, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowsOut.Val must be pointer to slice", []interface{}{rowsOut.ReflectValue.Kind().String(), reflect.Indirect(rowsOut.ReflectValue).Kind()}).PrintfError()
+		if rowsOut.RV.Kind() != reflect.Ptr || reflect.Indirect(rowsOut.RV).Kind() != reflect.Slice {
+			return false, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowsOut.Val must be pointer to slice", []interface{}{rowsOut.RV.Kind().String(), reflect.Indirect(rowsOut.RV).Kind()}).PrintfError()
 		}
 
 		// Сформировать SQL
@@ -54,7 +54,7 @@ func (s *Storage) Select(ctx context.Context, requestID uint64, txExternalId uin
 			return false, err
 		}
 
-		rowCount := rowsOut.ReflectValue.Elem().Len()
+		rowCount := rowsOut.RV.Elem().Len()
 		if rowCount > 0 {
 			_log.Debug("SUCCESS: requestID, entityName, len, duration", requestID, rowsOut.Entity.Name, rowCount, time.Now().Sub(tic))
 			return true, nil

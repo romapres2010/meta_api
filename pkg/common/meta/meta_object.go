@@ -15,14 +15,14 @@ type Objects []*Object
 
 type Object struct {
 	//Key        string
-	Entity       *Entity       // ссылка на сущность
-	Fields       FieldsMap     // реальный список полей в объекте - может отличаться в меньшую сторону
-	Value        interface{}   // указатель на struct или slice с данными
-	PtrValue     *interface{}  // указатель на указатель struct или slice с данными - используется для кеширования
-	ReflectValue reflect.Value // reflect.ValueOf(valPtr)
-	StructType   reflect.Type  // тип struct или slice с данными // TODO - отказаться для экономии памяти
-	IsSlice      bool          // признак, что объект является slice
-	Options      *Options      // Опции, на которых был построен объект
+	Entity     *Entity       // ссылка на сущность
+	Fields     FieldsMap     // реальный список полей в объекте - может отличаться в меньшую сторону
+	Value      interface{}   // указатель на struct или slice с данными
+	PtrValue   *interface{}  // указатель на указатель struct или slice с данными - используется для кеширования
+	RV         reflect.Value // reflect.ValueOf(valPtr)
+	StructType reflect.Type  // тип struct или slice с данными // TODO - отказаться для экономии памяти
+	IsSlice    bool          // признак, что объект является slice
+	Options    *Options      // Опции, на которых был построен объект
 
 	Objects        Objects            // для slice содержит массив объектов
 	AssociationMap ObjectReferenceMap // ассоциации, повешенные на поля
@@ -55,7 +55,7 @@ func newObject(entity *Entity, fields FieldsMap, value interface{}, reflectValue
 		Fields:       fields,
 		Value:        value,
 		PtrValue:     &value,
-		ReflectValue: reflectValue,
+		RV:           reflectValue,
 		cacheInvalid: false,
 		IsSlice:      isSlice,
 	}
@@ -80,7 +80,7 @@ func (o *Object) NewFromPtrValue(ptrValue *interface{}, isSlice bool) *Object {
 			Fields:       o.Fields,
 			Value:        *ptrValue,
 			PtrValue:     ptrValue,
-			ReflectValue: reflect.ValueOf(*ptrValue),
+			RV:           reflect.ValueOf(*ptrValue),
 			cacheInvalid: false,
 			IsSlice:      isSlice,
 			Options:      o.Options,
@@ -108,7 +108,7 @@ func (o *Object) NewFromValue(value interface{}, isSlice bool) *Object {
 			Fields:       o.Fields,
 			Value:        value,
 			PtrValue:     &value,
-			ReflectValue: reflect.ValueOf(value),
+			RV:           reflect.ValueOf(value),
 			cacheInvalid: false,
 			IsSlice:      isSlice,
 			Options:      o.Options,
@@ -127,9 +127,9 @@ func (o *Object) NewFromValue(value interface{}, isSlice bool) *Object {
 	return nil
 }
 
-func (o *Object) NewFromReflectValue(reflectValue reflect.Value, isSlice bool) *Object {
+func (o *Object) NewFromRV(rv reflect.Value, isSlice bool) *Object {
 	if o != nil && o.Entity != nil {
-		val := reflectValue.Interface()
+		val := rv.Interface()
 		out := &Object{
 			//Key:        key,
 			Entity:       o.Entity,
@@ -137,7 +137,7 @@ func (o *Object) NewFromReflectValue(reflectValue reflect.Value, isSlice bool) *
 			Fields:       o.Fields,
 			Value:        val,
 			PtrValue:     &val,
-			ReflectValue: reflectValue,
+			RV:           rv,
 			cacheInvalid: false,
 			IsSlice:      isSlice,
 			Options:      o.Options,
@@ -183,6 +183,7 @@ func (o *Object) SetErrorValue(errors *_err.Errors) (err error) {
 			myErr.Errors = *errors
 			return myErr
 		}
+		return nil
 	}
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
 }
@@ -245,7 +246,7 @@ func (o *Object) Copy(copyAssociation bool, copyComposition bool) *Object {
 			Fields:       o.Fields,
 			Value:        o.Value,
 			PtrValue:     o.PtrValue,
-			ReflectValue: o.ReflectValue,
+			RV:           o.RV,
 			cacheInvalid: false,
 			IsSlice:      o.IsSlice,
 		}

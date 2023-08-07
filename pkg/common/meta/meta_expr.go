@@ -211,7 +211,7 @@ func (ex *Expr) Run(externalId uint64, env interface{}) (interface{}, error) {
 }
 
 func (ex *Expr) FilterStruct(externalId uint64, row *Object) (output interface{}, err error) {
-	if ex != nil && ex.entity != nil && ex.program != nil && row != nil && row.ReflectValue.IsValid() {
+	if ex != nil && ex.entity != nil && ex.program != nil && row != nil && row.RV.IsValid() {
 
 		// Функция восстановления после паники в reflect
 		defer func() {
@@ -226,8 +226,8 @@ func (ex *Expr) FilterStruct(externalId uint64, row *Object) (output interface{}
 		}
 
 		// На вход получаем только указатели на struct
-		if row.ReflectValue.Kind() != reflect.Ptr || reflect.Indirect(row.ReflectValue).Kind() != reflect.Struct {
-			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "row.Value must to be pointer to struct", []interface{}{row.ReflectValue.Kind().String(), reflect.Indirect(row.ReflectValue).Kind().String()}).PrintfError()
+		if row.RV.Kind() != reflect.Ptr || reflect.Indirect(row.RV).Kind() != reflect.Struct {
+			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "row.Value must to be pointer to struct", []interface{}{row.RV.Kind().String(), reflect.Indirect(row.RV).Kind().String()}).PrintfError()
 		}
 
 		if ex.field == nil {
@@ -282,7 +282,7 @@ func (ex *Expr) FilterStruct(externalId uint64, row *Object) (output interface{}
 }
 
 func (ex *Expr) FilterSlice(externalId uint64, rows *Object) (output interface{}, err error) {
-	if ex != nil && ex.entity != nil && ex.program != nil && rows != nil && rows.ReflectValue.IsValid() {
+	if ex != nil && ex.entity != nil && ex.program != nil && rows != nil && rows.RV.IsValid() {
 
 		// Функция восстановления после паники в reflect
 		defer func() {
@@ -297,8 +297,8 @@ func (ex *Expr) FilterSlice(externalId uint64, rows *Object) (output interface{}
 		}
 
 		// На вход получаем только указатели на struct
-		if rows.ReflectValue.Kind() != reflect.Ptr || reflect.Indirect(rows.ReflectValue).Kind() != reflect.Slice {
-			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "rows.Value must to be pointer to slice", []interface{}{rows.ReflectValue.Kind().String(), reflect.Indirect(rows.ReflectValue).Kind().String()}).PrintfError()
+		if rows.RV.Kind() != reflect.Ptr || reflect.Indirect(rows.RV).Kind() != reflect.Slice {
+			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "rows.Value must to be pointer to slice", []interface{}{rows.RV.Kind().String(), reflect.Indirect(rows.RV).Kind().String()}).PrintfError()
 		}
 
 		if ex.Type != EXPR_FILTER {
@@ -308,7 +308,7 @@ func (ex *Expr) FilterSlice(externalId uint64, rows *Object) (output interface{}
 		env := make(map[string]interface{})
 
 		// TODO - переделать на rows.Value
-		exprFieldRV := rows.ReflectValue
+		exprFieldRV := rows.RV
 
 		// TODO - вынести общую часть
 		if exprFieldRV.IsValid() && !exprFieldRV.IsZero() {
@@ -345,7 +345,7 @@ func (ex *Expr) FilterSlice(externalId uint64, rows *Object) (output interface{}
 }
 
 func (ex *Expr) CalculateField(externalId uint64, row *Object) (output interface{}, err error) {
-	if ex != nil && ex.entity != nil && ex.program != nil && row != nil && row.ReflectValue.IsValid() {
+	if ex != nil && ex.entity != nil && ex.program != nil && row != nil && row.RV.IsValid() {
 
 		// Функция восстановления после паники в reflect
 		defer func() {
@@ -360,8 +360,8 @@ func (ex *Expr) CalculateField(externalId uint64, row *Object) (output interface
 		}
 
 		// На вход получаем только указатели на struct
-		if row.ReflectValue.Kind() != reflect.Ptr || reflect.Indirect(row.ReflectValue).Kind() != reflect.Struct {
-			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "row.Value must to be pointer to struct", []interface{}{row.ReflectValue.Kind().String(), reflect.Indirect(row.ReflectValue).Kind().String()}).PrintfError()
+		if row.RV.Kind() != reflect.Ptr || reflect.Indirect(row.RV).Kind() != reflect.Struct {
+			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "row.Value must to be pointer to struct", []interface{}{row.RV.Kind().String(), reflect.Indirect(row.RV).Kind().String()}).PrintfError()
 		}
 
 		if ex.field == nil {
@@ -405,7 +405,7 @@ func (ex *Expr) CalculateField(externalId uint64, row *Object) (output interface
 }
 
 func (ex *Expr) CopyField(externalId uint64, rowIn *Object, rowOut *Object) (output interface{}, err error) {
-	if ex != nil && ex.entity != nil && ex.program != nil && rowIn != nil && rowIn.ReflectValue.IsValid() && rowOut != nil && rowOut.ReflectValue.IsValid() {
+	if ex != nil && ex.entity != nil && ex.program != nil && rowIn != nil && rowIn.RV.IsValid() && rowOut != nil && rowOut.RV.IsValid() {
 
 		// Функция восстановления после паники в reflect
 		defer func() {
@@ -416,13 +416,13 @@ func (ex *Expr) CopyField(externalId uint64, rowIn *Object, rowOut *Object) (out
 		}()
 
 		// На вход получаем только указатели на struct
-		if rowIn.ReflectValue.Kind() != reflect.Ptr || reflect.Indirect(rowIn.ReflectValue).Kind() != reflect.Struct {
-			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "rowIn.Value must to be pointer to struct", []interface{}{rowIn.ReflectValue.Kind().String(), reflect.Indirect(rowIn.ReflectValue).Kind().String()}).PrintfError()
+		if rowIn.RV.Kind() != reflect.Ptr || reflect.Indirect(rowIn.RV).Kind() != reflect.Struct {
+			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "rowIn.Value must to be pointer to struct", []interface{}{rowIn.RV.Kind().String(), reflect.Indirect(rowIn.RV).Kind().String()}).PrintfError()
 		}
 
 		// На вход получаем только указатели на struct
-		if rowOut.ReflectValue.Kind() != reflect.Ptr || reflect.Indirect(rowOut.ReflectValue).Kind() != reflect.Struct {
-			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "rowOut.Value must to be pointer to struct", []interface{}{rowOut.ReflectValue.Kind().String(), reflect.Indirect(rowOut.ReflectValue).Kind().String()}).PrintfError()
+		if rowOut.RV.Kind() != reflect.Ptr || reflect.Indirect(rowOut.RV).Kind() != reflect.Struct {
+			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "rowOut.Value must to be pointer to struct", []interface{}{rowOut.RV.Kind().String(), reflect.Indirect(rowOut.RV).Kind().String()}).PrintfError()
 		}
 
 		if ex.field == nil {
@@ -462,16 +462,16 @@ func (ex *Expr) CopyField(externalId uint64, rowIn *Object, rowOut *Object) (out
 }
 
 func (ex *Expr) Convert(externalId uint64, rowIn *Object, rowOut *Object) (output interface{}, err error) {
-	if ex != nil && ex.entity != nil && ex.program != nil && rowIn != nil && rowIn.ReflectValue.IsValid() && rowOut != nil && rowOut.ReflectValue.IsValid() {
+	if ex != nil && ex.entity != nil && ex.program != nil && rowIn != nil && rowIn.RV.IsValid() && rowOut != nil && rowOut.RV.IsValid() {
 
 		// На вход получаем только указатели на struct
-		if rowIn.ReflectValue.Kind() != reflect.Ptr || reflect.Indirect(rowIn.ReflectValue).Kind() != reflect.Struct {
-			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "rowIn.Value must to be pointer to struct", []interface{}{rowIn.ReflectValue.Kind().String(), reflect.Indirect(rowIn.ReflectValue).Kind().String()}).PrintfError()
+		if rowIn.RV.Kind() != reflect.Ptr || reflect.Indirect(rowIn.RV).Kind() != reflect.Struct {
+			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "rowIn.Value must to be pointer to struct", []interface{}{rowIn.RV.Kind().String(), reflect.Indirect(rowIn.RV).Kind().String()}).PrintfError()
 		}
 
 		// На вход получаем только указатели на struct
-		if rowOut.ReflectValue.Kind() != reflect.Ptr || reflect.Indirect(rowOut.ReflectValue).Kind() != reflect.Struct {
-			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "rowOut.Value must to be pointer to struct", []interface{}{rowOut.ReflectValue.Kind().String(), reflect.Indirect(rowOut.ReflectValue).Kind().String()}).PrintfError()
+		if rowOut.RV.Kind() != reflect.Ptr || reflect.Indirect(rowOut.RV).Kind() != reflect.Struct {
+			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "rowOut.Value must to be pointer to struct", []interface{}{rowOut.RV.Kind().String(), reflect.Indirect(rowOut.RV).Kind().String()}).PrintfError()
 		}
 
 		if ex.field == nil {

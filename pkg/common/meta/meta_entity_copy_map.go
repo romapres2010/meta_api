@@ -49,12 +49,12 @@ func (entity *Entity) CopyMapToStruct(fromMapInterface interface{}, toRow *Objec
 		}
 
 		// На вход получаем только указатели на struct
-		if toRow.ReflectValue.Kind() != reflect.Ptr || reflect.Indirect(toRow.ReflectValue).Kind() != reflect.Struct {
-			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "toRow.Value must to be pointer to struct", []interface{}{toRow.ReflectValue.Kind().String(), reflect.Indirect(toRow.ReflectValue).Kind()}).PrintfError()
+		if toRow.RV.Kind() != reflect.Ptr || reflect.Indirect(toRow.RV).Kind() != reflect.Struct {
+			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "toRow.Value must to be pointer to struct", []interface{}{toRow.RV.Kind().String(), reflect.Indirect(toRow.RV).Kind()}).PrintfError()
 		}
 
 		// Собственно структура
-		toRowRV := reflect.Indirect(toRow.ReflectValue)
+		toRowRV := reflect.Indirect(toRow.RV)
 
 		// Копируем по конкретным именам полей и их индексам
 		// TODO - добавить проверку по лишним полям в fromMap

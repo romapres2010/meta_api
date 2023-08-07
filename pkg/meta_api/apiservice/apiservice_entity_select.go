@@ -65,8 +65,13 @@ func (s *Service) SelectMarshal(ctx context.Context, entityName string, inFormat
 				}
 			}
 		} else {
-			_log.Debug("ERROR: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
-			return false, nil, inFormat, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - empty rowOutPtr", entityName))
+			if err != nil {
+				_log.Debug("ERROR: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
+				return false, nil, queryOptionsParse.OutFormat, err
+			} else {
+				_log.Debug("SUCCESS - NOT FOUND: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
+				return false, nil, queryOptionsParse.OutFormat, nil
+			}
 		}
 
 	}
@@ -95,22 +100,6 @@ func (s *Service) Select(ctx context.Context, requestID uint64, entity *_meta.En
 			// TODO - пересмотреть возврат всех остальных Get, Create, Convert
 			return false, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Select Entities '%s' - fetch error", entity.Name))
 		}
-
-		//{ // Если в опциях есть динамическая фильтрация, то отработаем ее
-		//	if expr := rowsOut.Options.FilterExpr; expr != nil {
-		//
-		//		// Только выражения, которые применимы к типу запроса
-		//		if expr.CheckAction(_meta.EXPR_ACTION_POST_GET) {
-		//			if rowsOutFiltering, err := s.processEntityFiltering(requestID, expr, rowsOut); err != nil {
-		//				return false, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Select Entities '%s' - filtering error", entity.Name))
-		//			} else {
-		//				// TODO - встроить обработку ошибок, переданных через  &mess
-		//				// Переопределим текущую композицию после фильтрации
-		//				rowsOut = rowsOutFiltering
-		//			}
-		//		}
-		//	}
-		//} // Если в опциях есть динамическая фильтрация, то отработаем ее
 
 		{ // Постобработка - каскадная обработка, вычисления, валидация
 			if exists {
@@ -203,7 +192,12 @@ func (s *Service) selectUnsafe(ctx context.Context, requestID uint64, entity *_m
 							return false, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Select Entities '%s' - filtering error", entity.Name))
 						} else {
 							// Переопределим после фильтрации
-							rowsOut = rowsOutFiltering
+							if rowsOutFiltering != nil { // Фильтрация может удалить все строки
+								rowsOut = rowsOutFiltering
+							} else {
+								exists = false // данных не найдено
+								rowsOut = nil
+							}
 						}
 					}
 				}
@@ -330,10 +324,11 @@ func (s *Service) selectExternal(ctx context.Context, requestID uint64, entity *
 
 		if exists {
 			if rowsOut != nil {
-				rowsOutValue := reflect.Indirect(rowsOut.ReflectValue)
-				for i := 0; i < rowsOutValue.Len(); i++ {
-					rowOutPtrRV := rowsOutValue.Index(i).Addr() // указатель на текущую структуру
-					rowOut := rowsOut.NewFromReflectValue(rowOutPtrRV, false)
+				rowsOutRV := reflect.Indirect(rowsOut.RV)
+				rowsOutRVLen := rowsOutRV.Len()
+				for i := 0; i < rowsOutRVLen; i++ {
+					rowOutPtrRV := rowsOutRV.Index(i).Addr() // указатель на текущую структуру
+					rowOut := rowsOut.NewFromRV(rowOutPtrRV, false)
 					rowsOut.AppendObject(rowOut)
 				}
 			} else {

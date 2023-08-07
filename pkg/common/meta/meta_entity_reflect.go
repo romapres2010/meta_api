@@ -14,7 +14,7 @@ import (
 func (entity *Entity) FieldValue(field *Field, row *Object) (value reflect.Value, err error) {
 	if entity != nil && field != nil && row != nil && entity == row.Entity {
 
-		rowValue := row.ReflectValue
+		rowValue := row.RV
 		structValue := reflect.Indirect(rowValue)
 
 		if !rowValue.IsValid() {
@@ -58,7 +58,7 @@ func (entity *Entity) FieldValue(field *Field, row *Object) (value reflect.Value
 func (entity *Entity) FieldsValue(fields Fields, row *Object) (values []interface{}, err error) {
 	if entity != nil && fields != nil && len(fields) > 0 && row != nil && entity == row.Entity {
 
-		if !row.ReflectValue.IsValid() {
+		if !row.RV.IsValid() {
 			return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - 'row' is not valid", entity.Name)).PrintfError()
 		}
 
@@ -89,7 +89,7 @@ func (entity *Entity) KeyFieldsValue(key *Key, row *Object) (values []interface{
 			return nil, err
 		}
 
-		if !row.ReflectValue.IsValid() {
+		if !row.RV.IsValid() {
 			return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - 'row' is not valid", entity.Name)).PrintfError()
 		}
 
@@ -108,7 +108,7 @@ func (entity *Entity) KeyFieldsValue(key *Key, row *Object) (values []interface{
 func (entity *Entity) ReferenceFieldsValue(reference *Reference, row *Object) (values []interface{}, err error) {
 	if entity != nil && reference != nil && row != nil && entity == row.Entity {
 
-		if !row.ReflectValue.IsValid() {
+		if !row.RV.IsValid() {
 			return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - 'row' is not valid", entity.Name)).PrintfError()
 		}
 
@@ -134,7 +134,7 @@ func (entity *Entity) SetFieldValue(field *Field, row *Object, val reflect.Value
 			}
 		}()
 
-		if !row.ReflectValue.IsValid() {
+		if !row.RV.IsValid() {
 			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s', field '%s' - 'row' is not valid", entity.Name, field.Name)).PrintfError()
 		}
 
@@ -175,7 +175,7 @@ func (entity *Entity) SetXmlNameValue(row *Object, xmlName xml.Name) (err error)
 			}
 		}()
 
-		if !row.ReflectValue.IsValid() {
+		if !row.RV.IsValid() {
 			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - 'row' is not valid", entity.Name)).PrintfError()
 		}
 
@@ -196,7 +196,7 @@ func (entity *Entity) SetXmlNameValue(row *Object, xmlName xml.Name) (err error)
 func (entity *Entity) SetXmlNameValueFromTag(row *Object) (err error) {
 	if entity != nil && row != nil && entity == row.Entity {
 
-		if !row.ReflectValue.IsValid() {
+		if !row.RV.IsValid() {
 			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - 'row' is not valid", entity.Name)).PrintfError()
 		}
 
@@ -214,13 +214,13 @@ func (entity *Entity) SetXmlNameValueFromTag(row *Object) (err error) {
 func (entity *Entity) SetXmlNameValueSlice(slice *Object, xmlName xml.Name) (err error) {
 	if entity != nil && slice != nil && entity == slice.Entity {
 
-		if !slice.ReflectValue.IsValid() {
+		if !slice.RV.IsValid() {
 			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - 'slice' is not valid", entity.Name)).PrintfError()
 		}
 
 		if entity.xmlNameField != nil {
 
-			sliceValue := reflect.Indirect(slice.ReflectValue) // Собственно sliceValue с данными
+			sliceValue := reflect.Indirect(slice.RV) // Собственно sliceValue с данными
 
 			// На вход получаем только указатели на slice
 			if sliceValue.Kind() != reflect.Slice {
@@ -236,7 +236,7 @@ func (entity *Entity) SetXmlNameValueSlice(slice *Object, xmlName xml.Name) (err
 			//for i := 0; i < sliceValue.Len(); i++ {
 			//
 			//	rowPtrValue := sliceValue.Index(i).Addr() // указатель на текущую структуру
-			//	row := slice.NewFromReflectValue(rowPtrValue)
+			//	row := slice.NewFromRV(rowPtrValue)
 			//
 			//	if err = entity.SetXmlNameValue(row, xmlName); err != nil {
 			//		return err
@@ -251,13 +251,13 @@ func (entity *Entity) SetXmlNameValueSlice(slice *Object, xmlName xml.Name) (err
 func (entity *Entity) SetXmlNameValueFromTagSlice(slice *Object) (err error) {
 	if entity != nil && slice != nil && entity == slice.Entity {
 
-		if !slice.ReflectValue.IsValid() {
+		if !slice.RV.IsValid() {
 			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - 'row' is not valid", entity.Name)).PrintfError()
 		}
 
 		if entity.xmlNameField != nil {
 
-			sliceValue := reflect.Indirect(slice.ReflectValue) // Собственно sliceValue с данными
+			sliceValue := reflect.Indirect(slice.RV) // Собственно sliceValue с данными
 
 			// На вход получаем только указатели на slice
 			if sliceValue.Kind() != reflect.Slice {
@@ -298,7 +298,7 @@ func (entity *Entity) SetErrorValue(row *Object, errors *_err.Errors) (err error
 
 		if errors != nil && len(*errors) > 0 {
 
-			if !row.ReflectValue.IsValid() {
+			if !row.RV.IsValid() {
 				return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - 'row' is not valid", entity.Name)).PrintfError()
 			}
 

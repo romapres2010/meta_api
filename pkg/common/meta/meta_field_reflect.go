@@ -25,6 +25,14 @@ const (
 
 //const FIELD_TYPE_INTERNAL_EXTERNAL_ID = "string"
 
+var (
+	FIELD_TYPE_ASSOCIATION_RT    = reflect.TypeOf((*interface{})(nil))
+	FIELD_TYPE_COMPOSITION_RT    = reflect.TypeOf((*interface{})(nil))
+	FIELD_TYPE_XML_NAME_RT       = reflect.TypeOf(xml.Name{})
+	FIELD_TYPE_INTERNAL_ERROR_RT = reflect.TypeOf((*_err.Errors)(nil))
+	FIELD_TYPE_RWMUTEX_RT        = reflect.TypeOf(sync.RWMutex{})
+)
+
 var reflectTypeMap = map[string]reflect.Type{
 	"bool":                    reflect.TypeOf((*bool)(nil)).Elem(),
 	"int":                     reflect.TypeOf((*int)(nil)).Elem(),
@@ -51,11 +59,11 @@ var reflectTypeMap = map[string]reflect.Type{
 	"time.Time":               reflect.TypeOf((*time.Time)(nil)).Elem(),
 	"[]interface{}":           reflect.TypeOf([]interface{}{}).Elem(),
 	"interface{}":             reflect.TypeOf((*interface{})(nil)).Elem(),
-	FIELD_TYPE_COMPOSITION:    reflect.TypeOf((*interface{})(nil)),
-	FIELD_TYPE_ASSOCIATION:    reflect.TypeOf((*interface{})(nil)),
-	FIELD_TYPE_XML_NAME:       reflect.TypeOf(xml.Name{}),
-	FIELD_TYPE_INTERNAL_ERROR: reflect.TypeOf((*_err.Errors)(nil)),
-	FIELD_TYPE_RWMUTEX:        reflect.TypeOf(sync.RWMutex{}),
+	FIELD_TYPE_COMPOSITION:    FIELD_TYPE_COMPOSITION_RT,
+	FIELD_TYPE_ASSOCIATION:    FIELD_TYPE_ASSOCIATION_RT,
+	FIELD_TYPE_XML_NAME:       FIELD_TYPE_XML_NAME_RT,
+	FIELD_TYPE_INTERNAL_ERROR: FIELD_TYPE_INTERNAL_ERROR_RT,
+	FIELD_TYPE_RWMUTEX:        FIELD_TYPE_RWMUTEX_RT,
 	"UIID":                    reflect.TypeOf((*uuid.UUID)(nil)).Elem(),
 	"*UIID":                   reflect.TypeOf((*uuid.UUID)(nil)),
 }

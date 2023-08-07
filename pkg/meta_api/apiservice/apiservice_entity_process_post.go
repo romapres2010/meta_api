@@ -96,8 +96,13 @@ func (s *Service) processPost(requestID uint64, objectIn *_meta.Object, object *
 						if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, rowObject, compositionRows, composition, mess); err != nil {
 							errors.Append(requestID, err)
 						} else {
-							// Переопределим текущую композицию после фильтрации
-							rowObject.CompositionMap[composition] = compositionRowsOut
+							if compositionRowsOut != nil {
+								// Переопределим текущую композицию после фильтрации
+								rowObject.CompositionMap[composition] = compositionRowsOut
+							} else {
+								// Пустой набор после фильтрации - удаляем
+								delete(rowObject.CompositionMap, composition)
+							}
 						}
 					}
 				}
@@ -117,8 +122,13 @@ func (s *Service) processPost(requestID uint64, objectIn *_meta.Object, object *
 						if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, rowObject, compositionRows, composition, mess); err != nil {
 							errors.Append(requestID, err)
 						} else {
-							// Переопределим текущую композицию после фильтрации
-							rowObject.CompositionMap[composition] = compositionRowsOut
+							if compositionRowsOut != nil {
+								// Переопределим текущую композицию после фильтрации
+								rowObject.CompositionMap[composition] = compositionRowsOut
+							} else {
+								// Пустой набор после фильтрации - удаляем
+								delete(rowObject.CompositionMap, composition)
+							}
 						}
 					}
 				}

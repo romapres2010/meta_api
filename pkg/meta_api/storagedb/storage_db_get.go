@@ -27,8 +27,8 @@ func (s *Storage) Get(ctx context.Context, requestID uint64, txExternalId uint64
 		_ = externalTx
 
 		// На вход получаем только указатели на struct
-		if rowOut.ReflectValue.Kind() != reflect.Ptr || reflect.Indirect(rowOut.ReflectValue).Kind() != reflect.Struct {
-			return false, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowOut must be pointer to struct", []interface{}{rowOut.ReflectValue.Kind().String(), reflect.Indirect(rowOut.ReflectValue).Kind()}).PrintfError()
+		if rowOut.RV.Kind() != reflect.Ptr || reflect.Indirect(rowOut.RV).Kind() != reflect.Struct {
+			return false, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowOut must be pointer to struct", []interface{}{rowOut.RV.Kind().String(), reflect.Indirect(rowOut.RV).Kind()}).PrintfError()
 		}
 
 		if len(keyArgs) == 0 {

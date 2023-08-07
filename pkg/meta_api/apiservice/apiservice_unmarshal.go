@@ -114,7 +114,7 @@ func (s *Service) unmarshalSingle(requestID uint64, entity *_meta.Entity, proces
 				}
 			} // Формирование полного набора полей
 
-			rowInValue := reflect.Indirect(rowIn.ReflectValue) //  собственно структура
+			rowInValue := reflect.Indirect(rowIn.RV) //  собственно структура
 			//rowInValue = rowIn.Value //  собственно структура
 
 			{ // парсинг JSON в структуру

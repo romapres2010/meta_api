@@ -72,7 +72,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
 			//_log.Info(fmt.Sprintf("PRE: newSliceRestrict: \n'%+v', \n'%+v'", compositionRows.PtrValue, compositionRows.Value))
 
 			// Собственно slice, в который будем вставлять
-			compositionRowsValue := reflect.Indirect(compositionRows.ReflectValue)
+			compositionRowsValue := reflect.Indirect(compositionRows.RV)
 
 			// Обработаем все строки во входной структуре
 			for i := 0; i < compositionSliceValue.Len(); i++ {
@@ -102,7 +102,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
 						}
 
 						// добавляем в slice структуру из указателя - ошибки встроены
-						compositionRowsValue.Set(reflect.Append(compositionRowsValue, reflect.Indirect(compositionRow.ReflectValue)))
+						compositionRowsValue.Set(reflect.Append(compositionRowsValue, reflect.Indirect(compositionRow.RV)))
 
 					} else {
 						// Не встраиваем ошибки - добавляем информацию для локализации и накапливаем ошибки
@@ -112,7 +112,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
 
 				} else {
 					// Успешная обработка - добавляем в slice структуру из указателя
-					compositionRowsValue.Set(reflect.Append(compositionRowsValue, reflect.Indirect(compositionRow.ReflectValue)))
+					compositionRowsValue.Set(reflect.Append(compositionRowsValue, reflect.Indirect(compositionRow.RV)))
 
 					//_log.Debug("START - processPrePut recursion: requestID, entityName, compositionRow.PKValue()", requestID, _meta.ArgsToString("','", compositionRow.PKValue()...))
 
@@ -181,8 +181,8 @@ func (s *Service) processComposition(ctx context.Context, requestID uint64, row 
 		tic := time.Now()
 
 		// На вход получаем только указатели на struct
-		if row.ReflectValue.Kind() != reflect.Ptr || reflect.Indirect(row.ReflectValue).Kind() != reflect.Struct {
-			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "row.Value must to be pointer to struct", []interface{}{row.ReflectValue.Kind().String(), reflect.Indirect(row.ReflectValue).Kind()}).PrintfError()
+		if row.RV.Kind() != reflect.Ptr || reflect.Indirect(row.RV).Kind() != reflect.Struct {
+			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "row.Value must to be pointer to struct", []interface{}{row.RV.Kind().String(), reflect.Indirect(row.RV).Kind()}).PrintfError()
 		}
 
 		// По всем виртуальным поля

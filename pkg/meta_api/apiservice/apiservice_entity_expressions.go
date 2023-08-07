@@ -107,49 +107,77 @@ func (s *Service) processCompositionFiltering(requestID uint64, expr *_meta.Expr
 
 				if filteredRows != nil {
 
-					// Создадим новый rowsOut под тот же тип данных и набор полей
-					rowsOut, err = s.newSliceRestrict(requestID, compositionRowsIn.Entity, compositionRowsIn.Fields, row.Options)
-					if err != nil {
-						return nil, err
-					}
-					rowsOut.CopyAssociationFrom(compositionRowsIn) // Скопировать все Association
-					rowsOut.CopyCompositionFrom(compositionRowsIn) // Скопировать все Composition
-
 					// Отфильтрованные строки, из которого будем считывать данные
 					filteredRowsRV := reflect.ValueOf(filteredRows)
 
-					// Собственно rowsOut, в который будем вставлять
-					rowsOutRV := reflect.Indirect(rowsOut.ReflectValue)
+					// Количество отфильтрованных строк больше 0
+					if filteredRowsRVLen := filteredRowsRV.Len(); filteredRowsRVLen > 0 {
 
-					// Обработаем все строки в отфильтрованном наборе
-					for i := 0; i < filteredRowsRV.Len(); i++ {
-						filteredRow := filteredRowsRV.Index(i).Interface() // Получаем одну структуру в виде interface{}
-						filteredRowRV := reflect.ValueOf(filteredRow)      // Текущий элемент массива в виде []struct
-
-						// Если фильтрация вернула туже структуру, то можем взять ее напрямую
-						if filteredRowRV.CanConvert(rowsOut.StructType) {
-							rowPtrRV := reflect.New(rowsOut.StructType)                                     // Создаем указатель для хранения структуры
-							rowPtrRV.Elem().Set(filteredRowRV)                                              // Сохраняем структуру под указателем
-							rowOut := rowsOut.NewFromReflectValue(rowPtrRV, false)                          // Новый объект
-							rowsOut.AppendObject(rowOut)                                                    // Новый объект встраиваем в массив Объектов
-							rowsOutRV.Set(reflect.Append(rowsOutRV, reflect.Indirect(rowOut.ReflectValue))) // добавляем []struct в slice rowsOut
-						} else {
-							// TODO - добавить копирование по полям
-							return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' filtering CompositionField='%s' - incompatible Struct type CompositionType='%s', FilteringType='%s'", row.Entity.Name, compositionField.Name, rowsOut.StructType.String(), reflect.TypeOf(filteredRowRV).String())).PrintfError()
+						if rowsOut, err = s.constructFilteredSlice(requestID, filteredRows, compositionRowsIn); err != nil {
+							return nil, err
 						}
-					}
 
-					// Найдем значение поля, в которое поместить новый отфильтрованный slice
-					compositionFieldRV, err := row.FieldReflectValue(compositionField)
-					if err != nil {
-						return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Composition field='%s' value by in index", row.Entity.Name, compositionField.Name))
-					}
+						//// Создадим новый rowsOut под тот же тип данных и набор полей
+						//rowsOut, err = s.newSliceRestrict(requestID, compositionRowsIn.Entity, compositionRowsIn.Fields, row.Options)
+						//if err != nil {
+						//	return nil, err
+						//}
+						//rowsOut.CopyAssociationFrom(compositionRowsIn) // Скопировать все Association
+						//rowsOut.CopyCompositionFrom(compositionRowsIn) // Скопировать все Composition
+						//
+						//// Собственно rowsOut, в который будем вставлять
+						//rowsOutRV := reflect.Indirect(rowsOut.RV)
+						//
+						//// Обработаем все строки в отфильтрованном []interface{}
+						//for i := 0; i < filteredRowsRVLen; i++ {
+						//	filteredRow := filteredRowsRV.Index(i).Interface() // Получаем одну структуру в виде interface{}
+						//	filteredRowRV := reflect.ValueOf(filteredRow)      // Текущий элемент массива в виде []struct
+						//
+						//	// Если фильтрация вернула ту же структуру, то можем взять ее напрямую
+						//	if filteredRowRV.CanConvert(rowsOut.StructType) {
+						//		rowsOutRV.Set(reflect.Append(rowsOutRV, filteredRowRV)) // добавляем []struct в slice rowsOut
+						//	} else {
+						//		return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' filtering CompositionField='%s' - incompatible Struct type CompositionType='%s', FilteringType='%s'", row.Entity.Name, compositionField.Name, rowsOut.StructType.String(), reflect.TypeOf(filteredRow).String())).PrintfError()
+						//	}
+						//}
+						//
+						//// Второй проход по наполненному массиву для формирования объектов
+						//rowsOutRVLen := rowsOutRV.Len()
+						//for i := 0; i < rowsOutRVLen; i++ {
+						//	rowOutPtrRV := rowsOutRV.Index(i).Addr() // указатель на текущую структуру
+						//	rowOut := rowsOut.NewFromRV(rowOutPtrRV, false)
+						//	rowsOut.AppendObject(rowOut)
+						//}
 
-					// Если типы можно присваивать
-					if reflect.TypeOf(rowsOut.PtrValue).AssignableTo(compositionField.ReflectType()) {
-						compositionFieldRV.Set(reflect.ValueOf(rowsOut.PtrValue)) // Встроим указатель на rowsOut в структуру
+						// Найдем значение поля, в которое поместить новый отфильтрованный slice
+						compositionFieldRV, err := row.FieldReflectValue(compositionField)
+						if err != nil {
+							return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Composition field='%s' value by in index", row.Entity.Name, compositionField.Name))
+						}
+
+						// Если типы можно присваивать
+						if reflect.TypeOf(rowsOut.PtrValue).AssignableTo(compositionField.ReflectType()) {
+							compositionFieldRV.Set(reflect.ValueOf(rowsOut.PtrValue)) // Встроим указатель на rowsOut в структуру
+						} else {
+							return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' filtering CompositionField='%s' - incompatible Struct type  CompositionType='%s', compositionRowsType='%s'", row.Entity.Name, compositionField.Name, compositionField.ReflectType().String(), reflect.TypeOf(rowsOut.PtrValue).String())).PrintfError()
+						}
+
+						_log.Info("SUCCESS FILTERING: requestID, entityName, inRows, filteredRows, duration", requestID, row.Entity.Name, len(row.Objects), filteredRowsRVLen, time.Now().Sub(tic))
+						return rowsOut, nil
+
 					} else {
-						return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' filtering CompositionField='%s' - incompatible Struct type  CompositionType='%s', compositionRowsType='%s'", row.Entity.Name, compositionField.Name, compositionField.ReflectType().String(), reflect.TypeOf(rowsOut.PtrValue).String())).PrintfError()
+						// Пустой набор после фильтрации
+
+						// Найдем значение поля, в которое поместить новый отфильтрованный slice
+						compositionFieldRV, err := row.FieldReflectValue(compositionField)
+						if err != nil {
+							return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Composition field='%s' value by in index", row.Entity.Name, compositionField.Name))
+						}
+
+						compositionFieldRV.Set(reflect.Zero(_meta.FIELD_TYPE_COMPOSITION_RT)) // Встроим пустой *interface{}
+
+						_log.Info("EMPTY FILTERING: requestID, entityName, inRows, filteredRows, duration", requestID, row.Entity.Name, len(row.Objects), 0, time.Now().Sub(tic))
+						return nil, nil
 					}
 				}
 			}
@@ -189,47 +217,65 @@ func (s *Service) processEntityFiltering(requestID uint64, expr *_meta.Expr, row
 			} else {
 				_log.Debug("Success filter: entityName, exprName, action", rows.Entity.Name, expr.Name)
 
-				// TODO - вынести общую часть
 				if filteredRows != nil {
-
-					// Создадим новый rowsOut под тот же тип данных и набор полей
-					rowsOut, err = s.newSliceRestrict(requestID, rows.Entity, rows.Fields, rows.Options)
-					if err != nil {
+					if rowsOut, err = s.constructFilteredSlice(requestID, filteredRows, rows); err != nil {
 						return nil, err
 					}
-					rowsOut.CopyAssociationFrom(rows) // Скопировать все Association
-					rowsOut.CopyCompositionFrom(rows) // Скопировать все Composition
-
-					// Отфильтрованные строки, из которого будем считывать данные []interface{}
-					filteredRowsRV := reflect.ValueOf(filteredRows)
-
-					// Собственно compositionRowsOut, в который будем вставлять *[]struct
-					rowsOutRV := reflect.Indirect(rowsOut.ReflectValue)
-
-					// Обработаем все строки в отфильтрованном []interface{}
-					for i := 0; i < filteredRowsRV.Len(); i++ {
-						filteredRow := filteredRowsRV.Index(i).Interface() // Получаем одну структуру в виде interface{}
-						filteredRowRV := reflect.ValueOf(filteredRow)      // Текущий элемент массива в виде []struct
-
-						// Если фильтрация вернула туже структуру, то можем взять ее напрямую
-						if filteredRowRV.CanConvert(rowsOut.StructType) {
-							rowPtrRV := reflect.New(rowsOut.StructType)            // Создаем указатель для хранения структуры
-							rowPtrRV.Elem().Set(filteredRowRV)                     // Сохраняем структуру под указателем
-							rowOut := rowsOut.NewFromReflectValue(rowPtrRV, false) // Новый объект
-							// TODO - Новый объект будет лишен всех composition и association !!!!!
-							rowsOut.AppendObject(rowOut)                                                    // Новый объект встраиваем в массив Объектов
-							rowsOutRV.Set(reflect.Append(rowsOutRV, reflect.Indirect(rowOut.ReflectValue))) // добавляем []struct в slice rowsOut
-						} else {
-							// TODO - добавить копирование по полям
-							return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' filtering - incompatible Struct type ExpectedType='%s', FilteringType='%s'", rows.Entity.Name, rowsOut.StructType.String(), reflect.TypeOf(filteredRowRV).String())).PrintfError()
-						}
-					}
+					_log.Info("SUCCESS: requestID, entityName, duration", requestID, rows.Entity.Name, time.Now().Sub(tic))
+					return rowsOut, nil
 				}
+
+				//// TODO - вынести общую часть
+				//if filteredRows != nil {
+				//	// Отфильтрованные строки, из которого будем считывать данные []interface{}
+				//	filteredRowsRV := reflect.ValueOf(filteredRows)
+				//
+				//	// Количество отфильтрованных строк больше 0
+				//	if filteredRowsRVLen := filteredRowsRV.Len(); filteredRowsRVLen > 0 {
+				//
+				//		// Создадим новый rowsOut под тот же тип данных и набор полей
+				//		rowsOut, err = s.newSliceRestrict(requestID, rows.Entity, rows.Fields, rows.Options)
+				//		if err != nil {
+				//			return nil, err
+				//		}
+				//		rowsOut.CopyAssociationFrom(rows) // Скопировать все Association
+				//		rowsOut.CopyCompositionFrom(rows) // Скопировать все Composition
+				//
+				//		// Собственно rowsOut, в который будем вставлять *[]struct
+				//		rowsOutRV := reflect.Indirect(rowsOut.RV)
+				//
+				//		// Обработаем все строки в отфильтрованном []interface{}
+				//		for i := 0; i < filteredRowsRVLen; i++ {
+				//			filteredRow := filteredRowsRV.Index(i).Interface() // Получаем одну структуру в виде interface{}
+				//			filteredRowRV := reflect.ValueOf(filteredRow)      // Текущий элемент массива в виде []struct
+				//
+				//			// Если фильтрация вернула ту же структуру, то можем взять ее напрямую
+				//			if filteredRowRV.CanConvert(rowsOut.StructType) {
+				//				rowsOutRV.Set(reflect.Append(rowsOutRV, filteredRowRV)) // добавляем []struct в slice rowsOut
+				//			} else {
+				//				return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' filtering - incompatible Struct type ExpectedType='%s', FilteringType='%s'", rows.Entity.Name, rowsOut.StructType.String(), reflect.TypeOf(filteredRow).String())).PrintfError()
+				//			}
+				//		}
+				//
+				//		// Второй проход по наполненному массиву для формирования объектов
+				//		rowsOutRVLen := rowsOutRV.Len()
+				//		for i := 0; i < rowsOutRVLen; i++ {
+				//			rowOutPtrRV := rowsOutRV.Index(i).Addr() // указатель на текущую структуру
+				//			rowOut := rowsOut.NewFromRV(rowOutPtrRV, false)
+				//			rowsOut.AppendObject(rowOut)
+				//		}
+				//
+				//		_log.Info("SUCCESS FILTERING: requestID, entityName, inRows, filteredRows, duration", requestID, rows.Entity.Name, len(rows.Objects), filteredRowsRVLen, time.Now().Sub(tic))
+				//		return rowsOut, nil
+				//	}
+				//} else {
+				//	_log.Info("EMPTY FILTERING: requestID, entityName, inRows, filteredRows, duration", requestID, rows.Entity.Name, len(rows.Objects), 0, time.Now().Sub(tic))
+				//	return nil, nil
+				//}
 			}
 		}
 
-		_log.Debug("SUCCESS: requestID, entityName, duration", requestID, rows.Entity.Name, time.Now().Sub(tic))
-		return rowsOut, nil
+		return nil, nil
 	}
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rows != nil && rows.Entity != nil {}", []interface{}{s, rows}).PrintfError()
 }
@@ -276,6 +322,74 @@ func (s *Service) processEntityExpressions(requestID uint64, rowIn *_meta.Object
 		return nil
 	}
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row!= nil && row.Entity  != nil {}", []interface{}{s, row}).PrintfError()
+}
+
+// filterSlice - вернуть новый набор строк по отфильтрованным
+func (s *Service) constructFilteredSlice(requestID uint64, filteredRows interface{}, rows *_meta.Object) (rowsOut *_meta.Object, err error) {
+	if s != nil && rows != nil && rows.Entity != nil {
+
+		tic := time.Now()
+
+		// Функция восстановления после паники в reflect
+		defer func() {
+			r := recover()
+			if r != nil {
+				err = _recover.GetRecoverError(r, requestID, "processEntityFiltering", rows.Entity.Name)
+			}
+		}()
+
+		_log.Debug("START: entityName", requestID, rows.Entity.Name)
+
+		if filteredRows != nil {
+			// Отфильтрованные строки, из которого будем считывать данные []interface{}
+			filteredRowsRV := reflect.ValueOf(filteredRows)
+
+			// Количество отфильтрованных строк больше 0
+			if filteredRowsRVLen := filteredRowsRV.Len(); filteredRowsRVLen > 0 {
+
+				// Создадим новый rowsOut под тот же тип данных и набор полей
+				rowsOut, err = s.newSliceRestrict(requestID, rows.Entity, rows.Fields, rows.Options)
+				if err != nil {
+					return nil, err
+				}
+				rowsOut.CopyAssociationFrom(rows) // Скопировать все Association
+				rowsOut.CopyCompositionFrom(rows) // Скопировать все Composition
+
+				// Собственно rowsOut, в который будем вставлять *[]struct
+				rowsOutRV := reflect.Indirect(rowsOut.RV)
+
+				// Обработаем все строки в отфильтрованном []interface{}
+				for i := 0; i < filteredRowsRVLen; i++ {
+					filteredRow := filteredRowsRV.Index(i).Interface() // Получаем одну структуру в виде interface{}
+					filteredRowRV := reflect.ValueOf(filteredRow)      // Текущий элемент массива в виде []struct
+
+					// Если фильтрация вернула ту же структуру, то можем взять ее напрямую
+					if filteredRowRV.CanConvert(rowsOut.StructType) {
+						rowsOutRV.Set(reflect.Append(rowsOutRV, filteredRowRV)) // добавляем []struct в slice rowsOut
+					} else {
+						return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' filtering - incompatible Struct type ExpectedType='%s', FilteringType='%s'", rows.Entity.Name, rowsOut.StructType.String(), reflect.TypeOf(filteredRow).String())).PrintfError()
+					}
+				}
+
+				// Второй проход по наполненному массиву для формирования объектов
+				rowsOutRVLen := rowsOutRV.Len()
+				for i := 0; i < rowsOutRVLen; i++ {
+					rowOutPtrRV := rowsOutRV.Index(i).Addr() // указатель на текущую структуру
+					rowOut := rowsOut.NewFromRV(rowOutPtrRV, false)
+					rowsOut.AppendObject(rowOut)
+				}
+
+				_log.Debug("SUCCESS FILTERING: requestID, entityName, inRows, filteredRows, duration", requestID, rows.Entity.Name, len(rows.Objects), filteredRowsRVLen, time.Now().Sub(tic))
+				return rowsOut, nil
+			}
+		} else {
+			_log.Debug("EMPTY FILTERING: requestID, entityName, inRows, filteredRows, duration", requestID, rows.Entity.Name, len(rows.Objects), 0, time.Now().Sub(tic))
+			return nil, nil
+		}
+
+		return nil, nil
+	}
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rows != nil && rows.Entity != nil {}", []interface{}{s, rows}).PrintfError()
 }
 
 //

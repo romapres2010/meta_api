@@ -25,13 +25,13 @@ func (s *Storage) Create(ctx context.Context, requestID uint64, txExternalId uin
 		var externalTx = txExternalId != 0
 
 		// На вход получаем только указатели на struct
-		if rowIn.ReflectValue.Kind() != reflect.Ptr || reflect.Indirect(rowIn.ReflectValue).Kind() != reflect.Struct {
-			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowIn.Val must to be pointer to struct", []interface{}{rowIn.ReflectValue.Kind().String(), reflect.Indirect(rowIn.ReflectValue).Kind()}).PrintfError()
+		if rowIn.RV.Kind() != reflect.Ptr || reflect.Indirect(rowIn.RV).Kind() != reflect.Struct {
+			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowIn.Val must to be pointer to struct", []interface{}{rowIn.RV.Kind().String(), reflect.Indirect(rowIn.RV).Kind()}).PrintfError()
 		}
 
 		// На вход получаем только указатели на struct
-		if rowOut.ReflectValue.Kind() != reflect.Ptr || reflect.Indirect(rowOut.ReflectValue).Kind() != reflect.Struct {
-			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowOut.Val must to be pointer to struct", []interface{}{rowOut.ReflectValue.Kind().String(), reflect.Indirect(rowOut.ReflectValue).Kind()}).PrintfError()
+		if rowOut.RV.Kind() != reflect.Ptr || reflect.Indirect(rowOut.RV).Kind() != reflect.Struct {
+			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowOut.Val must to be pointer to struct", []interface{}{rowOut.RV.Kind().String(), reflect.Indirect(rowOut.RV).Kind()}).PrintfError()
 		}
 
 		// Сформировать SQL
