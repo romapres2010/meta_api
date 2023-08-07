@@ -50,10 +50,12 @@ func (qopt *QueryOptionsParse) prepareProcessOptions() (popt *_meta.Options, err
 
 		{ // Обработаем дополнительные условия фильтрации текущей сущности
 			if qopt.FilterCode != "" {
+				filterCodeFull := "filter(" + qopt.Entity.Name + ", {" + qopt.FilterCode + "})"
+
 				// Создадим и инициируем выражение фильтрации
-				popt.FilterExpr, err = _meta.NewExpr(qopt.Entity, nil, _meta.STATUS_ENABLED, "Filter", _meta.EXPR_FILTER, _meta.EXPR_ACTION_INSIDE_GET, qopt.FilterCode, nil, true)
+				popt.FilterExpr, err = _meta.NewExpr(qopt.Entity, nil, _meta.STATUS_ENABLED, "Filter", _meta.EXPR_FILTER, _meta.EXPR_ACTION_INSIDE_GET, filterCodeFull, nil, true)
 				if err != nil {
-					return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - error prepare filter rule filterCode='%s'", qopt.Entity.Name, qopt.FilterCode)).PrintfError()
+					return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - error prepare filter rule filterCodeFull='%s'", qopt.Entity.Name, filterCodeFull)).PrintfError()
 				}
 			}
 		} // Обработаем дополнительные условия фильтрации текущей сущности
@@ -62,10 +64,12 @@ func (qopt *QueryOptionsParse) prepareProcessOptions() (popt *_meta.Options, err
 			for compositionName, filterCode := range qopt.FilterCodeMap {
 				if composition := qopt.Entity.GetComposition(compositionName); composition != nil {
 
+					filterCodeFull := "filter(" + composition.Field().Name + ", {" + filterCode + "})"
+
 					// Создадим и инициируем выражение фильтрации
-					expr, err := _meta.NewExpr(composition.Entity(), composition.Field(), _meta.STATUS_ENABLED, "Filter "+compositionName, _meta.EXPR_FILTER, _meta.EXPR_ACTION_POST_GET, filterCode, []string{composition.Field().Name}, true)
+					expr, err := _meta.NewExpr(composition.Entity(), composition.Field(), _meta.STATUS_ENABLED, "Filter "+compositionName, _meta.EXPR_FILTER, _meta.EXPR_ACTION_POST_GET, filterCodeFull, []string{composition.Field().Name}, true)
 					if err != nil {
-						return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - error prepare filter rule for Composition '%s', filterCode='%s'", qopt.Entity.Name, compositionName, filterCode)).PrintfError()
+						return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - error prepare filter rule for Composition '%s', filterCode='%s'", qopt.Entity.Name, compositionName, filterCodeFull)).PrintfError()
 					}
 
 					if popt.FilterRefExprs == nil {
