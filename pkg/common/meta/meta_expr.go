@@ -246,7 +246,6 @@ func (ex *Expr) FilterStruct(externalId uint64, row *Object) (output interface{}
 				return nil, err
 			} else {
 
-				// TODO - вынести общую часть
 				if exprFieldRV.IsValid() && !exprFieldRV.IsZero() {
 
 					exprFieldValueIndirect := reflect.Indirect(exprFieldRV) // interface{}
@@ -288,12 +287,16 @@ func (ex *Expr) FilterSlice(externalId uint64, rows *Object) (output interface{}
 		defer func() {
 			r := recover()
 			if r != nil {
-				err = _recover.GetRecoverError(r, externalId, "Filter", fmt.Sprintf("Entity '%s' Expression ['%s'] recover from panic - Code ['%s']", ex.entity.Name, ex.Name, ex.Code))
+				err = _recover.GetRecoverError(r, externalId, "Filter", fmt.Sprintf("Entity '%s' Expression ['%s'] Code ['%s'] - recover from panic", ex.entity.Name, ex.Name, ex.Code))
 			}
 		}()
 
 		if !ex.isInit {
-			return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Expression ['%s'] was not init", ex.entity.Name, ex.Name))
+			return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Expression ['%s'] Code ['%s'] - was not init", ex.entity.Name, ex.Name, ex.Code))
+		}
+
+		if !rows.IsSlice {
+			return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Expression ['%s'] Code ['%s'] - can be aplicabe only to slice object", ex.entity.Name, ex.Name, ex.Code))
 		}
 
 		// На вход получаем только указатели на struct
@@ -302,28 +305,38 @@ func (ex *Expr) FilterSlice(externalId uint64, rows *Object) (output interface{}
 		}
 
 		if ex.Type != EXPR_FILTER {
-			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' Expression ['%s'] - incorrect 'type' '%s'. Must be '%s'", ex.entity.Name, ex.Name, ex.Type, EXPR_FILTER))
+			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' Expression ['%s']  Code ['%s'] - incorrect 'type' '%s'. Must be '%s'", ex.entity.Name, ex.Name, ex.Code, ex.Type, EXPR_FILTER))
 		}
 
 		env := make(map[string]interface{})
 
-		// TODO - переделать на rows.Value
-		exprFieldRV := rows.RV
+		// rows.Value содержит *[]interface{}
+		if rows.Value != nil {
+			rowsRV := reflect.Indirect(reflect.ValueOf(rows.Value))
 
-		// TODO - вынести общую часть
-		if exprFieldRV.IsValid() && !exprFieldRV.IsZero() {
-
-			exprFieldValueIndirect := reflect.Indirect(exprFieldRV) // interface{}
-
-			if exprFieldValueIndirect.IsValid() && !exprFieldValueIndirect.IsZero() {
-				exprSliceRV := reflect.Indirect(reflect.ValueOf(exprFieldValueIndirect.Interface())) // []struct
-
-				if exprSliceRV.IsValid() && !exprSliceRV.IsZero() {
-					// Имя элемента фиксированное = Entity.Name
-					env[rows.Entity.Name] = exprSliceRV.Interface() // []struct
-				}
+			if rowsRV.IsValid() && !rowsRV.IsZero() {
+				// Имя элемента фиксированное = Entity.Name
+				env[rows.Entity.Name] = rowsRV.Interface() // []struct
 			}
 		}
+
+		//env := make(map[string]interface{})
+		//
+		//exprFieldRV := rows.RV
+		//
+		//if exprFieldRV.IsValid() && !exprFieldRV.IsZero() {
+		//
+		//	exprFieldValueIndirect := reflect.Indirect(exprFieldRV) // interface{}
+		//
+		//	if exprFieldValueIndirect.IsValid() && !exprFieldValueIndirect.IsZero() {
+		//		exprSliceRV := reflect.Indirect(reflect.ValueOf(exprFieldValueIndirect.Interface())) // []struct
+		//
+		//		if exprSliceRV.IsValid() && !exprSliceRV.IsZero() {
+		//			// Имя элемента фиксированное = Entity.Name
+		//			env[rows.Entity.Name] = exprSliceRV.Interface() // []struct
+		//		}
+		//	}
+		//}
 
 		if len(env) > 0 { // на пустом массиве запускать нельзя
 
