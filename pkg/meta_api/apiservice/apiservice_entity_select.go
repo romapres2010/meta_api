@@ -96,22 +96,21 @@ func (s *Service) Select(ctx context.Context, requestID uint64, entity *_meta.En
 			return false, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Select Entities '%s' - fetch error", entity.Name))
 		}
 
-		{ // Если в опциях есть динамическая фильтрация, то отработаем ее
-			if expr := rowsOut.Options.FilterExpr; expr != nil {
-
-				// Только выражения, которые применимы к типу запроса
-				if expr.CheckAction(_meta.EXPR_ACTION_POST_GET) {
-					if rowsOutFiltering, err := s.processEntityFiltering(requestID, expr, rowsOut); err != nil {
-						return false, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Select Entities '%s' - filtering error", entity.Name))
-
-					} else {
-						// TODO - встроить обработку ошибок, переданных через  &mess
-						// Переопределим текущую композицию после фильтрации
-						rowsOut = rowsOutFiltering
-					}
-				}
-			}
-		} // Если в опциях есть динамическая фильтрация, то отработаем ее
+		//{ // Если в опциях есть динамическая фильтрация, то отработаем ее
+		//	if expr := rowsOut.Options.FilterExpr; expr != nil {
+		//
+		//		// Только выражения, которые применимы к типу запроса
+		//		if expr.CheckAction(_meta.EXPR_ACTION_POST_GET) {
+		//			if rowsOutFiltering, err := s.processEntityFiltering(requestID, expr, rowsOut); err != nil {
+		//				return false, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Select Entities '%s' - filtering error", entity.Name))
+		//			} else {
+		//				// TODO - встроить обработку ошибок, переданных через  &mess
+		//				// Переопределим текущую композицию после фильтрации
+		//				rowsOut = rowsOutFiltering
+		//			}
+		//		}
+		//	}
+		//} // Если в опциях есть динамическая фильтрация, то отработаем ее
 
 		{ // Постобработка - каскадная обработка, вычисления, валидация
 			if exists {
@@ -155,6 +154,7 @@ func (s *Service) selectUnsafe(ctx context.Context, requestID uint64, entity *_m
 
 		tic := time.Now()
 		errors := _err.Errors{}
+		action := _meta.EXPR_ACTION_INSIDE_GET
 
 		_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
@@ -194,6 +194,25 @@ func (s *Service) selectUnsafe(ctx context.Context, requestID uint64, entity *_m
 			//}
 		} // Извлечь из cache или внешнего источника
 
+		{ // Если в опциях есть динамическая фильтрация, то отработаем ее
+			if rowsOut != nil {
+				if expr := rowsOut.Options.FilterExpr; expr != nil {
+					// Только выражения, которые применимы к типу запроса
+					if expr.CheckAction(action) {
+						if rowsOutFiltering, err := s.processEntityFiltering(requestID, expr, rowsOut); err != nil {
+							return false, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Select Entities '%s' - filtering error", entity.Name))
+						} else {
+							// Переопределим после фильтрации
+							rowsOut = rowsOutFiltering
+						}
+					}
+				}
+			} else {
+				// ситуация крайне странная
+				return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowsOut != nil {}", []interface{}{rowsOut}).PrintfError()
+			}
+		} // Если в опциях есть динамическая фильтрация, то отработаем ее
+
 		{ // Постобработка - каскадная обработка, вычисления, валидация
 			if len(errors) == 0 {
 				if exists {
@@ -202,7 +221,7 @@ func (s *Service) selectUnsafe(ctx context.Context, requestID uint64, entity *_m
 							mess := _mes.Messages{}
 							localErrors := _err.Errors{}
 
-							if err = s.processGet(ctx, requestID, nil, row, queryOptions, _meta.EXPR_ACTION_INSIDE_GET, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
+							if err = s.processGet(ctx, requestID, nil, row, queryOptions, action, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
 								return false, nil, err
 							} else {
 								if !processOptions.EmbedError { // Не встраиваем ошибки в тело данных
@@ -316,9 +335,6 @@ func (s *Service) selectExternal(ctx context.Context, requestID uint64, entity *
 					rowOutPtrRV := rowsOutValue.Index(i).Addr() // указатель на текущую структуру
 					rowOut := rowsOut.NewFromReflectValue(rowOutPtrRV, false)
 					rowsOut.AppendObject(rowOut)
-
-					//rowOutPtrRV := rowsOutValue.Index(i).Addr() // указатель на текущую структуру
-					//rowOut := rowsOut.NewFromPtrValue(rowOutPtrRV.Interface(), false)
 				}
 			} else {
 				// ситуация крайне странная

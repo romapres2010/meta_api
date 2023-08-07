@@ -270,6 +270,32 @@ func (o *Object) Copy(copyAssociation bool, copyComposition bool) *Object {
 	return nil
 }
 
+func (o *Object) CopyAssociationFrom(from *Object) {
+	if o != nil && o.Entity != nil {
+		if len(from.Entity.associationMap) > 0 && len(from.AssociationMap) > 0 {
+			o.AssociationMap = make(ObjectReferenceMap, len(from.AssociationMap))
+			for key, object := range from.AssociationMap {
+				o.AssociationMap[key] = object
+			}
+		}
+		return
+	}
+	_err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
+}
+
+func (o *Object) CopyCompositionFrom(from *Object) {
+	if o != nil && o.Entity != nil {
+		if len(from.Entity.compositionMap) > 0 && len(from.CompositionMap) > 0 {
+			o.CompositionMap = make(ObjectReferenceMap, len(from.CompositionMap))
+			for key, object := range from.CompositionMap {
+				o.CompositionMap[key] = object
+			}
+		}
+		return
+	}
+	_err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
+}
+
 func (o *Object) ClearObjects() {
 	if o != nil {
 		o.Objects = make(Objects, 0)

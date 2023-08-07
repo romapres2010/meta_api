@@ -307,6 +307,7 @@ func (ex *Expr) FilterSlice(externalId uint64, rows *Object) (output interface{}
 
 		env := make(map[string]interface{})
 
+		// TODO - переделать на rows.Value
 		exprFieldRV := rows.ReflectValue
 
 		// TODO - вынести общую часть
@@ -318,6 +319,7 @@ func (ex *Expr) FilterSlice(externalId uint64, rows *Object) (output interface{}
 				exprSliceRV := reflect.Indirect(reflect.ValueOf(exprFieldValueIndirect.Interface())) // []struct
 
 				if exprSliceRV.IsValid() && !exprSliceRV.IsZero() {
+					// Имя элемента фиксированное = Entity.Name
 					env[rows.Entity.Name] = exprSliceRV.Interface() // []struct
 				}
 			}

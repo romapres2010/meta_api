@@ -93,7 +93,7 @@ func (s *Service) processPost(requestID uint64, objectIn *_meta.Object, object *
 						}
 
 						// Фильтрация Composition
-						if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, nil, rowObject, compositionRows, composition, mess); err != nil {
+						if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, rowObject, compositionRows, composition, mess); err != nil {
 							errors.Append(requestID, err)
 						} else {
 							// Переопределим текущую композицию после фильтрации
@@ -114,7 +114,7 @@ func (s *Service) processPost(requestID uint64, objectIn *_meta.Object, object *
 						}
 
 						// Фильтрация Composition
-						if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, nil, rowObject, compositionRows, composition, mess); err != nil {
+						if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, rowObject, compositionRows, composition, mess); err != nil {
 							errors.Append(requestID, err)
 						} else {
 							// Переопределим текущую композицию после фильтрации
