@@ -116,7 +116,7 @@ func (s *Service) processCompositionFiltering(requestID uint64, expr *_meta.Expr
 					// Отфильтрованные строки, из которого будем считывать данные
 					filteredRowsRV := reflect.ValueOf(filteredRows)
 
-					// Собственно compositionRowsIn, в который будем вставлять
+					// Собственно compositionRowsOut, в который будем вставлять
 					compositionRowsOutRV := reflect.Indirect(compositionRowsOut.ReflectValue)
 
 					// Обработаем все строки в отфильтрованном наборе
@@ -187,17 +187,23 @@ func (s *Service) processEntityFiltering(requestID uint64, expr *_meta.Expr, row
 						return nil, err
 					}
 
-					// Отфильтрованные строки, из которого будем считывать данные
+					// Отфильтрованные строки, из которого будем считывать данные []interface{}
 					filteredRowsRV := reflect.ValueOf(filteredRows)
 
-					// Собственно compositionRowsIn, в который будем вставлять
+					// Собственно compositionRowsOut, в который будем вставлять *[]struct
 					compositionRowsOutRV := reflect.Indirect(rowsOut.ReflectValue)
 
-					// Обработаем все строки в отфильтрованном наборе
+					// Обработаем все строки в отфильтрованном []interface{}
 					for i := 0; i < filteredRowsRV.Len(); i++ {
-						filteredRow := filteredRowsRV.Index(i).Interface()                     // Получаем одну структуру в виде interface{}
-						filteredRowRV := reflect.ValueOf(filteredRow)                          // указатель на текущий элемент массива
+						//rowOutPtrRV := filteredRowsRV.Index(i).Addr() // указатель на текущую структуру
+						//compositionRowOut := rowsOut.NewFromReflectValue(rowOutPtrRV, false) // Новый объект как копия из RF
+						filteredRow := filteredRowsRV.Index(i).Interface() // Получаем одну структуру в виде interface{}
+						filteredRowRV := reflect.ValueOf(filteredRow)      // Текущий элемент массива в виде []struct
+						//rowOut := filteredRowRV.Interface()                // Текущий элемент массива
+						//rowOutPtrRV := reflect.ValueOf(rowOut)             // указатель на текущую структуру
+
 						compositionRowOut := rowsOut.NewFromReflectValue(filteredRowRV, false) // Новый объект как копия из RF
+						//compositionRowOut := rowsOut.NewFromValue(&rowOut, false) // Новый объект как копия из RF
 						rowsOut.AppendObject(compositionRowOut)
 						compositionRowsOutRV.Set(reflect.Append(compositionRowsOutRV, reflect.Indirect(compositionRowOut.ReflectValue))) // добавляем в compositionRowsIn структуру
 					}

@@ -35,6 +35,15 @@ func (s *Service) processPost(requestID uint64, objectIn *_meta.Object, object *
 				}
 			}
 
+			// Обработать ошибку - встраивать в slice некуда
+			if len(*errors) > 0 || mess.HasAnyError() {
+				_log.Debug("ERROR: requestID, entityName, duration, errors", requestID, object.Entity.Name, time.Now().Sub(tic), errors)
+				return errors.Error(requestID, fmt.Sprintf("processPost '%s' - ERROR", object.Entity.Name))
+			} else {
+				_log.Debug("SUCCESS: requestID, entityName, duration", requestID, object.Entity.Name, time.Now().Sub(tic))
+				return nil
+			}
+
 		} else {
 
 			rowObject := object // обработка одного объекта - struct
@@ -143,7 +152,7 @@ func (s *Service) processPost(requestID uint64, objectIn *_meta.Object, object *
 		}
 
 		return nil
+	} else {
+		return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && object != nil && object.Entity != nil && object.Options != nil {}", []interface{}{s, object}).PrintfError()
 	}
-
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && object != nil && object.Entity != nil && object.Options != nil {}", []interface{}{s, object}).PrintfError()
 }

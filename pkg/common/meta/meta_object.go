@@ -178,7 +178,11 @@ func (o *Object) FieldReflectValue(field *Field) (value reflect.Value, err error
 
 func (o *Object) SetErrorValue(errors *_err.Errors) (err error) {
 	if o != nil && o.Entity != nil {
-		return o.Entity.SetErrorValue(o, errors)
+		if err = o.Entity.SetErrorValue(o, errors); err != nil {
+			myErr := _err.WithCauseTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, err)
+			myErr.Errors = *errors
+			return myErr
+		}
 	}
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
 }
