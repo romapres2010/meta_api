@@ -1,0 +1,45 @@
+This is ApacheBench, Version 2.3 <$Revision: 1843412 $>
+Copyright 1996 Adam Twiss, Zeus Technology Ltd, http://www.zeustech.net/
+Licensed to The Apache Software Foundation, http://www.apache.org/
+
+Benchmarking 127.0.0.1 (be patient)
+
+
+Server Software:        
+Server Hostname:        127.0.0.1
+Server Port:            3000
+
+Document Path:          /app/system/entities/Asset/json?[out_format]=json&[1db_where]=parent_id%20is%20null&[validate]=true&[embed_error]=true&[cascade_up1]=1&[cascade_down]=3&[use_cache]=true&[1filter]=false&[1filter.]=.Code%20in%20['ЮДГ']&[1filter.Children.]=.Code%20in%20['ФТ']&[1filter.Children]=.Code%20in%20['ФТ']&[1filter.Children.Children]=.Code%20in%20['ИТД']&[1filter.Children.Children.Children]=.Code%20in%20['СГЭ']
+Document Length:        Variable
+
+Concurrency Level:      16
+Time taken for tests:   191.256 seconds
+Complete requests:      1000
+Failed requests:        0
+Keep-Alive requests:    0
+Total transferred:      318279000 bytes
+HTML transferred:       318130000 bytes
+Requests per second:    5.23 [#/sec] (mean)
+Time per request:       3060.088 [ms] (mean)
+Time per request:       191.256 [ms] (mean, across all concurrent requests)
+Transfer rate:          1625.15 [Kbytes/sec] received
+
+Connection Times (ms)
+              min  mean[+/-sd] median   max
+Connect:        0    0   0.3      1       2
+Processing:  1162 3027 401.2   3073    4496
+Waiting:     1155 3026 401.2   3072    4493
+Total:       1163 3027 401.2   3073    4496
+ERROR: The median and mean for the initial connection time are more than twice the standard
+       deviation apart. These results are NOT reliable.
+
+Percentage of the requests served within a certain time (ms)
+  50%   3073
+  66%   3184
+  75%   3249
+  80%   3311
+  90%   3457
+  95%   3631
+  98%   3925
+  99%   4037
+ 100%   4496 (longest request)

@@ -133,14 +133,14 @@ func (s *Service) processCompositionFiltering(requestID uint64, expr *_meta.Expr
 							return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' filtering CompositionField='%s' - incompatible Struct type  CompositionType='%s', compositionRowsType='%s'", row.Entity.Name, compositionField.Name, compositionField.ReflectType().String(), reflect.TypeOf(rowsOut.PtrValue).String())).PrintfError()
 						}
 
-						_log.Info("SUCCESS FILTERING: requestID, entityName, inRows, filteredRows, duration", requestID, row.Entity.Name, len(row.Objects), filteredRowsRVLen, time.Now().Sub(tic))
+						_log.Debug("SUCCESS FILTERING: requestID, entityName, filteredRows, duration", requestID, row.Entity.Name, filteredRowsRVLen, time.Now().Sub(tic))
 						return rowsOut, nil
 
 					} else {
 						// Пустой набор после фильтрации
 						compositionFieldRV.Set(reflect.Zero(_meta.FIELD_TYPE_COMPOSITION_RT)) // Встроим пустой *interface{}
 
-						_log.Info("EMPTY FILTERING: requestID, entityName, inRows, filteredRows, duration", requestID, row.Entity.Name, len(row.Objects), 0, time.Now().Sub(tic))
+						_log.Debug("EMPTY FILTERING: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
 						return nil, nil
 					}
 				}
@@ -189,7 +189,7 @@ func (s *Service) processEntityFiltering(requestID uint64, expr *_meta.Expr, row
 					if rowsOut, err = s.constructFilteredSlice(requestID, filteredRows, rows); err != nil {
 						return nil, err
 					}
-					_log.Info("SUCCESS: requestID, entityName, duration", requestID, rows.Entity.Name, time.Now().Sub(tic))
+					_log.Debug("SUCCESS: requestID, entityName, duration", requestID, rows.Entity.Name, time.Now().Sub(tic))
 					return rowsOut, nil
 				}
 			}
