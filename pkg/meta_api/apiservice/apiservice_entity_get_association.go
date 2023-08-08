@@ -123,7 +123,7 @@ func (s *Service) processGetAssociation(ctx context.Context, requestID uint64, r
 			}
 
 			// найдем значение поля, в которое поместить структуру
-			associationFieldRV, err := row.FieldReflectValue(associationField)
+			associationFieldRV, err := row.FieldRV(associationField)
 			if err != nil {
 				return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Association field='%s' value by in index", row.Entity.Name, associationField.Name))
 			}

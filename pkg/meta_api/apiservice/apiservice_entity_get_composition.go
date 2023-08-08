@@ -124,7 +124,7 @@ func (s *Service) processGetComposition(ctx context.Context, requestID uint64, r
 			}
 
 			// найдем значение поля, в которое поместить структуру
-			compositionFieldRV, err := row.FieldReflectValue(compositionField)
+			compositionFieldRV, err := row.FieldRV(compositionField)
 			if err != nil {
 				return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Composition field='%s' value by in index", row.Entity.Name, compositionField.Name))
 			}
@@ -181,7 +181,7 @@ func (s *Service) processGetComposition(ctx context.Context, requestID uint64, r
 									for _, rowComposition := range compositionRows.Objects {
 
 										// найдем значение поля, в которое поместить структуру
-										associationFieldRV, err := rowComposition.FieldReflectValue(associationField)
+										associationFieldRV, err := rowComposition.FieldRV(associationField)
 										if err != nil {
 											return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition ='%s' - FromEntityName '%s', ToReference '%s' ERROR get Association field='%s' value by in index", row.Entity.Name, reference.Name, toEntity.Name, toReference.Name, associationField.Name))
 										}

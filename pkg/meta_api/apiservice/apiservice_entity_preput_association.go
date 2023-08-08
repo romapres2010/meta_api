@@ -40,7 +40,7 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *
 		_log.Debug("Reference: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
 		// найдем значение поля, в котором хранятся входные данные, они имеют формат произвольного интерфейса
-		associationFieldRV, err := row.FieldReflectValue(associationField)
+		associationFieldRV, err := row.FieldRV(associationField)
 		if err != nil {
 			return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Association field='%s' value by in index", row.Entity.Name, associationField.Name))
 		}
@@ -164,7 +164,7 @@ func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64
 			}
 
 			// Найдем значение поля, которое содержит не разобранные данные, в него же поместим структуру
-			associationFieldRV, err := row.FieldReflectValue(associationField)
+			associationFieldRV, err := row.FieldRV(associationField)
 			if err != nil {
 				return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Association field='%s' value by in index", row.Entity.Name, associationField.Name))
 			}

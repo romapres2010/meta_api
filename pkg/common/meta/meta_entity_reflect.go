@@ -10,8 +10,8 @@ import (
 	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
-// FieldValue - получить в указанной структуре поле по его индексу
-func (entity *Entity) FieldValue(field *Field, row *Object) (value reflect.Value, err error) {
+// FieldRV - получить в указанной структуре поле по его индексу
+func (entity *Entity) FieldRV(field *Field, row *Object) (value reflect.Value, err error) {
 	if entity != nil && field != nil && row != nil && entity == row.Entity {
 
 		rowValue := row.RV
@@ -24,7 +24,7 @@ func (entity *Entity) FieldValue(field *Field, row *Object) (value reflect.Value
 		// Функция восстановления после паники в reflect
 		defer func() {
 			if r := recover(); r != nil {
-				err = _recover.GetRecoverError(r, _err.ERR_UNDEFINED_ID, "FieldReflectValue", entity.Name)
+				err = _recover.GetRecoverError(r, _err.ERR_UNDEFINED_ID, "FieldRV", entity.Name)
 			}
 		}()
 
@@ -65,7 +65,7 @@ func (entity *Entity) FieldsValue(fields Fields, row *Object) (values []interfac
 		// Сформируем список критериев для поиска по ключу - порядок полей должен совпадать
 		for i, field := range fields {
 			if field != nil {
-				keyArgFieldValue, errInner := entity.FieldValue(field, row)
+				keyArgFieldValue, errInner := entity.FieldRV(field, row)
 				if errInner != nil {
 					return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, errInner, fmt.Sprintf("Entity '%s' - ERROR get field '%s' by in index", entity.Name, field.Name)).PrintfError()
 				} else {
@@ -149,7 +149,7 @@ func (entity *Entity) SetFieldValue(field *Field, row *Object, val reflect.Value
 			}
 		}()
 
-		if value, err := entity.FieldValue(field, row); err != nil {
+		if value, err := entity.FieldRV(field, row); err != nil {
 			return _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - ERROR get field '%s' by index", entity.Name, field.Name)).PrintfError()
 		} else {
 			// TODO - как избавиться от Interface
@@ -180,7 +180,7 @@ func (entity *Entity) SetXmlNameValue(row *Object, xmlName xml.Name) (err error)
 		}
 
 		if entity.xmlNameField != nil {
-			if value, err := entity.FieldValue(entity.xmlNameField, row); err != nil {
+			if value, err := entity.FieldRV(entity.xmlNameField, row); err != nil {
 				return _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - ERROR get field '%s' by index", entity.Name, entity.xmlNameField.Name)).PrintfError()
 			} else {
 				value.Set(reflect.ValueOf(xmlName))
@@ -305,7 +305,7 @@ func (entity *Entity) SetErrorValue(row *Object, errors *_err.Errors) (err error
 			if entity.errorsField != nil { // Поле в которое поместить ошибку
 
 				// найдем значение поля, в которое поместить структуру
-				if value, err := entity.FieldValue(entity.errorsField, row); err != nil {
+				if value, err := entity.FieldRV(entity.errorsField, row); err != nil {
 					return _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - ERROR get field '%s' value by in index", entity.Name, entity.errorsField.Name)).PrintfError()
 				} else {
 					if value.IsValid() {
@@ -352,7 +352,7 @@ func (entity *Entity) SetErrorValue(row *Object, errors *_err.Errors) (err error
 //			// TODO - вынести в общий блок
 //			if entity.mxField != nil {
 //				// Определим поле с MX
-//				if valueMx, err := entity.FieldReflectValue(entity.mxField, row); err != nil {
+//				if valueMx, err := entity.FieldRV(entity.mxField, row); err != nil {
 //					return true, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - ERROR get field '%s' value by in index", entity.Name, entity.mxField.Name)).PrintfError()
 //				} else {
 //					valueMx.Addr().MethodByName("RLock").Call(nil)
@@ -363,7 +363,7 @@ func (entity *Entity) SetErrorValue(row *Object, errors *_err.Errors) (err error
 //			}
 //			// TODO - вынести в общий блок
 //
-//			if value, err := entity.FieldReflectValue(entity.cacheInvalidField, row); err != nil {
+//			if value, err := entity.FieldRV(entity.cacheInvalidField, row); err != nil {
 //				return true, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - ERROR get field '%s' value by in index", entity.Name, entity.cacheInvalidField.Name)).PrintfError()
 //			} else {
 //				return value.Bool(), nil
@@ -394,7 +394,7 @@ func (entity *Entity) SetErrorValue(row *Object, errors *_err.Errors) (err error
 //			// Заблокировать значение на время изменения
 //			if entity.mxField != nil {
 //				// Определим поле с MX
-//				if valueMx, err := entity.FieldReflectValue(entity.mxField, row); err != nil {
+//				if valueMx, err := entity.FieldRV(entity.mxField, row); err != nil {
 //					return _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - ERROR get field '%s' value by in index", entity.Name, entity.mxField.Name)).PrintfError()
 //				} else {
 //					valueMx.Addr().MethodByName("Lock").Call(nil)
@@ -405,7 +405,7 @@ func (entity *Entity) SetErrorValue(row *Object, errors *_err.Errors) (err error
 //			} // Заблокировать значение на время изменения
 //			// TODO - вынести в общий блок
 //
-//			if value, err := entity.FieldReflectValue(entity.cacheInvalidField, row); err != nil {
+//			if value, err := entity.FieldRV(entity.cacheInvalidField, row); err != nil {
 //				return _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - ERROR get field '%s' value by in index", entity.Name, entity.cacheInvalidField.Name)).PrintfError()
 //			} else {
 //				value.SetBool(invalid)

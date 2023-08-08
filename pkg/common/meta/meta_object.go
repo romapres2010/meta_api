@@ -169,9 +169,9 @@ func (o *Object) PKValue() []interface{} {
 	return nil
 }
 
-func (o *Object) FieldReflectValue(field *Field) (value reflect.Value, err error) {
+func (o *Object) FieldRV(field *Field) (value reflect.Value, err error) {
 	if o != nil && o.Entity != nil {
-		return o.Entity.FieldValue(field, o)
+		return o.Entity.FieldRV(field, o)
 	}
 	return reflect.Value{}, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
 }

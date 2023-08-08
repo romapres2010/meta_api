@@ -93,14 +93,15 @@ func (s *Service) processPost(requestID uint64, objectIn *_meta.Object, object *
 						}
 
 						// Фильтрация Composition
-						if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, rowObject, compositionRows, composition, mess); err != nil {
+						//if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, rowObject, compositionRows, composition, mess); err != nil {
+						if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, rowObject, compositionRows, composition); err != nil {
 							errors.Append(requestID, err)
 						} else {
 							if compositionRowsOut != nil {
-								// Переопределим текущую композицию после фильтрации
+								// Переопределим текущую Composition после фильтрации
 								rowObject.CompositionMap[composition] = compositionRowsOut
 							} else {
-								// Пустой набор после фильтрации - удаляем
+								// Пустой набор после фильтрации - удаляем Composition
 								delete(rowObject.CompositionMap, composition)
 							}
 						}
@@ -119,25 +120,21 @@ func (s *Service) processPost(requestID uint64, objectIn *_meta.Object, object *
 						}
 
 						// Фильтрация Composition
-						if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, rowObject, compositionRows, composition, mess); err != nil {
+						//if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, rowObject, compositionRows, composition, mess); err != nil {
+						if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, rowObject, compositionRows, composition); err != nil {
 							errors.Append(requestID, err)
 						} else {
 							if compositionRowsOut != nil {
-								// Переопределим текущую композицию после фильтрации
+								// Переопределим текущую Composition после фильтрации
 								rowObject.CompositionMap[composition] = compositionRowsOut
 							} else {
-								// Пустой набор после фильтрации - удаляем
+								// Пустой набор после фильтрации - удаляем Composition
 								delete(rowObject.CompositionMap, composition)
 							}
 						}
 					}
 				}
 			}
-
-			//// Вычисления на уровне сущности
-			//if err = s.processEntityExpressions(requestID, entity, nil, rowObject, action, mess); err != nil {
-			//	errors.Append(requestID, err)
-			//}
 
 			// Встроить ошибку
 			if len(*errors) > 0 || mess.HasAnyError() {

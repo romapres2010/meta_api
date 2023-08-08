@@ -189,7 +189,8 @@ func (s *Service) selectUnsafe(ctx context.Context, requestID uint64, entity *_m
 					// Только выражения, которые применимы к типу запроса
 					if expr.CheckAction(action) {
 						if rowsOutFiltering, err := s.processEntityFiltering(requestID, expr, rowsOut); err != nil {
-							return false, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Select Entities '%s' - filtering error", entity.Name))
+							return false, nil, err
+							//return false, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Select Entities '%s' - filtering error", entity.Name))
 						} else {
 							// Переопределим после фильтрации
 							if rowsOutFiltering != nil { // Фильтрация может удалить все строки
