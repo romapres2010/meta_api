@@ -1,0 +1,43 @@
+This is ApacheBench, Version 2.3 <$Revision: 1843412 $>
+Copyright 1996 Adam Twiss, Zeus Technology Ltd, http://www.zeustech.net/
+Licensed to The Apache Software Foundation, http://www.apache.org/
+
+Benchmarking 127.0.0.1 (be patient)
+
+
+Server Software:        
+Server Hostname:        127.0.0.1
+Server Port:            3000
+
+Document Path:          /app/system/entities/Asset/json?[out_format]=json&[db_where]=parent_id%20is%20null&[validate]=true&[embed_error]=true&[cascade_up1]=1&[cascade_down]=3&[use_cache]=true&[filter]=false&[filter.]=.Code%20in%20['ЮДГ']&[filter.Children.]=.Code%20in%20['ФТ']&[filter.Children]=.Code%20in%20['ФТ']&[filter.Children.Children]=.Code%20in%20['ИТД']&[filter.Children.Children.Children]=.Code%20in%20['СГЭ']
+Document Length:        Variable
+
+Concurrency Level:      1
+Time taken for tests:   22.427 seconds
+Complete requests:      10000
+Failed requests:        0
+Keep-Alive requests:    0
+Total transferred:      28660000 bytes
+HTML transferred:       27170000 bytes
+Requests per second:    445.90 [#/sec] (mean)
+Time per request:       2.243 [ms] (mean)
+Time per request:       2.243 [ms] (mean, across all concurrent requests)
+Transfer rate:          1248.00 [Kbytes/sec] received
+
+Connection Times (ms)
+              min  mean[+/-sd] median   max
+Connect:        0    0   0.2      0       2
+Processing:     1    2   5.2      2     190
+Waiting:        1    2   5.2      2     190
+Total:          1    2   5.2      2     190
+
+Percentage of the requests served within a certain time (ms)
+  50%      2
+  66%      2
+  75%      2
+  80%      2
+  90%      2
+  95%      2
+  98%      3
+  99%      4
+ 100%    190 (longest request)
