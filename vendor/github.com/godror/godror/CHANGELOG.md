@@ -6,6 +6,18 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [v0.38.0]
+### Added
+- Auto-start queue on specific failures (if possible)
+- NumberAsFloat64 option to return every number as float64
+
+## Changed
+- Log with slog (use github.com/godror/godror/slog shim or directly log/slog or golang.org/x/exp/slog)
+
+## [v0.37.0]
+### Changed
+- ODPI-C v4.6.1
+
 ## [v0.36.0]
 ### Added
 - initOnNewConnection connection flag to call OnInit only when the connection is new.

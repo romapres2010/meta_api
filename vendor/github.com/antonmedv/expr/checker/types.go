@@ -204,23 +204,25 @@ func fetchField(t reflect.Type, name string) (reflect.StructField, bool) {
 	return reflect.StructField{}, false
 }
 
-func deref(t reflect.Type) reflect.Type {
+func deref(t reflect.Type) (reflect.Type, bool) {
 	if t == nil {
-		return nil
+		return nil, false
 	}
 	if t.Kind() == reflect.Interface {
-		return t
+		return t, true
 	}
+	found := false
 	for t != nil && t.Kind() == reflect.Ptr {
 		e := t.Elem()
 		switch e.Kind() {
 		case reflect.Struct, reflect.Map, reflect.Array, reflect.Slice:
-			return t
+			return t, false
 		default:
+			found = true
 			t = e
 		}
 	}
-	return t
+	return t, found
 }
 
 func isIntegerOrArithmeticOperation(node ast.Node) bool {

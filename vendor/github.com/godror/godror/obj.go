@@ -25,6 +25,8 @@ import (
 	"strings"
 	"sync"
 	"unsafe"
+
+	"github.com/godror/godror/slog"
 )
 
 const (
@@ -74,9 +76,8 @@ func (O *Object) GetAttribute(data *Data, name string) error {
 	}); err != nil {
 		return fmt.Errorf("getAttributeValue(%q, obj=%s, attr=%+v, typ=%d): %w", name, O.Name, attr.dpiObjectAttr, data.NativeTypeNum, err)
 	}
-	logger := getLogger()
-	if logger != nil {
-		logger.Log("msg", "getAttributeValue", "dpiObject", fmt.Sprintf("%p", O.dpiObject),
+	if logger := getLogger(context.TODO()); logger != nil && logger.Enabled(context.TODO(), slog.LevelDebug) {
+		logger.Debug("getAttributeValue", "dpiObject", fmt.Sprintf("%p", O.dpiObject),
 			attr.Name, fmt.Sprintf("%p", attr.dpiObjectAttr),
 			"nativeType", data.NativeTypeNum, "oracleType", attr.OracleTypeNum,
 			"data", data.dpiData, "p", fmt.Sprintf("%p", data))
@@ -94,9 +95,8 @@ func (O *Object) SetAttribute(name string, data *Data) error {
 		return fmt.Errorf("%s[%q]: %w", O, name, ErrNoSuchKey)
 	}
 	if data.NativeTypeNum == 0 {
-		logger := getLogger()
-		if logger != nil {
-			logger.Log("msg", "WARN setAttributeValue", "attr.NativeTypeNum", attr.NativeTypeNum, "data.NativeTypeNum", data.NativeTypeNum)
+		if logger := getLogger(context.TODO()); logger != nil && logger.Enabled(context.TODO(), slog.LevelWarn) {
+			logger.Warn("WARN setAttributeValue", "attr.NativeTypeNum", attr.NativeTypeNum, "data.NativeTypeNum", data.NativeTypeNum)
 		}
 		data.NativeTypeNum = attr.NativeTypeNum
 		data.ObjectType = attr.ObjectType
@@ -205,10 +205,10 @@ func (O *Object) Close() error {
 	if obj == nil {
 		return nil
 	}
-	logger := getLogger()
-	if logger != nil {
-		logger.Log("msg", "Object.Close", "object", obj)
+	if logger := getLogger(context.TODO()); logger != nil && logger.Enabled(context.TODO(), slog.LevelDebug) {
+		logger.Debug("Object.Close", "object", fmt.Sprintf("%p", obj))
 	}
+
 	if err := O.drv.checkExec(func() C.int { return C.dpiObject_release(obj) }); err != nil {
 		return fmt.Errorf("error on close object: %w", err)
 	}
@@ -224,8 +224,8 @@ func (O *Object) AsMap(recursive bool) (map[string]interface{}, error) {
 	if O == nil || O.dpiObject == nil {
 		return nil, nil
 	}
+	logger := getLogger(context.TODO())
 	m := make(map[string]interface{}, len(O.ObjectType.Attributes))
-	logger := getLogger()
 	data := scratch.Get()
 	defer scratch.Put(data)
 	for a, ot := range O.ObjectType.Attributes {
@@ -240,8 +240,8 @@ func (O *Object) AsMap(recursive bool) (map[string]interface{}, error) {
 			d = maybeString(d, ot.ObjectType)
 		}
 		m[a] = d
-		if logger != nil {
-			logger.Log("msg", "AsMap", "attribute", a, "data", fmt.Sprintf("%#v", d), "type", fmt.Sprintf("%T", d), "recursive", recursive)
+		if logger != nil && logger.Enabled(context.TODO(), slog.LevelDebug) {
+			logger.Debug("AsMap", "attribute", a, "data", fmt.Sprintf("%#v", d), "type", fmt.Sprintf("%T", d), "recursive", recursive)
 		}
 		if !recursive {
 			continue
@@ -365,20 +365,45 @@ func (O ObjectCollection) AsMapSlice(recursive bool) ([]map[string]interface{}, 
 	return m, nil
 }
 
+// FromSlice read from a slice of primitives.
+func (O ObjectCollection) FromSlice(v []interface{}) error {
+	if O.dpiObject == nil {
+		return nil
+	}
+	logger := getLogger(context.TODO())
+
+	data := scratch.Get()
+
+	for i, o := range v {
+		if logger != nil {
+			logger.Debug("FromSlice", "index", i)
+		}
+
+		if err := data.Set(o); err != nil {
+			return err
+		}
+		if err := O.AppendData(data); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
 // FromMap populates the Object starting from a map, according to the Object's Attributes.
 func (O *Object) FromMap(recursive bool, m map[string]interface{}) error {
 	if O == nil || O.dpiObject == nil {
 		return nil
 	}
-	logger := getLogger()
+	logger := getLogger(context.TODO())
 
 	for a, ot := range O.ObjectType.Attributes {
 		v := m[a]
 		if v == nil {
 			continue
 		}
-		if logger != nil {
-			logger.Log("msg", "FromMap", "attribute", a, "value", v, "type", fmt.Sprintf("%T", v), "recursive", recursive, "ot", ot.ObjectType)
+		if logger != nil && logger.Enabled(context.TODO(), slog.LevelDebug) {
+			logger.Debug("FromMap", "attribute", a, "value", v, "type", fmt.Sprintf("%T", v), "recursive", recursive, "ot", ot.ObjectType)
 		}
 		if ot.ObjectType.CollectionOf != nil { // Collection case
 			if err := func() error {
@@ -452,8 +477,8 @@ func (O *Object) FromJSON(dec *json.Decoder) error {
 		}
 		return err
 	}
-	logger := getLogger()
 	wantDelim := tok == json.Delim('{')
+	logger := getLogger(context.TODO())
 	first := true
 	for {
 		if first && wantDelim || !first {
@@ -471,8 +496,8 @@ func (O *Object) FromJSON(dec *json.Decoder) error {
 		}
 		k = strings.ToUpper(k)
 		a, ok := O.ObjectType.Attributes[k]
-		if logger != nil {
-			logger.Log("attribute", k, "a", a)
+		if logger != nil && logger.Enabled(context.TODO(), slog.LevelDebug) {
+			logger.Debug("attribute", "k", k, "a", a)
 		}
 		if !ok {
 			return fmt.Errorf("key %q not found", k)
@@ -529,11 +554,11 @@ func (O ObjectCollection) FromMapSlice(recursive bool, m []map[string]interface{
 	if O.dpiObject == nil {
 		return nil
 	}
-	logger := getLogger()
+	logger := getLogger(context.TODO())
 
 	for i, o := range m {
-		if logger != nil {
-			logger.Log("msg", "FromMapSlice", "index", i, "recursive", recursive)
+		if logger != nil && logger.Enabled(context.TODO(), slog.LevelDebug) {
+			logger.Debug("FromMapSlice", "index", i, "recursive", recursive)
 		}
 		elt, err := O.ObjectType.CollectionOf.NewObject()
 		if err != nil {
@@ -616,6 +641,9 @@ func (O ObjectCollection) AsSlice(dest interface{}) (interface{}, error) {
 			dr = reflect.MakeSlice(reflect.SliceOf(vr.Type()), 0, length)
 		}
 		dr = reflect.Append(dr, vr)
+	}
+	if !dr.IsValid() {
+		return nil, nil
 	}
 	return dr.Interface(), nil
 }
@@ -841,6 +869,9 @@ type ObjectType struct {
 
 // AttributeNames returns the Attributes' names ordered as on the database (by ObjectAttribute.Sequence).
 func (t *ObjectType) AttributeNames() []string {
+	if t == nil {
+		return nil
+	}
 	names := make([]string, len(t.Attributes))
 	for k, v := range t.Attributes {
 		names[v.Sequence] = k
@@ -849,6 +880,9 @@ func (t *ObjectType) AttributeNames() []string {
 }
 
 func (t *ObjectType) String() string {
+	if t == nil {
+		return ""
+	}
 	if t.Schema == "" {
 		return t.Name
 	}
@@ -859,6 +893,9 @@ func (t *ObjectType) IsObject() bool { return t != nil && t.NativeTypeNum == C.D
 
 // FullName returns the object's name with the schame prepended.
 func (t *ObjectType) FullName() string {
+	if t == nil {
+		return ""
+	}
 	if t.Schema == "" {
 		return t.Name
 	}
@@ -899,7 +936,7 @@ func (c *conn) GetObjectType(name string) (*ObjectType, error) {
 		C.free(unsafe.Pointer(objType))
 		if strings.Contains(err.Error(), "DPI-1062: unexpected OCI return value 1041 in function dpiConn_getObjectType") {
 			err = fmt.Errorf("getObjectType(%q) conn=%p: %+v: %w", name, c.dpiConn, err, driver.ErrBadConn)
-			_ = c.closeNotLocking()
+			_ = c.closeNotLocking(false)
 			return nil, err
 		}
 		return nil, fmt.Errorf("getObjectType(%q) conn=%p: %w", name, c.dpiConn, err)
@@ -915,13 +952,18 @@ func (c *conn) GetObjectType(name string) (*ObjectType, error) {
 	return t, nil
 }
 
+var errNilObjectType = errors.New("ObjectType is nil")
+
 // NewObject returns a new Object with ObjectType type.
 //
 // As with all Objects, you MUST call Close on it when not needed anymore!
 func (t *ObjectType) NewObject() (*Object, error) {
-	logger := getLogger()
-	if logger != nil {
-		logger.Log("msg", "NewObject", "name", t.Name)
+	if t == nil {
+		return nil, errNilObjectType
+	}
+	logger := getLogger(context.TODO())
+	if logger != nil && logger.Enabled(context.TODO(), slog.LevelDebug) {
+		logger.Debug("NewObject", "name", t.Name)
 	}
 	obj := (*C.dpiObject)(C.malloc(C.sizeof_void))
 	t.mu.RLock()
@@ -976,21 +1018,21 @@ func (t *ObjectType) Close() error {
 		return nil
 	}
 
-	logger := getLogger()
+	logger := getLogger(context.TODO())
 	if cof != nil {
 		if err := cof.Close(); err != nil && logger != nil {
-			logger.Log("msg", "ObjectType.Close CollectionOf.Close", "name", t.Name, "collectionOf", cof.Name, "error", err)
+			logger.Error("ObjectType.Close CollectionOf.Close", "name", t.Name, "collectionOf", cof.Name, "error", err)
 		}
 	}
 
 	for _, attr := range attributes {
 		if err := attr.Close(); err != nil && logger != nil {
-			logger.Log("msg", "ObjectType.Close attr.Close", "name", t.Name, "attr", attr.Name, "error", err)
+			logger.Error("ObjectType.Close attr.Close", "name", t.Name, "attr", attr.Name, "error", err)
 		}
 	}
 
-	if logger != nil {
-		logger.Log("msg", "ObjectType.Close", "name", t.Name)
+	if logger != nil && logger.Enabled(context.TODO(), slog.LevelDebug) {
+		logger.Debug("ObjectType.Close", "name", t.Name)
 	}
 	if err := drv.checkExec(func() C.int { return C.dpiObjectType_release(ot) }); err != nil {
 		return fmt.Errorf("error releasing object type: %w", err)
@@ -1075,15 +1117,16 @@ func (t *ObjectType) init(cache map[string]*ObjectType) error {
 	) == C.DPI_FAILURE {
 		return fmt.Errorf("%v.getAttributes: %w", t, t.drv.getError())
 	}
-	logger := getLogger()
+	logger := getLogger(context.TODO())
 	for i, attr := range attrs {
 		var attrInfo C.dpiObjectAttrInfo
 		if C.dpiObjectAttr_getInfo(attr, &attrInfo) == C.DPI_FAILURE {
 			return fmt.Errorf("%v.attr_getInfo: %w", attr, t.drv.getError())
 		}
-		if logger != nil {
-			logger.Log("i", i, "attrInfo", attrInfo)
+		if logger != nil && logger.Enabled(context.TODO(), slog.LevelDebug) {
+			logger.Debug("getAttributes", "i", i, "attrInfo", attrInfo)
 		}
+
 		typ := attrInfo.typeInfo
 		sub, err := objectTypeFromDataTypeInfo(t.drv, typ, cache)
 		if err != nil {
@@ -1149,9 +1192,8 @@ func (A ObjectAttribute) Close() error {
 	if A.dpiObjectAttr == nil {
 		return nil
 	}
-	logger := getLogger()
-	if logger != nil {
-		logger.Log("msg", "ObjectAttribute.Close", "name", A.Name)
+	if logger := getLogger(context.TODO()); logger != nil && logger.Enabled(context.TODO(), slog.LevelDebug) {
+		logger.Debug("ObjectAttribute.CloReplaceQuestionPlacholders()se", "name", A.Name)
 	}
 	if err := A.ObjectType.drv.checkExec(func() C.int { return C.dpiObjectAttr_release(A.dpiObjectAttr) }); err != nil {
 		return err

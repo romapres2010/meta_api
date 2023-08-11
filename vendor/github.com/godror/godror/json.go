@@ -223,6 +223,7 @@ void godror_dpiJsonfreeMem(dpiJsonNode *node) {
 import "C"
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -304,31 +305,28 @@ func (j JSON) GetJSONScalar(opts JSONOption) (JSONScalar, error) {
 
 // GetValue converts the native DB type stored in JSON into an interface value.
 // The scalar values stored in JSON get converted as below.
-//      map[string]interface{}, for JSON object type
-//      []interface{}, for JSON arrays
-//      godror.Number or float64 based on options for NUMBER
-//      bool , for boolean
-//      byte[], for RAW
-//      time.Duration, for INTERVAL DAY TO SECOND
-//      time.Time, for TIMESTAMP
-//      string, for VARCHAR2(string)
+//
+//	map[string]interface{}, for JSON object type
+//	[]interface{}, for JSON arrays
+//	godror.Number or float64 based on options for NUMBER
+//	bool , for boolean
+//	byte[], for RAW
+//	time.Duration, for INTERVAL DAY TO SECOND
+//	time.Time, for TIMESTAMP
+//	string, for VARCHAR2(string)
 func (j JSON) GetValue(opts JSONOption) (interface{}, error) {
 	jScalar, err := j.GetJSONScalar(opts)
-	logger := getLogger()
 	if err != nil {
-		if logger != nil {
-			logger.Log("msg", "JSON.GetValue", "Error", err.Error())
-		}
-		return nil, err
+		// later
+	} else if val, err2 := jScalar.GetValue(); err2 != nil {
+		err = err2
+	} else {
+		return val, nil
 	}
-	val, err := jScalar.GetValue()
-	if err != nil {
-		if logger != nil {
-			logger.Log("msg", "JSON.GetValue", "Error", err.Error())
-		}
-		return nil, err
+	if logger := getLogger(context.TODO()); logger != nil {
+		logger.Error("JSON.GetValue", "error", err)
 	}
-	return val, nil
+	return nil, err
 }
 
 // String returns standard JSON formatted string
@@ -338,28 +336,19 @@ func (j JSON) String() string {
 	// Returning empty string for error case, fix?
 
 	jScalar, err := j.GetJSONScalar(JSONOptNumberAsString)
-	logger := getLogger()
 	if err != nil {
-		if logger != nil {
-			logger.Log("msg", "JSON.String", "Error", err.Error())
-		}
-		return ""
+		// later
+	} else if jScalarVal, err2 := jScalar.GetValue(); err2 != nil {
+		err = err2
+	} else if data, err2 := json.Marshal(jScalarVal); err2 != nil {
+		err = err2
+	} else {
+		return string(data)
 	}
-	jScalarVal, err := jScalar.GetValue()
-	if err != nil {
-		if logger != nil {
-			logger.Log("msg", "JSON.String", "Error", err.Error())
-		}
-		return ""
+	if logger := getLogger(context.TODO()); logger != nil {
+		logger.Error("JSON.String", "error", err)
 	}
-	data, err := json.Marshal(jScalarVal)
-	if err != nil {
-		if logger != nil {
-			logger.Log("msg", "JSON.String", "Error", err.Error())
-		}
-		return ""
-	}
-	return string(data)
+	return ""
 }
 
 // jsonNodeToData gets the data from dpiJsonNode
@@ -411,14 +400,15 @@ type JSONScalar struct {
 
 // GetValue converts native DB type stored in JSONScalar to an interface value.
 // The scalar value stored in JSONScalar gets converted as below.
-//      map[string]interface{}, for JSON object type
-//      []interface{}, for JSON arrays
-//      godror.Number or float64 based on options for NUMBER
-//      bool , for JSON boolean
-//      byte[], for JSON RAW
-//      time.Duration, for INTERVAL DAY TO SECOND
-//      time.Time, for TIMESTAMP
-//      string, for VARCHAR2(string)
+//
+//	map[string]interface{}, for JSON object type
+//	[]interface{}, for JSON arrays
+//	godror.Number or float64 based on options for NUMBER
+//	bool , for JSON boolean
+//	byte[], for JSON RAW
+//	time.Duration, for INTERVAL DAY TO SECOND
+//	time.Time, for TIMESTAMP
+//	string, for VARCHAR2(string)
 func (j JSONScalar) GetValue() (val interface{}, err error) {
 	var d Data
 	jsonNodeToData(&d, j.dpiJsonNode)
@@ -442,18 +432,18 @@ func (j JSONScalar) GetValue() (val interface{}, err error) {
 }
 
 // getJSONScalarNumber returns DB NUMBER as godror.Number for option,
-// JSONOptNumberAsString and float64 for otpion, JSONOptDefault.
+// JSONOptNumberAsString and float64 for option, JSONOptDefault.
 func getJSONScalarNumber(d Data) (val interface{}) {
 	b := d.Get()
 	if d.NativeTypeNum == C.DPI_NATIVE_TYPE_BYTES {
-		val = Number(string(b.([]byte)))
+		val = internNumberBytes(b.([]byte))
 	} else {
 		val = b.(float64)
 	}
 	return
 }
 
-//getJSONScalarString converts the byte array of VARCHAR2 to string
+// getJSONScalarString converts the byte array of VARCHAR2 to string
 func getJSONScalarString(d Data) (string, error) {
 	b := d.Get()
 	return string(b.([]byte)), nil

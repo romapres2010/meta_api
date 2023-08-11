@@ -16,6 +16,7 @@ void CallbackSubscrDebug(void *context, dpiSubscrMessage *message);
 import "C"
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log"
@@ -84,6 +85,7 @@ var (
 )
 
 // CallbackSubscr is the callback for C code on subscription event.
+//
 //export CallbackSubscr
 func CallbackSubscr(ctx unsafe.Pointer, message *C.dpiSubscrMessage) {
 	log.Printf("CB %p %+v", ctx, message)
@@ -293,9 +295,9 @@ func (s *Subscription) Register(qry string, params ...interface{}) error {
 	if C.dpiStmt_getSubscrQueryId(dpiStmt, &queryID) == C.DPI_FAILURE {
 		return fmt.Errorf("getSubscrQueryId: %w", s.conn.getError())
 	}
-	logger := getLogger()
+	logger := getLogger(context.TODO())
 	if logger != nil {
-		logger.Log("msg", "subscribed", "query", qry, "id", queryID)
+		logger.Debug("subscribed", "query", qry, "id", queryID)
 	}
 
 	return nil

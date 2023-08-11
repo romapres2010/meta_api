@@ -18,6 +18,7 @@ package godror
 import "C"
 import (
 	"bytes"
+	"context"
 	"database/sql/driver"
 	"fmt"
 	"io"
@@ -83,8 +84,8 @@ func (r *rows) Close() error {
 		}
 	}
 	if nextRs != nil {
-		if logger := getLogger(); logger != nil {
-			logger.Log("msg", "rows Close", "nextRs", fmt.Sprintf("%p", nextRs))
+		if logger := getLogger(context.TODO()); logger != nil {
+			logger.Debug("rows Close", "nextRs", fmt.Sprintf("%p", nextRs))
 		}
 		C.dpiStmt_release(nextRs)
 	}
@@ -291,7 +292,7 @@ func (r *rows) Next(dest []driver.Value) error {
 	if len(dest) != len(r.columns) {
 		return fmt.Errorf("column count mismatch: we have %d columns, but given %d destination", len(r.columns), len(dest))
 	}
-	logger := getLogger()
+	logger := getLogger(context.TODO())
 
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -340,7 +341,7 @@ func (r *rows) Next(dest []driver.Value) error {
 		r.statement.Unlock()
 		if failed {
 			if logger != nil {
-				logger.Log("msg", "fetch", "error", err)
+				logger.Error("fetch", "error", err)
 			}
 			_ = r.Close()
 			if strings.Contains(err.Error(), "DPI-1039: statement was already closed") {
@@ -351,7 +352,7 @@ func (r *rows) Next(dest []driver.Value) error {
 			return r.err
 		}
 		if logger != nil {
-			logger.Log("msg", "fetched", "bri", r.bufferRowIndex, "fetched", r.fetched, "moreRows", moreRows, "len(data)", len(r.data), "cols", len(r.columns))
+			logger.Debug("fetched", "bri", r.bufferRowIndex, "fetched", r.fetched, "moreRows", moreRows, "len(data)", len(r.data), "cols", len(r.columns))
 		}
 		if r.fetched == 0 {
 			_ = r.Close()
@@ -378,6 +379,7 @@ func (r *rows) Next(dest []driver.Value) error {
 
 	nullDate := r.statement.NullDate()
 	nass := r.statement.NumberAsString()
+	naf := !nass && r.statement.NumberAsFloat64()
 
 	//fmt.Printf("bri=%d fetched=%d\n", r.bufferRowIndex, r.fetched)
 	//fmt.Printf("data=%#v\n", r.data[0][r.bufferRowIndex])
@@ -386,9 +388,6 @@ func (r *rows) Next(dest []driver.Value) error {
 		typ := col.OracleType
 		d := &r.data[i][r.bufferRowIndex]
 		isNull := d.isNull == 1
-		if false && logger != nil {
-			logger.Log("msg", "Next", "i", i, "row", r.bufferRowIndex, "typ", typ, "null", isNull) //, "data", fmt.Sprintf("%+v", d), "typ", typ)
-		}
 
 		switch typ {
 		case C.DPI_ORACLE_TYPE_VARCHAR, C.DPI_ORACLE_TYPE_NVARCHAR,
@@ -421,18 +420,38 @@ func (r *rows) Next(dest []driver.Value) error {
 			switch col.NativeType {
 			case C.DPI_NATIVE_TYPE_INT64:
 				//dest[i] = int64(C.dpiData_getInt64(d))
-				dest[i] = *((*int64)(unsafe.Pointer(&d.value)))
+				i64 := *((*int64)(unsafe.Pointer(&d.value)))
+				if naf {
+					dest[i] = float64(i64)
+				} else {
+					dest[i] = i64
+				}
 			case C.DPI_NATIVE_TYPE_UINT64:
 				//dest[i] = uint64(C.dpiData_getUint64(d))
-				dest[i] = *((*uint64)(unsafe.Pointer(&d.value)))
+				u64 := *((*uint64)(unsafe.Pointer(&d.value)))
+				if naf {
+					dest[i] = float64(u64)
+				} else {
+					dest[i] = u64
+				}
 			case C.DPI_NATIVE_TYPE_FLOAT:
 				//dest[i] = float32(C.dpiData_getFloat(d))
 				//dest[i] = printFloat(float64(C.dpiData_getFloat(d)))
-				dest[i] = printFloat(float64(*((*float32)(unsafe.Pointer(&d.value)))))
+				f64 := float64(*((*float32)(unsafe.Pointer(&d.value))))
+				if naf {
+					dest[i] = f64
+				} else {
+					dest[i] = printFloat(f64)
+				}
 			case C.DPI_NATIVE_TYPE_DOUBLE:
 				//dest[i] = float64(C.dpiData_getDouble(d))
 				//dest[i] = printFloat(float64(C.dpiData_getDouble(d)))
-				dest[i] = printFloat(*((*float64)(unsafe.Pointer(&d.value))))
+				f64 := *((*float64)(unsafe.Pointer(&d.value)))
+				if naf {
+					dest[i] = f64
+				} else {
+					dest[i] = printFloat(f64)
+				}
 			case C.DPI_NATIVE_TYPE_BOOLEAN:
 				dest[i] = d.isNull != 0 && C.dpiData_getBool(d) != 0
 			default:
@@ -444,15 +463,14 @@ func (r *rows) Next(dest []driver.Value) error {
 
 				if nass {
 					dest[i] = internBytes(bb)
+				} else if naf {
+					var err error
+					if dest[i], err = strconv.ParseFloat(internBytes(bb), 64); err != nil {
+						return fmt.Errorf("parse %q as float64: %w", string(bb), err)
+					}
 				} else {
 					dest[i] = internNumberBytes(bb)
 				}
-				if false && logger != nil {
-					logger.Log("msg", "b", "i", i, "ptr", b.ptr, "length", b.length, "typ", col.NativeType, "int64", C.dpiData_getInt64(d), "dest", dest[i])
-				}
-			}
-			if false && logger != nil {
-				logger.Log("msg", "num", "t", col.NativeType, "i", i, "dest", fmt.Sprintf("%T %+v", dest[i], dest[i]))
 			}
 
 		case C.DPI_ORACLE_TYPE_ROWID, C.DPI_NATIVE_TYPE_ROWID:
@@ -530,7 +548,7 @@ func (r *rows) Next(dest []driver.Value) error {
 			}
 			if tz == nil {
 				if logger != nil {
-					logger.Log("msg", "DATE", "i", i, "tz", tz, "params", r.conn.params)
+					logger.Debug("DATE", "i", i, "tz", tz, "params", r.conn.params)
 				}
 			}
 			dest[i] = time.Date(int(ts.year), time.Month(ts.month), int(ts.day), int(ts.hour), int(ts.minute), int(ts.second), int(ts.fsecond), tz)
@@ -592,7 +610,7 @@ func (r *rows) Next(dest []driver.Value) error {
 				return C.dpiStmt_getNumQueryColumns(st.dpiStmt, &colCount)
 			}); err != nil {
 				if logger != nil {
-					logger.Log("msg", "Next.getNumQueryColumns", "st", fmt.Sprintf("%p", st.dpiStmt), "error", err)
+					logger.Error("Next.getNumQueryColumns", "st", fmt.Sprintf("%p", st.dpiStmt), "error", err)
 				}
 				//C.dpiStmt_release(st.dpiStmt)
 				return fmt.Errorf("getNumQueryColumns: %w", err)
@@ -602,7 +620,7 @@ func (r *rows) Next(dest []driver.Value) error {
 			st.Unlock()
 			if err != nil {
 				if logger != nil {
-					logger.Log("msg", "Next.openRows", "st", fmt.Sprintf("%p", st.dpiStmt), "error", err)
+					logger.Error("Next.openRows", "st", fmt.Sprintf("%p", st.dpiStmt), "error", err)
 				}
 				st.Close()
 				return err
@@ -668,7 +686,7 @@ func (r *rows) Next(dest []driver.Value) error {
 		fmt.Printf("bri=%d fetched=%d\n", r.bufferRowIndex, r.fetched)
 	}
 	if logger != nil {
-		logger.Log("msg", "scanned", "row", r.bufferRowIndex, "dest", dest)
+		logger.Debug("scanned", "row", r.bufferRowIndex, "dest", dest)
 	}
 
 	return nil
@@ -684,9 +702,9 @@ type directRow struct {
 }
 
 func (dr *directRow) Columns() []string {
-	logger := getLogger()
+	logger := getLogger(context.TODO())
 	if logger != nil {
-		logger.Log("directRow", "Columns")
+		logger.Debug("directRow.Columns")
 	}
 	switch dr.query {
 	case getConnection:
@@ -710,9 +728,9 @@ func (dr *directRow) Close() error {
 //
 // Next should return io.EOF when there are no more rows.
 func (dr *directRow) Next(dest []driver.Value) error {
-	logger := getLogger()
+	logger := getLogger(context.TODO())
 	if logger != nil {
-		logger.Log("directRow", "Next", "query", dr.query, "dest", dest)
+		logger.Debug("directRow.Next", "query", dr.query, "dest", dest)
 	}
 	switch dr.query {
 	case getConnection:
@@ -763,11 +781,11 @@ func (r *rows) NextResultSet() error {
 	st := &statement{conn: r.conn, dpiStmt: r.nextRs}
 
 	var n C.uint32_t
-	logger := getLogger()
+	logger := getLogger(context.TODO())
 	if err := r.checkExec(func() C.int { return C.dpiStmt_getNumQueryColumns(st.dpiStmt, &n) }); err != nil {
 		err = fmt.Errorf("getNumQueryColumns: %+v: %w", err, io.EOF)
 		if logger != nil {
-			logger.Log("msg", "NextResultSet.getNumQueryColumns", "st", fmt.Sprintf("%p", st.dpiStmt), "error", err)
+			logger.Error("NextResultSet.getNumQueryColumns", "st", fmt.Sprintf("%p", st.dpiStmt), "error", err)
 		}
 		//C.dpiStmt_release(st.dpiStmt)
 		return err
@@ -778,7 +796,7 @@ func (r *rows) NextResultSet() error {
 	st.Unlock()
 	if err != nil {
 		if logger != nil {
-			logger.Log("msg", "NextResultSet.openRows", "st", fmt.Sprintf("%p", st.dpiStmt), "error", err)
+			logger.Error("NextResultSet.openRows", "st", fmt.Sprintf("%p", st.dpiStmt), "error", err)
 		}
 		st.Close()
 		return err
@@ -792,17 +810,17 @@ func (r *rows) NextResultSet() error {
 	return nil
 }
 
-func printFloat(f float64) string {
+func printFloat(f float64) Number {
 	var a [40]byte
 	b := strconv.AppendFloat(a[:0], f, 'f', -1, 64)
 	i := bytes.IndexByte(b, '.')
 	if i < 0 {
-		return string(b)
+		return internNumberBytes(b)
 	}
 	for j := i + 1; j < len(b); j++ {
 		if b[j] != '0' {
-			return string(b)
+			return internNumberBytes(b)
 		}
 	}
-	return string(b[:i])
+	return internNumberBytes(b[:i])
 }

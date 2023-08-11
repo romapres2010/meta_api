@@ -8,33 +8,34 @@
 // The connection string for the sql.Open("godror", dataSourceName) call can be
 // the simple
 //
-//   user="login" password="password" connectString="host:port/service_name" sysdba=true
+//	user="login" password="password" connectString="host:port/service_name" sysdba=true
 //
 // with additional params (here with the defaults):
-//     sysdba=0
-//     sysoper=0
-//     poolMinSessions=1
-//     poolMaxSessions=1000
-//     poolMaxSessionsPerShard=
-//     poolPingInterval=
-//     poolIncrement=1
-//     connectionClass=
-//     standaloneConnection=0
-//     enableEvents=0
-//     heterogeneousPool=0
-//     externalAuth=0
-//     prelim=0
-//     poolWaitTimeout=5m
-//     poolSessionMaxLifetime=1h
-//     poolSessionTimeout=30s
-//     timezone=
-//     noTimezoneCheck=
-//     newPassword=
-//     onInit="ALTER SESSION SET current_schema=my_schema"
-//     configDir=
-//     libDir=
-//     stmtCacheSize=
-//     charset=UTF-8
+//
+//	sysdba=0
+//	sysoper=0
+//	poolMinSessions=1
+//	poolMaxSessions=1000
+//	poolMaxSessionsPerShard=
+//	poolPingInterval=
+//	poolIncrement=1
+//	connectionClass=
+//	standaloneConnection=0
+//	enableEvents=0
+//	heterogeneousPool=0
+//	externalAuth=0
+//	prelim=0
+//	poolWaitTimeout=5m
+//	poolSessionMaxLifetime=1h
+//	poolSessionTimeout=30s
+//	timezone=
+//	noTimezoneCheck=
+//	newPassword=
+//	onInit="ALTER SESSION SET current_schema=my_schema"
+//	configDir=
+//	libDir=
+//	stmtCacheSize=
+//	charset=UTF-8
 //
 // These are the defaults.
 // For external authentication, user and password should be empty
@@ -285,9 +286,9 @@ func (d *drv) init(configDir, libDir string) error {
 			ctxParams.oracleClientLibDir = C.CString(libDir)
 		}
 	}
-	logger := getLogger()
+	logger := getLogger(context.TODO())
 	if logger != nil {
-		logger.Log("msg", "dpiContext_createWithParams", "params", ctxParams)
+		logger.Debug("dpiContext_createWithParams", "params", ctxParams)
 	}
 
 	runtime.LockOSThread()
@@ -376,7 +377,7 @@ func (d *drv) createConn(pool *connPool, P commonAndConnParams) (*conn, bool, er
 		return nil, false, err
 	}
 
-	dc, isNew, err := d.acquireConn(pool, P)
+	dc, isNew, cleanup, err := d.acquireConn(pool, P)
 	if err != nil {
 		return nil, false, err
 	}
@@ -401,25 +402,31 @@ func (d *drv) createConn(pool *connPool, P commonAndConnParams) (*conn, bool, er
 	err = c.init(ctx, isNew, getOnInit(&c.params.CommonParams))
 	cancel()
 	if err != nil {
-		_ = c.closeNotLocking()
+		_ = c.closeNotLocking(true)
+		if cleanup != nil {
+			cleanup()
+		}
 		return nil, false, err
 	}
 
 	var a [4096]byte
 	stack := a[:runtime.Stack(a[:], false)]
 	runtime.SetFinalizer(&c, func(c *conn) {
+		if cleanup != nil {
+			cleanup()
+		}
 		if c != nil && c.dpiConn != nil {
 			fmt.Printf("ERROR: conn %p of createConn is not Closed!\n%s\n", c, stack)
-			_ = c.closeNotLocking()
+			_ = c.closeNotLocking(false)
 		}
 	})
 	return &c, isNew, nil
 }
 
-func (d *drv) acquireConn(pool *connPool, P commonAndConnParams) (*C.dpiConn, bool, error) {
-	logger := getLogger()
+func (d *drv) acquireConn(pool *connPool, P commonAndConnParams) (*C.dpiConn, bool, func(), error) {
+	logger := P.Logger
 	if logger != nil {
-		logger.Log("msg", "acquireConn", "pool", pool, "connParams", P)
+		logger.Debug("acquireConn", "pool", pool, "connParams", P)
 	}
 	// initialize ODPI-C structure for common creation parameters; this is only
 	// used when a standalone connection is being created; when a connection is
@@ -428,7 +435,7 @@ func (d *drv) acquireConn(pool *connPool, P commonAndConnParams) (*C.dpiConn, bo
 	var commonCreateParams C.dpiCommonCreateParams
 	if pool == nil {
 		if err := d.initCommonCreateParams(&commonCreateParams, P.EnableEvents, P.StmtCacheSize, P.Charset); err != nil {
-			return nil, false, err
+			return nil, false, nil, err
 		}
 		commonCreateParamsPtr = &commonCreateParams
 	}
@@ -457,7 +464,7 @@ func (d *drv) acquireConn(pool *connPool, P commonAndConnParams) (*C.dpiConn, bo
 	if err := d.checkExec(func() C.int {
 		return C.dpiContext_initConnCreateParams(d.dpiContext, &connCreateParams)
 	}); err != nil {
-		return nil, false, fmt.Errorf("initConnCreateParams: %w", err)
+		return nil, false, nil, fmt.Errorf("initConnCreateParams: %w", err)
 	}
 
 	// assign connection class
@@ -495,6 +502,7 @@ func (d *drv) acquireConn(pool *connPool, P commonAndConnParams) (*C.dpiConn, bo
 		connCreateParams.authMode |= C.DPI_MODE_AUTH_PRELIM
 	}
 
+	var cleanup func()
 	// assign sharding keys, if applicable
 	if len(P.ShardingKey) > 0 {
 		var tempData C.dpiData
@@ -522,19 +530,21 @@ func (d *drv) acquireConn(pool *connPool, P commonAndConnParams) (*C.dpiConn, bo
 				tbd = append(tbd, func() { C.free(unsafe.Pointer(cs)) })
 				C.dpiData_setBytes(&tempData, cs, C.uint32_t(len(value)))
 			default:
-				return nil, false, errors.New("unsupported data type for sharding")
+				for _, f := range tbd {
+					f()
+				}
+				return nil, false, nil, errors.New("unsupported data type for sharding")
 			}
 			columns[i].value = tempData.value
 		}
 		connCreateParams.shardingKeyColumns = &columns[0]
 		connCreateParams.numShardingKeyColumns = C.uint8_t(len(P.ShardingKey))
 		if len(tbd) != 0 {
-			runtime.SetFinalizer(connCreateParams.shardingKeyColumns,
-				func(_ interface{}) {
-					for _, f := range tbd {
-						f()
-					}
-				})
+			cleanup = func() {
+				for _, f := range tbd {
+					f()
+				}
+			}
 		}
 	}
 
@@ -571,17 +581,20 @@ func (d *drv) acquireConn(pool *connPool, P commonAndConnParams) (*C.dpiConn, bo
 			&connCreateParams, &dc,
 		)
 	}); err != nil {
+		if cleanup != nil {
+			cleanup()
+		}
 		if pool != nil {
 			stats, _ := d.getPoolStats(pool)
-			return nil, false, fmt.Errorf("pool=%p stats=%s params=%+v: %w",
+			return nil, false, nil, fmt.Errorf("pool=%p stats=%s params=%+v: %w",
 				pool.dpiPool, stats, connCreateParams, err)
 		}
-		return nil, false, fmt.Errorf("user=%q standalone params=%+v: %w",
+		return nil, false, nil, fmt.Errorf("user=%q standalone params=%+v: %w",
 			username, connCreateParams, err)
 	}
 	//use the information from ODPI driver if new connection has been created or it is only pooled
 	isNew := connCreateParams.outNewSession == 1
-	return dc, isNew, nil
+	return dc, isNew, cleanup, nil
 }
 
 // createConnFromParams creates a driver connection given pool parameters and connection
@@ -648,9 +661,9 @@ func (d *drv) getPool(P commonAndPoolParams) (*connPool, error) {
 		P.Heterogeneous, P.EnableEvents, P.ExternalAuth,
 		P.Timezone, P.MaxSessionsPerShard, P.PingInterval,
 	)
-	logger := getLogger()
+	logger := P.Logger
 	if logger != nil {
-		logger.Log("msg", "getPool", "key", poolKey)
+		logger.Debug("getPool", "key", poolKey)
 	}
 
 	// if pool already exists, return it immediately; otherwise, create a new
@@ -768,11 +781,13 @@ func (d *drv) createPool(P commonAndPoolParams) (*connPool, error) {
 
 	// create pool
 	var dp *C.dpiPool
-	logger := getLogger()
+	logger := P.Logger
 	if logger != nil {
-		logger.Log("C", "dpiPool_create", "user", P.Username, "ConnectString", P.ConnectString,
-			"common", commonCreateParams, "pool",
-			fmt.Sprintf("%#v", poolCreateParams))
+		logger.Debug("C.dpiPool_create",
+			"user", P.Username,
+			"ConnectString", P.ConnectString,
+			"common", commonCreateParams,
+			"pool", fmt.Sprintf("%#v", poolCreateParams))
 	}
 	if err := d.checkExec(func() C.int {
 		return C.dpiPool_create(
@@ -926,10 +941,29 @@ func fromErrorInfo(errInfo C.dpiErrorInfo) error {
 	if oe.code == 0 && oe.message == "" {
 		return nil
 	}
-	if oe.code == 0 && strings.HasPrefix(oe.message, "ORA-") &&
-		len(oe.message) > 9 && oe.message[9] == ':' {
-		if i, _ := strconv.Atoi(oe.message[4:9]); i > 0 {
-			oe.code, oe.message = i, strings.TrimSpace(oe.message[10:])
+	indexNotDigit := func(s string) int {
+		return strings.IndexFunc(s, func(r rune) bool {
+			return !('0' <= r && r <= '9')
+		})
+	}
+	if oe.code == 0 {
+		if msg, ok := stringsCutPrefix(oe.message, "ORA-"); ok {
+			if i := indexNotDigit(msg); i > 0 && msg[i] == ':' {
+				if j, _ := strconv.Atoi(msg[:i]); j > 0 {
+					oe.code, oe.message = j, strings.TrimSpace(msg[i+1:])
+				}
+			}
+		}
+	}
+	if oe.code == 0 {
+		// DPI-1080: connection was closed by ORA-3113
+		if msg, num, ok := stringsCut(oe.message, " ORA-"); ok {
+			if j := indexNotDigit(num); j > 0 {
+				num, msg = num[:j], msg+" "+num[j:]
+			}
+			if j, _ := strconv.Atoi(num); j > 0 {
+				oe.code, oe.message = j, strings.TrimSpace(msg)
+			}
 		}
 	}
 	oe.message = strings.TrimPrefix(oe.message, fmt.Sprintf("ORA-%05d: ", oe.Code()))
@@ -1094,15 +1128,16 @@ func (d *drv) OpenConnector(name string) (driver.Connector, error) {
 // time.
 func (c connector) Connect(ctx context.Context) (driver.Conn, error) {
 	params := c.ConnectionParams
-	logger := ctxGetLog(ctx)
+	logger := c.CommonParams.Logger
 	if ctxValue := ctx.Value(paramsCtxKey{}); ctxValue != nil {
 		if cc, ok := ctxValue.(commonAndConnParams); ok {
 			// ContextWithUserPassw does not fill ConnParam.ConnectString
 			if cc.ConnectString == "" {
 				cc.ConnectString = params.ConnectString
 			}
+			logger = cc.Logger
 			if logger != nil {
-				logger.Log("msg", "connect with params from context", "poolParams", params.PoolParams, "connParams", cc, "common", cc.CommonParams)
+				logger.Debug("connect with params from context", "poolParams", params.PoolParams, "connParams", cc, "common", cc.CommonParams)
 			}
 			return c.drv.createConnFromParams(ctx, dsn.ConnectionParams{
 				CommonParams: cc.CommonParams, ConnParams: cc.ConnParams,
@@ -1120,7 +1155,7 @@ func (c connector) Connect(ctx context.Context) (driver.Conn, error) {
 	}
 
 	if logger != nil {
-		logger.Log("msg", "connect", "poolParams", params.PoolParams, "connParams", params.ConnParams, "common", params.CommonParams)
+		logger.Debug("connect", "poolParams", params.PoolParams, "connParams", params.ConnParams, "common", params.CommonParams)
 	}
 	return c.drv.createConnFromParams(ctx, params)
 }
@@ -1187,10 +1222,10 @@ func getOnInit(P *CommonParams) func(context.Context, driver.ConnPrepareContext)
 // mkExecMany returns a function that applies the queries to the connection.
 func mkExecMany(qrys []string) func(context.Context, driver.ConnPrepareContext) error {
 	return func(ctx context.Context, conn driver.ConnPrepareContext) error {
-		logger := ctxGetLog(ctx)
+		logger := getLogger(ctx)
 		for _, qry := range qrys {
 			if logger != nil {
-				logger.Log("msg", "execMany", "qry", qry)
+				logger.Debug("execMany", "qry", qry)
 			}
 			st, err := conn.PrepareContext(ctx, qry)
 			if err == nil {

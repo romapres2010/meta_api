@@ -30,6 +30,7 @@ import (
 	"unsafe"
 
 	"github.com/godror/godror/dsn"
+	"github.com/godror/godror/slog"
 )
 
 const getConnection = "--GET_CONNECTION--"
@@ -87,62 +88,71 @@ func (c *conn) checkExecNoLOT(f func() C.int) error {
 
 // used before an ODPI call to force it to return within the context deadline
 func (c *conn) handleDeadline(ctx context.Context, done <-chan struct{}) error {
-	logger := ctxGetLog(ctx)
+	logger := c.getLogger(ctx)
 	if err := ctx.Err(); err != nil {
 		if logger != nil {
-			logger.Log("msg", "handleDeadline", "error", err)
+			logger.Error("handleDeadline", "error", err)
 		}
 		return err
 	}
-	dl, hasDeadline := ctx.Deadline()
-	if hasDeadline {
+	var eraseTimeout func()
+	if dl, hasDeadline := ctx.Deadline(); hasDeadline && func() bool {
 		c.mu.RLock()
-		ok := func() bool {
-			if c.drv.clientVersion.Version < 18 {
-				// nosemgrep: trailofbits.go.missing-runlock-on-rwmutex.missing-runlock-on-rwmutex
-				return false
-			}
-			dur := time.Until(dl)
-			const minDur = 100 * time.Millisecond
-			if dur < minDur {
-				dur = 100 * time.Millisecond
-			}
-			ms := C.uint32_t(dur / time.Millisecond)
-			if logger != nil {
-				logger.Log("msg", "setCallTimeout", "ms", ms)
-			}
-			if C.dpiConn_setCallTimeout(c.dpiConn, ms) != C.DPI_FAILURE {
-				// nosemgrep: trailofbits.go.missing-runlock-on-rwmutex.missing-runlock-on-rwmutex
-				return true
-			}
-			if logger != nil {
-				logger.Log("msg", "setCallTimeout failed!")
-			}
-			_ = C.dpiConn_setCallTimeout(c.dpiConn, 0)
+		defer c.mu.RUnlock()
+		if c.drv.clientVersion.Version < 18 {
 			// nosemgrep: trailofbits.go.missing-runlock-on-rwmutex.missing-runlock-on-rwmutex
 			return false
-		}()
-		c.mu.RUnlock()
-		if ok {
-			defer func() { _ = C.dpiConn_setCallTimeout(c.dpiConn, 0) }()
 		}
+		dur := time.Until(dl)
+		const minDur = 100 * time.Millisecond
+		if dur < minDur {
+			dur = 100 * time.Millisecond
+		}
+		ms := C.uint32_t(dur / time.Millisecond)
+		if logger != nil {
+			logger.Debug("setCallTimeout", "ms", ms)
+		}
+		if C.dpiConn_setCallTimeout(c.dpiConn, ms) != C.DPI_FAILURE {
+			// nosemgrep: trailofbits.go.missing-runlock-on-rwmutex.missing-runlock-on-rwmutex
+			return true
+		}
+		if logger != nil {
+			logger.Warn("setCallTimeout failed!")
+		}
+		_ = C.dpiConn_setCallTimeout(c.dpiConn, 0)
+		// nosemgrep: trailofbits.go.missing-runlock-on-rwmutex.missing-runlock-on-rwmutex
+		return false
+	}() {
+		eraseTimeout = func() {
+			_ = C.dpiConn_setCallTimeout(c.dpiConn, 0)
+		}
+
 	}
 
 	go func() {
 		select {
 		case <-done:
+			if eraseTimeout != nil {
+				eraseTimeout()
+			}
 			return
 		case <-ctx.Done():
 			// select again to avoid race condition if both are done
 			select {
 			case <-done:
+				if eraseTimeout != nil {
+					eraseTimeout()
+				}
 				return
 			default:
 				err := ctx.Err()
 				if logger != nil {
-					logger.Log("msg", "BREAK context statement", "conn", fmt.Sprintf("%p", c), "error", err)
+					logger.Error("BREAK context statement", "conn", fmt.Sprintf("%p", c), "error", err)
 				}
 				_ = c.Break()
+				if eraseTimeout != nil {
+					eraseTimeout()
+				}
 				return
 			}
 		}
@@ -162,16 +172,16 @@ func (c *conn) Break() error {
 	}
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	logger := getLogger()
+	logger := getLogger(context.TODO())
 	if logger != nil {
-		logger.Log("msg", "Break", "dpiConn", c.dpiConn)
+		logger.Debug("Break", "dpiConn", c.dpiConn)
 	}
 	if c.dpiConn == nil {
 		return nil
 	}
 	if err := c.checkExec(func() C.int { return C.dpiConn_breakExecution(c.dpiConn) }); err != nil {
 		if logger != nil {
-			logger.Log("msg", "Break", "error", err)
+			logger.Error("Break", "error", err)
 		}
 		return maybeBadConn(fmt.Errorf("Break: %w", err), c)
 	}
@@ -194,10 +204,10 @@ func (c *conn) Ping(ctx context.Context) error {
 	defer c.mu.RUnlock()
 
 	done := make(chan struct{})
-	logger := ctxGetLog(ctx)
+	logger := getLogger(ctx)
 	if logger != nil {
 		dl, ok := ctx.Deadline()
-		logger.Log("msg", "Ping", "deadline", dl, "ok", ok)
+		logger.Debug("Ping", "deadline", dl, "ok", ok)
 	}
 	if err := c.handleDeadline(ctx, done); err != nil {
 		return err
@@ -236,10 +246,20 @@ func (c *conn) Close() error {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.closeNotLocking()
+	return c.closeNotLocking(false)
 }
 
-func (c *conn) closeNotLocking() error {
+// Purge forcibly closes the connection.
+func (c *conn) Purge() error {
+	if c == nil {
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.closeNotLocking(true)
+}
+
+func (c *conn) closeNotLocking(purge bool) error {
 	if c == nil {
 		return nil
 	}
@@ -249,7 +269,7 @@ func (c *conn) closeNotLocking() error {
 		return nil
 	}
 	c.dpiConn = nil
-	if dpiConn.refCount <= 1 {
+	if dpiConn.refCount <= 1 || purge {
 		c.tzOffSecs, c.tzValid, c.params.Timezone = 0, false, nil
 	}
 	for k, v := range c.objTypes {
@@ -257,11 +277,15 @@ func (c *conn) closeNotLocking() error {
 		delete(c.objTypes, k)
 	}
 
-	// dpiConn_release decrements dpiConn's reference counting,
-	// and closes it when it reaches zero.
-	//
-	// To track reference counting, use DPI_DEBUG_LEVEL=2
-	C.dpiConn_release(dpiConn)
+	if purge || dpiConn.refCount <= 1 {
+		C.dpiConn_close(dpiConn, C.DPI_MODE_CONN_CLOSE_DROP, nil, 0)
+	} else {
+		// dpiConn_release decrements dpiConn's reference counting,
+		// and closes it when it reaches zero.
+		//
+		// To track reference counting, use DPI_DEBUG_LEVEL=2
+		C.dpiConn_release(dpiConn)
+	}
 	return nil
 }
 
@@ -290,10 +314,10 @@ func (c *conn) BeginTx(ctx context.Context, opts driver.TxOptions) (driver.Tx, e
 	}
 
 	const (
-		trRO = "READ ONLY"
-		trRW = "READ WRITE"
-		trLC = "ISOLATION LEVEL READ COMMIT" + "TED" // against misspell check
-		trLS = "ISOLATION LEVEL SERIALIZABLE"
+		trRO = "SET TRANSACTION READ ONLY"
+		trRW = "SET TRANSACTION READ WRITE"
+		trLC = "ALTER SESSION SET ISOLATION_LEVEL=READ COMMIT" + "TED" // against misspell check
+		trLS = "ALTER SESSION SET ISOLATION_LEVEL=SERIALIZABLE"
 	)
 
 	var todo tranParams
@@ -317,7 +341,6 @@ func (c *conn) BeginTx(ctx context.Context, opts driver.TxOptions) (driver.Tx, e
 			if qry == "" {
 				continue
 			}
-			qry = "SET TRANSACTION " + qry
 			st, err := c.PrepareContext(ctx, qry)
 			if err == nil {
 				_, err = st.(driver.StmtExecContext).ExecContext(ctx, nil)
@@ -362,9 +385,9 @@ func (c *conn) PrepareContext(ctx context.Context, query string) (driver.Stmt, e
 	}
 	// TODO: get rid of this hack
 	if query == getConnection {
-		logger := ctxGetLog(ctx)
+		logger := c.getLogger(ctx)
 		if logger != nil {
-			logger.Log("msg", "PrepareContext", "shortcut", query)
+			logger.Debug("PrepareContext", "shortcut", query)
 		}
 		return &statement{conn: c, query: query}, nil
 	}
@@ -447,9 +470,9 @@ func (c *conn) newVar(vi varInfo) (*C.dpiVar, []C.dpiData, error) {
 	}
 	var dataArr *C.dpiData
 	var v *C.dpiVar
-	logger := getLogger()
+	logger := getLogger(context.TODO())
 	if logger != nil {
-		logger.Log("C", "dpiConn_newVar", "conn", c.dpiConn, "typ", int(vi.Typ), "natTyp", int(vi.NatTyp), "sliceLen", vi.SliceLen, "bufSize", vi.BufSize, "isArray", isArray, "objType", vi.ObjectType, "v", v)
+		logger.Debug("dpiConn_newVar", "conn", c.dpiConn, "typ", int(vi.Typ), "natTyp", int(vi.NatTyp), "sliceLen", vi.SliceLen, "bufSize", vi.BufSize, "isArray", isArray, "objType", vi.ObjectType, "v", v)
 	}
 	if err := c.checkExec(func() C.int {
 		return C.dpiConn_newVar(
@@ -490,16 +513,16 @@ func (c *conn) ServerVersion() (VersionInfo, error) {
 
 func (c *conn) init(ctx context.Context, isNew bool, onInit func(ctx context.Context, conn driver.ConnPrepareContext) error) error {
 	c.released = false
-	logger := ctxGetLog(ctx)
+	logger := c.getLogger(ctx)
 	if logger != nil {
-		logger.Log("msg", "init connection", "params", c.params)
+		logger.Debug("init connection", "params", c.params)
 	}
 
 	if err := c.initTZ(); err != nil || onInit == nil {
 		return err
 	}
 	if logger != nil {
-		logger.Log("msg", "connection initialized", "conn", c, "haveOnInit", onInit != nil)
+		logger.Debug("connection initialized", "conn", c, "haveOnInit", onInit != nil)
 	}
 
 	if c.params.CommonParams.InitOnNewConn && !isNew {
@@ -510,9 +533,9 @@ func (c *conn) init(ctx context.Context, isNew bool, onInit func(ctx context.Con
 }
 
 func (c *conn) initTZ() error {
-	logger := getLogger()
+	logger := getLogger(context.TODO())
 	if logger != nil {
-		logger.Log("msg", "initTZ", "tzValid", c.tzValid, "paramsTZ", c.params.Timezone)
+		logger.Debug("initTZ", "tzValid", c.tzValid, "paramsTZ", c.params.Timezone)
 	}
 	if c.tzValid {
 		return nil
@@ -546,7 +569,7 @@ func (c *conn) initTZ() error {
 		return nil
 	}
 	if logger != nil {
-		logger.Log("msg", "initTZ", "key", key)
+		logger.Debug("initTZ", "key", key)
 	}
 	//fmt.Printf("initTZ BEG key=%q drv=%p timezones=%v\n", key, c.drv, c.drv.timezones)
 	// DBTIMEZONE is useless, false, and misdirecting!
@@ -564,7 +587,7 @@ func (c *conn) initTZ() error {
 	rows, err := st.(*statement).queryContextNotLocked(ctx, nil)
 	if err != nil {
 		if logger != nil {
-			logger.Log("qry", qry, "error", err)
+			logger.Error("query", "qry", qry, "error", err)
 		}
 		//fmt.Printf("initTZ END key=%q drv=%p timezones=%v err=%v\n", key, c.drv, c.drv.timezones, err)
 		return err
@@ -579,13 +602,13 @@ func (c *conn) initTZ() error {
 	dbTZ = vals[0].(string)
 	dbOSTZ = vals[1].(string)
 	if logger != nil {
-		logger.Log("msg", "calculateTZ", "sessionTZ", dbTZ, "dbOSTZ", dbOSTZ)
+		logger.Debug("calculateTZ", "sessionTZ", dbTZ, "dbOSTZ", dbOSTZ)
 	}
 
-	tzLoc, tzOff, err := calculateTZ(dbTZ, dbOSTZ, noTZCheck)
+	tzLoc, tzOff, err := calculateTZ(dbTZ, dbOSTZ, noTZCheck, logger)
 	//fmt.Printf("calculateTZ(%q, %q): %p=%v, %v, %v\n", dbTZ, timezone, tz.Location, tz.Location, tz.offSecs, err)
 	if logger != nil {
-		logger.Log("timezone", dbOSTZ, "tz", tz, "error", err)
+		logger.Debug("calculateTZ", "timezone", dbOSTZ, "tz", tz, "error", err)
 	}
 	if err == nil {
 		tz.Location, tz.offSecs = tzLoc, tzOff
@@ -599,7 +622,7 @@ func (c *conn) initTZ() error {
 	}
 	if err != nil {
 		if logger != nil {
-			logger.Log("msg", "initTZ", "error", err)
+			logger.Error("initTZ", "error", err)
 		}
 		//fmt.Printf("initTZ END key=%q drv=%p timezones=%v err=%v\n", key, c.drv, c.drv.timezones, err)
 		panic(err)
@@ -607,7 +630,7 @@ func (c *conn) initTZ() error {
 
 	c.params.Timezone, c.tzOffSecs, c.tzValid = tz.Location, tz.offSecs, tz.Location != nil
 	if logger != nil {
-		logger.Log("tz", c.params.Timezone, "offSecs", c.tzOffSecs)
+		logger.Debug("initTZ", "tz", c.params.Timezone, "offSecs", c.tzOffSecs)
 	}
 
 	if c.tzValid {
@@ -623,7 +646,7 @@ func (c *conn) initTZ() error {
 //go:generate go run generate_tznames.go -pkg godror -o tznames_generated.go
 var tzNames []string
 
-func calculateTZ(dbTZ, dbOSTZ string, noTZCheck bool) (*time.Location, int, error) {
+func calculateTZ(dbTZ, dbOSTZ string, noTZCheck bool, logger *slog.Logger) (*time.Location, int, error) {
 	if dbTZ == "" && dbOSTZ != "" {
 		dbTZ = dbOSTZ
 	} else if dbTZ != "" && dbOSTZ == "" {
@@ -667,9 +690,8 @@ func calculateTZ(dbTZ, dbOSTZ string, noTZCheck bool) (*time.Location, int, erro
 	if (dbTZ == "+00:00" || dbTZ == "UTC") && (dbOSTZ == "+00:00" || dbOSTZ == "UTC") {
 		return time.UTC, 0, nil
 	}
-	logger := getLogger()
 	if logger != nil {
-		logger.Log("dbTZ", dbTZ, "dbOSTZ", dbOSTZ)
+		logger.Debug("calculateTZ", "dbTZ", dbTZ, "dbOSTZ", dbOSTZ)
 	}
 
 	var tz *time.Location
@@ -695,7 +717,7 @@ func calculateTZ(dbTZ, dbOSTZ string, noTZCheck bool) (*time.Location, int, erro
 			return tz, off, nil
 		}
 		if logger != nil {
-			logger.Log("LoadLocation", dbTZ, "error", err)
+			logger.Error("LoadLocation", dbTZ, "error", err)
 		}
 	}
 	// If not, use the numbers.
@@ -734,13 +756,13 @@ func maybeBadConn(err error, c *conn) error {
 		return nil
 	}
 	cl := func() {}
-	logger := getLogger()
+	logger := getLogger(context.TODO())
 	if c != nil {
 		cl = func() {
 			if logger != nil {
-				logger.Log("msg", "maybeBadConn close", "conn", c, "error", err)
+				logger.Error("maybeBadConn close", "conn", c, "error", err)
 			}
-			_ = c.closeNotLocking()
+			_ = c.closeNotLocking(true)
 		}
 	}
 	if errors.Is(err, driver.ErrBadConn) {
@@ -748,7 +770,7 @@ func maybeBadConn(err error, c *conn) error {
 		return driver.ErrBadConn
 	}
 	if logger != nil {
-		logger.Log("msg", "maybeBadConn", "err", err, "errS", fmt.Sprintf("%q", err.Error()), "errT", err == nil, "errV", fmt.Sprintf("%#v", err))
+		logger.Error("maybeBadConn", "error", err, "errS", fmt.Sprintf("%q", err.Error()), "errT", err == nil, "errV", fmt.Sprintf("%#v", err))
 	}
 	if IsBadConn(err) {
 		cl()
@@ -1090,7 +1112,7 @@ func (c *conn) ResetSession(ctx context.Context) error {
 			P.ConnParams.ConnClass = cc.ConnParams.ConnClass
 		}
 	}
-	logger := ctxGetLog(ctx)
+	logger := c.getLogger(ctx)
 	if !paramsFromCtx {
 		if ctxValue := ctx.Value(paramsCtxKey{}); ctxValue != nil {
 			if P, paramsFromCtx = ctxValue.(commonAndConnParams); paramsFromCtx {
@@ -1099,26 +1121,29 @@ func (c *conn) ResetSession(ctx context.Context) error {
 					P.ConnectString = params.ConnectString
 				}
 				if logger != nil {
-					logger.Log("msg", "paramsFromContext", "params", P)
+					logger.Info("paramsFromContext", "params", P)
 				}
 			}
 		}
 	}
 	if logger != nil {
-		logger.Log("msg", "ResetSession re-acquire session", "pool", pool.key)
+		logger.Info("ResetSession re-acquire session", "pool", pool.key)
 	}
 	c.mu.Lock()
 	// Close and then reacquire a fresh dpiConn
 	if c.dpiConn != nil {
 		// Just release
-		_ = c.closeNotLocking()
+		_ = c.closeNotLocking(false)
 	}
-	dpiConn, isNew, err := c.drv.acquireConn(pool, P)
+	dpiConn, isNew, cleanup, err := c.drv.acquireConn(pool, P)
 	c.mu.Unlock()
 	if err != nil {
 		return fmt.Errorf("%v: %w", err, driver.ErrBadConn)
 	}
 	c.dpiConn = dpiConn
+	if cleanup != nil {
+		runtime.SetFinalizer(&c, func(*conn) { cleanup() })
+	}
 
 	return c.init(ctx, isNew, P.OnInit)
 }
@@ -1141,9 +1166,9 @@ func (c *conn) IsValid() bool {
 	if dpiConnOK {
 		dpiConnOK = c.isHealthy()
 	}
-	logger := getLogger()
+	logger := getLogger(context.TODO())
 	if logger != nil {
-		logger.Log("msg", "IsValid", "connOK", dpiConnOK, "released", released, "pooled", pooled, "tzOK", tzOK)
+		logger.Debug("IsValid", "connOK", dpiConnOK, "released", released, "pooled", pooled, "tzOK", tzOK)
 	}
 	if c.params.IsPrelim {
 		return dpiConnOK
@@ -1164,7 +1189,7 @@ func (c *conn) IsValid() bool {
 	// See https://github.com/godror/godror/issues/57 for example.
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	_ = c.closeNotLocking()
+	_ = c.closeNotLocking(false)
 	c.released = true
 	return true
 }
@@ -1186,4 +1211,16 @@ func (c *conn) String() string {
 	currentTT, _ := c.currentTT.Load().(TraceTag)
 	return fmt.Sprintf("%s&%s&serverVersion=%s&tzOffSecs=%d",
 		currentTT, c.params, c.Server.String(), c.tzOffSecs)
+}
+
+func (c *conn) getLogger(ctx context.Context) *slog.Logger {
+	if ctx != nil {
+		if lgr := getLogger(ctx); lgr != nil {
+			return lgr
+		}
+	}
+	if c != nil {
+		return c.params.Logger
+	}
+	return nil
 }

@@ -11,6 +11,7 @@ package godror
 import "C"
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -19,6 +20,8 @@ import (
 	"sync"
 	"unicode/utf8"
 	"unsafe"
+
+	"github.com/godror/godror/slog"
 )
 
 // Lob is for reading/writing a LOB.
@@ -85,13 +88,13 @@ func (lob *Lob) ReadAt(p []byte, off int64) (int, error) {
 //
 // The src value will be of one of the following types:
 //
-//    int64
-//    float64
-//    bool
-//    []byte
-//    string
-//    time.Time
-//    nil - for NULL values
+//	int64
+//	float64
+//	bool
+//	[]byte
+//	string
+//	time.Time
+//	nil - for NULL values
 //
 // An error should be returned if the value cannot be stored
 // without loss of information.
@@ -162,10 +165,11 @@ func (dlr *dpiLobReader) ChunkSize() int {
 func (dlr *dpiLobReader) Read(p []byte) (int, error) {
 	dlr.mu.Lock()
 	defer dlr.mu.Unlock()
-	logger := getLogger()
-	if logger != nil {
-		logger.Log("msg", "Read", "bufR", dlr.bufR, "bufW", dlr.bufW, "buf", cap(dlr.buf))
+	logger := getLogger(context.TODO())
+	if logger != nil && logger.Enabled(context.TODO(), slog.LevelDebug) {
+		logger.Debug("Read", "bufR", dlr.bufR, "bufW", dlr.bufW, "buf", cap(dlr.buf))
 	}
+
 	if dlr.buf == nil {
 		if dlr.chunkSize == 0 {
 			if err := dlr.checkExec(func() C.int {
@@ -176,8 +180,8 @@ func (dlr *dpiLobReader) Read(p []byte) (int, error) {
 		}
 		// If the dest buffer is big enough, avoid copying.
 		if ulen := C.uint64_t(len(p)); ulen >= C.uint64_t(dlr.chunkSize) || dlr.sizePlusOne != 0 && ulen+1 >= dlr.sizePlusOne {
-			if logger != nil {
-				logger.Log("msg", "direct read", "p", len(p), "chunkSize", dlr.chunkSize)
+			if logger != nil && logger.Enabled(context.TODO(), slog.LevelDebug) {
+				logger.Debug("direct read", "p", len(p), "chunkSize", dlr.chunkSize)
 			}
 			return dlr.read(p)
 		}
@@ -201,8 +205,8 @@ func (dlr *dpiLobReader) Read(p []byte) (int, error) {
 	// We only read into dlr.buf when it's empty, dlr.bufR == dlr.bufW == 0
 	// nosemgrep: trailofbits.go.questionable-assignment.questionable-assignment
 	dlr.bufW, err = dlr.read(dlr.buf)
-	if logger != nil {
-		logger.Log("msg", "dlr.read", "bufR", dlr.bufR, "bufW", dlr.bufW, "chunkSize", dlr.chunkSize, "error", err)
+	if logger != nil && logger.Enabled(context.TODO(), slog.LevelDebug) {
+		logger.Debug("dlr.read", "bufR", dlr.bufR, "bufW", dlr.bufW, "chunkSize", dlr.chunkSize, "error", err)
 	}
 	dlr.bufR = copy(p, dlr.buf[:dlr.bufW])
 	if err == io.EOF && dlr.bufW != dlr.bufR {
@@ -249,9 +253,9 @@ func (dlr *dpiLobReader) read(p []byte) (int, error) {
 	if dlr == nil {
 		return 0, errors.New("read on nil dpiLobReader")
 	}
-	logger := getLogger()
-	if logger != nil {
-		logger.Log("msg", "LOB Read", "dlr", fmt.Sprintf("%p", dlr), "offset", dlr.offset, "size", dlr.sizePlusOne, "finished", dlr.finished, "clob", dlr.IsClob)
+	logger := getLogger(context.TODO())
+	if logger != nil && logger.Enabled(context.TODO(), slog.LevelDebug) {
+		logger.Debug("LOB Read", "dlr", fmt.Sprintf("%p", dlr), "offset", dlr.offset, "size", dlr.sizePlusOne, "finished", dlr.finished, "clob", dlr.IsClob)
 	}
 	if dlr.finished || dlr.dpiLob == nil {
 		return 0, io.EOF
@@ -287,12 +291,12 @@ func (dlr *dpiLobReader) read(p []byte) (int, error) {
 		amount /= 4 // dpiLob_readBytes' amount is the number of CHARACTERS for CLOBs.
 	}
 	// fmt.Printf("%p.Read offset=%d sizePlusOne=%d n=%d\n", dlr.dpiLob, dlr.offset, dlr.sizePlusOne, n)
-	if logger != nil {
-		logger.Log("msg", "Read", "offset", dlr.offset, "sizePlusOne", dlr.sizePlusOne, "n", n, "amount", amount)
+	if logger != nil && logger.Enabled(context.TODO(), slog.LevelDebug) {
+		logger.Debug("Read", "offset", dlr.offset, "sizePlusOne", dlr.sizePlusOne, "n", n, "amount", amount)
 	}
 	if !dlr.IsClob && dlr.offset+1 >= dlr.sizePlusOne {
-		if logger != nil {
-			logger.Log("msg", "LOB reached end", "offset", dlr.offset, "size", dlr.sizePlusOne)
+		if logger != nil && logger.Enabled(context.TODO(), slog.LevelDebug) {
+			logger.Debug("LOB reached end", "offset", dlr.offset, "size", dlr.sizePlusOne)
 		}
 		return 0, io.EOF
 	}
@@ -300,13 +304,10 @@ func (dlr *dpiLobReader) read(p []byte) (int, error) {
 		return C.dpiLob_readBytes(dlr.dpiLob, dlr.offset+1, amount, (*C.char)(unsafe.Pointer(&p[0])), &n)
 	}); err != nil {
 		if logger != nil {
-			logger.Log("msg", "readBytes", "error", err)
+			logger.Error("readBytes", "error", err)
 		}
 		C.dpiLob_close(dlr.dpiLob)
 		dlr.dpiLob = nil
-		if logger != nil {
-			logger.Log("msg", "LOB read", "error", err)
-		}
 		var codeErr interface{ Code() int }
 		if dlr.finished = errors.As(err, &codeErr) && codeErr.Code() == 1403; dlr.finished {
 			dlr.offset += n
@@ -314,8 +315,8 @@ func (dlr *dpiLobReader) read(p []byte) (int, error) {
 		}
 		return int(n), fmt.Errorf("dpiLob_readbytes(lob=%p offset=%d n=%d): %w", dlr.dpiLob, dlr.offset, len(p), err)
 	}
-	if logger != nil {
-		logger.Log("msg", "read", "n", n)
+	if logger != nil && logger.Enabled(context.TODO(), slog.LevelDebug) {
+		logger.Debug("read", "n", n)
 	}
 	if dlr.IsClob {
 		dlr.offset += C.uint64_t(utf8.RuneCount(p[:n]))
@@ -329,8 +330,8 @@ func (dlr *dpiLobReader) read(p []byte) (int, error) {
 		dlr.finished = true
 		err = io.EOF
 	}
-	if logger != nil {
-		logger.Log("msg", "LOB", "n", n, "offset", dlr.offset, "size", dlr.sizePlusOne, "finished", dlr.finished, "clob", dlr.IsClob, "error", err)
+	if logger != nil && logger.Enabled(context.TODO(), slog.LevelDebug) {
+		logger.Debug("LOB", "n", n, "offset", dlr.offset, "size", dlr.sizePlusOne, "finished", dlr.finished, "clob", dlr.IsClob, "error", err)
 	}
 	return int(n), err
 }

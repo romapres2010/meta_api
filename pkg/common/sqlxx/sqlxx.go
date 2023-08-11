@@ -10,7 +10,7 @@ import (
 
     "github.com/jmoiron/sqlx"
 
-    //_ "github.com/godror/godror"
+    _ "github.com/godror/godror"
     _ "github.com/jackc/pgx/stdlib"
     _ "github.com/lib/pq"
     _ "github.com/sijms/go-ora/v2"
