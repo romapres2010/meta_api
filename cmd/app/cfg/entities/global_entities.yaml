@@ -36,6 +36,10 @@ definition:
         source: File
         format: json
         source_file: "6 - assert v.2.json"
+    -   name:   AssetOracle
+        source: File
+        format: json
+        source_file: "6 - AssertOracle v.2.json"
     -   name:   Positions
         source: File
         format: json
