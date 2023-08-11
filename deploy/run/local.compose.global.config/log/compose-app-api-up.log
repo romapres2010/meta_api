@@ -1,0 +1,286 @@
+Env file: /g/Projects/go/meta_api/deploy/run/local.compose.global.config/.env
+Current directory:
+/g/Projects/go/meta_api/deploy/run
+Go to working directory:
+/g/Projects/go/meta_api /g/Projects/go/meta_api/deploy/run
+Create folder for bind_mounts
+Run compose
+#1 [app-api internal] load build definition from app-api.Dockerfile
+#1 transferring dockerfile: 1.81kB done
+#1 DONE 0.0s
+
+#2 [app-api internal] load .dockerignore
+#2 transferring context: 182B done
+#2 DONE 0.0s
+
+#3 [app-api internal] load metadata for docker.io/library/golang:1.19-buster
+#3 ...
+
+#4 [app-api internal] load metadata for gcr.io/distroless/base-debian10:latest
+#4 DONE 0.5s
+
+#3 [app-api internal] load metadata for docker.io/library/golang:1.19-buster
+#3 DONE 0.7s
+
+#5 [app-api build  1/11] FROM docker.io/library/golang:1.19-buster@sha256:46bab7f043402231a9ed12ef2a4b0a9d090e3abc005297de920160a76bc71da3
+#5 DONE 0.0s
+
+#6 [app-api stage-1 1/3] FROM gcr.io/distroless/base-debian10@sha256:101798a3b76599762d3528635113f0466dc9655ecba82e8e33d410e2bf5cd319
+#6 DONE 0.0s
+
+#7 [app-api build  2/11] WORKDIR /app
+#7 CACHED
+
+#8 [app-api internal] load build context
+#8 transferring context: 187.76kB 0.2s done
+#8 DONE 0.2s
+
+#9 [app-api build  3/11] RUN mkdir ./run && mkdir ./run/defcfg && mkdir ./run/log && mkdir ./run/cfg
+#9 DONE 0.4s
+
+#10 [app-api build  4/11] COPY ./go.mod ./go.mod
+#10 DONE 0.0s
+
+#11 [app-api build  5/11] COPY ./go.sum ./go.sum
+#11 DONE 0.0s
+
+#12 [app-api build  6/11] COPY ./pkg ./pkg
+#12 DONE 0.1s
+
+#13 [app-api build  7/11] COPY ./cmd/app/main.go ./cmd/app/main.go
+#13 DONE 0.0s
+
+#14 [app-api build  8/11] COPY ./vendor ./vendor
+#14 DONE 0.4s
+
+#15 [app-api build  9/11] COPY ./deploy/config/. ./run/defcfg/
+#15 DONE 0.0s
+
+#16 [app-api build 10/11] RUN go build -v -mod vendor -ldflags "-X main.commit=5ef70bc -X main.buildTime=2023-08-11_12:32:37 -X main.version=2.1.1" -o ./run/main ./cmd/app/main.go
+#16 0.599 google.golang.org/protobuf/internal/set
+#16 0.600 golang.org/x/text/encoding/internal/identifier
+#16 0.600 google.golang.org/protobuf/internal/flags
+#16 0.601 golang.org/x/text/internal/utf8internal
+#16 0.609 github.com/go-playground/locales/currency
+#16 0.613 golang.org/x/net/html/atom
+#16 0.620 github.com/tidwall/match
+#16 0.621 github.com/lib/pq/oid
+#16 0.652 github.com/jmoiron/sqlx/reflectx
+#16 0.656 github.com/pkg/errors
+#16 0.657 go.uber.org/multierr
+#16 0.660 go.uber.org/zap/internal/pool
+#16 0.669 go.uber.org/zap/internal/color
+#16 0.675 github.com/gorilla/mux
+#16 0.690 go.uber.org/zap/buffer
+#16 0.704 go.uber.org/zap/internal/exit
+#16 0.718 gopkg.in/natefinch/lumberjack.v2
+#16 0.727 github.com/dgrijalva/jwt-go
+#16 0.733 github.com/beorn7/perks/quantile
+#16 0.738 github.com/jmoiron/sqlx
+#16 0.753 go.uber.org/zap/internal/bufferpool
+#16 0.771 go.uber.org/zap/zapcore
+#16 0.818 github.com/cespare/xxhash/v2
+#16 0.858 google.golang.org/protobuf/internal/detrand
+#16 0.919 google.golang.org/protobuf/internal/errors
+#16 0.932 google.golang.org/protobuf/internal/pragma
+#16 0.956 google.golang.org/protobuf/internal/version
+#16 0.959 github.com/prometheus/common/model
+#16 0.964 github.com/prometheus/common/internal/bitbucket.org/ww/goautoneg
+#16 0.996 google.golang.org/protobuf/encoding/protowire
+#16 1.011 github.com/prometheus/procfs/internal/fs
+#16 1.050 google.golang.org/protobuf/reflect/protoreflect
+#16 1.053 github.com/prometheus/procfs/internal/util
+#16 1.078 golang.org/x/sys/unix
+#16 1.200 golang.org/x/text/transform
+#16 1.328 github.com/romapres2010/meta_api/pkg/common/ctx
+#16 1.404 gopkg.in/asn1-ber.v1
+#16 1.417 gopkg.in/yaml.v3
+#16 1.432 golang.org/x/text/encoding
+#16 1.503 go.uber.org/zap/internal
+#16 1.531 google.golang.org/protobuf/internal/descfmt
+#16 1.553 google.golang.org/protobuf/internal/descopts
+#16 1.559 go.uber.org/zap
+#16 1.573 google.golang.org/protobuf/internal/strs
+#16 1.607 google.golang.org/protobuf/internal/encoding/messageset
+#16 1.637 google.golang.org/protobuf/internal/encoding/text
+#16 1.713 google.golang.org/protobuf/internal/genid
+#16 1.733 google.golang.org/protobuf/internal/order
+#16 1.780 google.golang.org/protobuf/reflect/protoregistry
+#16 1.901 google.golang.org/protobuf/runtime/protoiface
+#16 2.037 golang.org/x/text/encoding/internal
+#16 2.081 google.golang.org/protobuf/proto
+#16 2.087 google.golang.org/protobuf/internal/encoding/defval
+#16 2.110 golang.org/x/text/runes
+#16 2.226 golang.org/x/text/encoding/unicode
+#16 2.236 gopkg.in/ldap.v3
+#16 2.291 github.com/romapres2010/meta_api/pkg/common/logger
+#16 2.367 github.com/antonmedv/expr/builtin
+#16 2.394 github.com/prometheus/procfs
+#16 2.434 github.com/antonmedv/expr/file
+#16 2.470 google.golang.org/protobuf/internal/filedesc
+#16 2.494 google.golang.org/protobuf/encoding/prototext
+#16 2.522 github.com/antonmedv/expr/ast
+#16 2.532 github.com/romapres2010/meta_api/pkg/common/error
+#16 2.601 github.com/romapres2010/meta_api/pkg/common/bytespool
+#16 2.658 github.com/romapres2010/meta_api/pkg/common/httplog
+#16 2.659 github.com/romapres2010/meta_api/pkg/common/jwt
+#16 2.717 github.com/romapres2010/meta_api/pkg/common/recover
+#16 2.754 github.com/romapres2010/meta_api/pkg/common/message
+#16 2.772 github.com/antonmedv/expr/vm/runtime
+#16 2.789 gopkg.in/korylprince/go-ad-auth.v2
+#16 2.818 github.com/antonmedv/expr/parser/lexer
+#16 2.933 github.com/google/uuid
+#16 2.961 gopkg.in/guregu/null.v4
+#16 2.992 github.com/antonmedv/expr/parser
+#16 3.094 google.golang.org/protobuf/internal/encoding/tag
+#16 3.143 github.com/go-playground/locales
+#16 3.153 golang.org/x/net/html
+#16 3.160 github.com/gabriel-vasile/mimetype/internal/json
+#16 3.240 github.com/go-playground/locales/en
+#16 3.307 github.com/go-playground/universal-translator
+#16 3.317 google.golang.org/protobuf/internal/impl
+#16 3.464 github.com/leodido/go-urn
+#16 3.596 golang.org/x/crypto/sha3
+#16 3.614 github.com/antonmedv/expr/conf
+#16 3.696 github.com/antonmedv/expr/vm
+#16 3.731 golang.org/x/text/internal/tag
+#16 3.739 github.com/antonmedv/expr/optimizer
+#16 3.764 golang.org/x/text/internal/language
+#16 3.859 github.com/mohae/deepcopy
+#16 3.904 github.com/gabriel-vasile/mimetype/internal/charset
+#16 3.920 github.com/richardlehane/msoleps/types
+#16 3.942 github.com/xuri/efp
+#16 3.979 github.com/gabriel-vasile/mimetype/internal/magic
+#16 4.157 golang.org/x/text/internal/language/compact
+#16 4.167 github.com/xuri/nfp
+#16 4.170 github.com/antonmedv/expr/checker
+#16 4.187 github.com/antonmedv/expr/compiler
+#16 4.304 golang.org/x/text/language
+#16 4.348 github.com/richardlehane/mscfb
+#16 4.473 github.com/antonmedv/expr
+#16 4.584 golang.org/x/crypto/md4
+#16 4.586 github.com/gabriel-vasile/mimetype
+#16 4.615 golang.org/x/crypto/ripemd160
+#16 4.638 golang.org/x/text/encoding/charmap
+#16 4.663 golang.org/x/text/encoding/japanese
+#16 4.686 golang.org/x/text/encoding/korean
+#16 4.740 golang.org/x/text/encoding/simplifiedchinese
+#16 5.056 github.com/go-playground/validator/v10
+#16 5.244 google.golang.org/protobuf/internal/filetype
+#16 5.309 golang.org/x/text/encoding/traditionalchinese
+#16 5.340 golang.org/x/text/internal/catmsg
+#16 5.354 google.golang.org/protobuf/runtime/protoimpl
+#16 5.423 google.golang.org/protobuf/types/known/timestamppb
+#16 5.462 google.golang.org/protobuf/types/descriptorpb
+#16 5.496 golang.org/x/text/internal/stringset
+#16 5.516 github.com/prometheus/client_model/go
+#16 5.522 golang.org/x/text/internal/number
+#16 5.611 golang.org/x/text/internal
+#16 5.683 golang.org/x/text/message/catalog
+#16 5.708 github.com/prometheus/client_golang/prometheus/internal
+#16 5.865 golang.org/x/text/internal/format
+#16 5.928 golang.org/x/text/feature/plural
+#16 5.951 github.com/tidwall/pretty
+#16 5.979 github.com/go-playground/validator/v10/translations/en
+#16 6.015 github.com/ugorji/go/codec
+#16 6.054 google.golang.org/protobuf/reflect/protodesc
+#16 6.065 golang.org/x/text/message
+#16 6.113 github.com/tidwall/gjson
+#16 6.117 golang.org/x/text/encoding/htmlindex
+#16 6.130 github.com/dgraph-io/ristretto/z/simd
+#16 6.183 golang.org/x/net/html/charset
+#16 6.199 github.com/dustin/go-humanize
+#16 6.310 github.com/golang/glog/internal/stackdump
+#16 6.383 github.com/golang/glog/internal/logsink
+#16 6.397 github.com/xuri/excelize/v2
+#16 6.427 github.com/go-logfmt/logfmt
+#16 6.485 github.com/golang/glog
+#16 6.514 github.com/go-logr/logr
+#16 6.516 github.com/golang/protobuf/proto
+#16 6.589 github.com/godror/knownpb/internal
+#16 6.602 github.com/godror/godror/dsn
+#16 6.636 github.com/godror/knownpb/timestamppb
+#16 6.729 github.com/dgraph-io/ristretto/z
+#16 6.799 github.com/jackc/pgx/internal/sanitize
+#16 6.879 github.com/godror/godror
+#16 6.970 github.com/jackc/pgx/pgio
+#16 7.023 github.com/matttproud/golang_protobuf_extensions/pbutil
+#16 7.048 github.com/jackc/pgx/chunkreader
+#16 7.091 github.com/jackc/pgx/pgproto3
+#16 7.094 github.com/prometheus/common/expfmt
+#16 7.369 github.com/dgraph-io/ristretto
+#16 7.502 github.com/jackc/pgx/pgtype
+#16 7.570 github.com/prometheus/client_golang/prometheus
+#16 7.735 golang.org/x/crypto/pbkdf2
+#16 7.761 golang.org/x/text/unicode/norm
+#16 8.682 golang.org/x/text/cases
+#16 9.032 github.com/povilasv/prommod
+#16 9.258 github.com/prometheus/client_golang/prometheus/collectors
+#16 9.298 github.com/prometheus/client_golang/prometheus/promauto
+#16 9.484 github.com/prometheus/client_golang/prometheus/promhttp
+#16 9.500 github.com/romapres2010/meta_api/pkg/common/metrics
+#16 9.724 golang.org/x/text/unicode/bidi
+#16 9.734 github.com/romapres2010/meta_api/pkg/common/httpservice
+#16 10.12 github.com/romapres2010/meta_api/pkg/common/workerpool
+#16 10.15 github.com/romapres2010/meta_api/pkg/common/meta
+#16 10.15 golang.org/x/text/secure/bidirule
+#16 10.28 golang.org/x/text/width
+#16 10.29 github.com/romapres2010/meta_api/pkg/common/workerpoolservice
+#16 10.30 github.com/romapres2010/meta_api/pkg/common/httpserver
+#16 10.42 github.com/lib/pq/scram
+#16 10.49 golang.org/x/text/secure/precis
+#16 10.54 github.com/lib/pq
+#16 10.54 github.com/sijms/go-ora/v2/network/security/md4
+#16 10.63 github.com/sijms/go-ora/v2/advanced_nego/ntlmssp
+#16 10.88 github.com/sijms/go-ora/v2/converters
+#16 11.24 github.com/jackc/pgx
+#16 11.31 github.com/romapres2010/meta_api/pkg/common/validator
+#16 11.44 github.com/romapres2010/meta_api/pkg/meta_api/cacheservice
+#16 11.50 github.com/romapres2010/meta_api/pkg/meta_api/storageservice
+#16 11.58 github.com/romapres2010/meta_api/pkg/meta_api/cacheristretto
+#16 11.62 github.com/sijms/go-ora/v2/network/security
+#16 11.73 github.com/sijms/go-ora/v2/trace
+#16 11.74 github.com/romapres2010/meta_api/pkg/common/version
+#16 11.77 github.com/russross/blackfriday/v2
+#16 12.26 github.com/romapres2010/meta_api/pkg/common/xlsx
+#16 12.28 github.com/jackc/pgx/stdlib
+#16 12.41 github.com/cpuguy83/go-md2man/v2/md2man
+#16 12.47 github.com/romapres2010/meta_api/pkg/meta_api/apiservice
+#16 12.48 github.com/urfave/cli
+#16 13.10 github.com/romapres2010/meta_api/pkg/app/httphandler
+#16 15.17 github.com/sijms/go-ora/v2/network
+#16 15.35 github.com/sijms/go-ora/v2/advanced_nego
+#16 15.46 github.com/sijms/go-ora/v2
+#16 33.02 github.com/romapres2010/meta_api/pkg/common/sqlxx
+#16 33.19 github.com/romapres2010/meta_api/pkg/meta_api/storagedb
+#16 33.28 github.com/romapres2010/meta_api/pkg/app/config
+#16 33.32 github.com/romapres2010/meta_api/pkg/app/daemon
+#16 33.39 command-line-arguments
+#16 DONE 36.4s
+
+#17 [app-api build 11/11] RUN echo "Based on commit: 5ef70bc" && echo "Build Time: 2023-08-11_12:32:37" && echo "Version: 2.1.1"
+#17 0.477 Based on commit: 5ef70bc
+#17 0.477 Build Time: 2023-08-11_12:32:37
+#17 0.477 Version: 2.1.1
+#17 DONE 0.5s
+
+#18 [app-api stage-1 2/3] WORKDIR /app
+#18 CACHED
+
+#19 [app-api stage-1 3/3] COPY --from=build /app/run/. .
+#19 DONE 0.1s
+
+#20 [app-api] exporting to image
+#20 exporting layers
+#20 exporting layers 0.3s done
+#20 writing image sha256:67fc949962a03502e381a11c8381d42d865382904877b335cb5a34ee1b83223b done
+#20 naming to docker.io/library/compose-app-api done
+#20 naming to docker.io/romapres2010/app-api:2.1.1 done
+#20 DONE 0.3s
+time="2023-08-11T12:33:18+03:00" level=warning msg="Found orphan containers ([utce-liquibase utce-db utce-api]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+ Container app-api  Recreate
+ Container app-api  Recreated
+ Container app-api  Starting
+ Container app-api  Started
+Go to current directory:
+/g/Projects/go/meta_api/deploy/run

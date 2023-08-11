@@ -26,6 +26,7 @@ services:
     environment:
       - TZ="Europe/Moscow"
       - APP_CONFIG_FILE=${APP_CONFIG_FILE:-/app/defcfg/app.global.yaml}
+      - APP_META_ENTITY_CONFIG_FILE=${APP_META_ENTITY_CONFIG_FILE:-/app/defcfg/entities/global_entities.yaml}
       - APP_HTTP_LISTEN_SPEC=${APP_HTTP_LISTEN_SPEC:-0.0.0.0:8080}
       - APP_LOG_LEVEL=${APP_LOG_LEVEL:-ERROR}
       - APP_LOG_FILE=${APP_LOG_FILE:-/app/log/app.log}
@@ -41,7 +42,7 @@ services:
       restart_policy:
         condition: on-failure
     healthcheck:
-      test: ["curl -f 0.0.0.0:8080/app/system/health"]
+      test: ["CMD-SHELL", "curl -f 0.0.0.0:8080/app/system/health"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -101,6 +102,36 @@ services:
       test: ["CMD-SHELL", "pg_isready"]
       interval: 10s
       timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  app-oracle:
+#     image: oracle/database:21.3.0-ee
+    image: container-registry.oracle.com/database/free:23.2.0.0 # https://container-registry.oracle.com/ords/f?p=113:4:113834260532593:::4:P4_REPOSITORY,AI_REPOSITORY,AI_REPOSITORY_NAME,P4_REPOSITORY_NAME,P4_EULA_ID,P4_BUSINESS_AREA_ID:1863,1863,Oracle%20Database%20Free,Oracle%20Database%20Free,1,0&cs=3CRO1zI7pUdHPQd4WYttTsrcezW5Ipcmm2RS-gYyz8904FUDOJNXjpnFOAsN3Ne5sBRhzqpQGUp7gmQZp01Gzwg
+#    image: container-registry.oracle.com/database/enterprise:21.3.0
+#    image: oracleinanutshell/oracle-xe-11g:latest
+    # https://collabnix.com/how-to-run-oracle-database-in-a-docker-container-using-docker-compose/
+    container_name: app-oracle
+    hostname: app-oracle-host
+    environment:
+      # https://github.com/oracle/docker-images/blob/main/OracleDatabase/SingleInstance/README.md
+      - ORACLE_SID:ORCLCDB  # The Oracle Database SID that should be used (default: ORCLCDB)
+      - ORACLE_PDB:ORCLPDB1 # The Oracle Database PDB name that should be used (default: ORCLPDB1)
+      - ORACLE_PWD:Oracle_123 # The Oracle Database SYS, SYSTEM and PDB_ADMIN password (default: auto generated)
+      - ORACLE_CHARACTERSET:AL32UTF8 # The character set to use when creating the database (default: AL32UTF8)
+      - ENABLE_ARCHIVELOG:false
+    networks:
+      - app-net
+    ports:
+      - 1521:1521
+      - 5500:5500
+    volumes:
+      - "./../../../app_volumes/oracle:/opt/oracle/oradata:rw"
+    healthcheck:
+      test: ["CMD", "sqlplus", "-L", "sys/Oracle_123@//localhost:1521/FREE as sysdba", "@healthcheck.sql"]
+      interval: 30s
+      timeout: 10s
       retries: 5
       start_period: 10s
     restart: unless-stopped

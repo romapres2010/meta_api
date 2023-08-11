@@ -1,15 +1,19 @@
 package sqlxx
 
 import (
-    "database/sql"
     "fmt"
     "reflect"
-    "sync/atomic"
     "time"
 
-    _ "github.com/jackc/pgx/stdlib"
+    "database/sql"
+    "sync/atomic"
+
     "github.com/jmoiron/sqlx"
+
+    //_ "github.com/godror/godror"
+    _ "github.com/jackc/pgx/stdlib"
     _ "github.com/lib/pq"
+    _ "github.com/sijms/go-ora/v2"
 
     _err "github.com/romapres2010/meta_api/pkg/common/error"
     _log "github.com/romapres2010/meta_api/pkg/common/logger"
@@ -74,7 +78,15 @@ func New(cfg *Config, sqlStms SQLStms) (db *DB, myerr error) {
     } // входные проверки
 
     // Сформировать строку подключения
-    cfg.ConnectString = fmt.Sprintf("host=%s port=%s dbname=%s sslmode=%s user=%s password=%s ", cfg.Host, cfg.Port, cfg.Dbname, cfg.SslMode, cfg.User, cfg.Pass)
+    if cfg.DriverName == "postgres" || cfg.DriverName == "pgx" {
+        cfg.ConnectString = fmt.Sprintf("host=%s port=%s dbname=%s sslmode=%s user=%s password=%s ", cfg.Host, cfg.Port, cfg.Dbname, cfg.SslMode, cfg.User, cfg.Pass)
+    } else if cfg.DriverName == "godror" {
+        cfg.ConnectString = fmt.Sprintf("oracle://%s:%s@%s:%s/%s ", cfg.User, cfg.Pass, cfg.Host, cfg.Port, cfg.Dbname)
+    } else if cfg.DriverName == "oracle" {
+        cfg.ConnectString = fmt.Sprintf("oracle://%s:%s@%s:%s/%s ", cfg.User, cfg.Pass, cfg.Host, cfg.Port, cfg.Dbname)
+    } else {
+        return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if cfg.DriverName == 'postgres' || cfg.DriverName == 'pgx' || cfg.DriverName == 'godror' || cfg.DriverName == 'oracle' {}").PrintfError()
+    }
 
     // Создаем новый сервис
     db = &DB{
@@ -92,7 +104,7 @@ func New(cfg *Config, sqlStms SQLStms) (db *DB, myerr error) {
 
     sqlxDb, err := sqlx.Connect(cfg.DriverName, cfg.ConnectString)
     if err != nil {
-        return nil, _err.WithCauseTyped(_err.ERR_DB_CONNECTION_ERROR, _err.ERR_UNDEFINED_ID, err, cfg.Host, cfg.Port, cfg.Dbname, cfg.SslMode, cfg.User).PrintfError()
+        return nil, _err.WithCauseTyped(_err.ERR_DB_CONNECTION_ERROR, _err.ERR_UNDEFINED_ID, err, cfg.DriverName, cfg.Host, cfg.Port, cfg.Dbname, cfg.SslMode, cfg.User).PrintfError()
     }
     db.DB = sqlxDb
 

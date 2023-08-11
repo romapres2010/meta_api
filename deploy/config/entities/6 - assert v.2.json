@@ -11,7 +11,8 @@
     "db_storage": {
         "schema_name": "msutoir",
         "table_name": "asset",
-        "direct_sql_where": "deleted_date is null"
+        "direct_sql_where": "deleted_date is null",
+        "direct_sql_from": "select , , , from left join on name=$Name"
     },
     "tag": {
         "json": "asset",
@@ -22,6 +23,18 @@
         "update_restrict": true,
         "delete_restrict": true
     },
+    "expressions": [
+        {
+            "status": "ENABLED",
+            "name": "Filter Child Assert",
+            "type": "Filter",
+            "action": "POST_GET",
+            "code": "filter(Children, {.Code in ['ФТ', 'ФП']})",
+            "fields": [
+                "Children"
+            ]
+        }
+    ],
     "references": [
         {
             "status": "ENABLED",
@@ -178,7 +191,19 @@
                 "xml": "child_asset>asset",
                 "xls": "Объект контроля - потомок (заголовок)",
                 "xls_sheet": "Потомок (лист)"
-            }
+            },
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Filter Child Assert",
+                    "type": "Filter",
+                    "action": "POST_GET",
+                    "code": "filter(Children, {.Code in ['ФТ', 'ИТД']})",
+                    "fields": [
+                        "Children"
+                    ]
+                }
+            ]
         }
     ],
     "fields": [
@@ -202,7 +227,20 @@
                 "xml": "asset_class_id",
                 "xls": "-"
             },
-            "modify": {}
+            "modify": {},
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'AssetClassId' from association 'AssetClass'",
+                    "type": "Calculate",
+                    "action": "PRE_PUT",
+                        "code": "AssetClassId != nil ? AssetClassId : (AssetClass?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "AssetClassId",
+                        "AssetClass"
+                    ]
+                }
+            ]
         },
         {
             "status": "ENABLED",

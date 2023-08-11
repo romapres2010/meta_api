@@ -114,7 +114,7 @@ var globalTypedErrorMessages = map[string]ErrorMessage{
     ERR_YAML_MARSHAL_ERROR:                   {ERR_YAML_MARSHAL_ERROR, "Error marshal YAML: value=[%s]"},
     ERR_YAML_UNMARSHAL_ERROR:                 {ERR_YAML_UNMARSHAL_ERROR, "Error unmarshal YAML: value=[%s]"},
     ERR_HTTP_LISTENER_CREATE_ERROR:           {ERR_HTTP_LISTENER_CREATE_ERROR, "Failed to create new TCP listener: ['network=['tcp']', 'address=[%s]']"},
-    ERR_DB_CONNECTION_ERROR:                  {ERR_DB_CONNECTION_ERROR, "Failed to connect DB server: ['host=[%s]', 'port=[%s]', 'dbname=[%s]', 'sslmode=[%s]', 'user=[%s]']"},
+    ERR_DB_CONNECTION_ERROR:                  {ERR_DB_CONNECTION_ERROR, "Failed to connect DB server: ['driver=[%s]', 'host=[%s]', 'port=[%s]', 'dbname=[%s]', 'sslmode=[%s]', 'user=[%s]']"},
     ERR_DB_CLOSE_ERROR:                       {ERR_DB_CLOSE_ERROR, "Failed to close DB server: ['host=[%s]', 'port=[%s]', 'dbname=[%s]', 'sslmode=[%s]', 'user=[%s]']"},
     ERR_DB_TX_NOT_DEFINED_ERROR:              {ERR_DB_TX_NOT_DEFINED_ERROR, "Transaction was not defined"},
     ERR_DB_SQL_STM_NOT_DEFINED_ERROR:         {ERR_DB_SQL_STM_NOT_DEFINED_ERROR, "SQL statement was not defined: ['sql=[%s]']"},

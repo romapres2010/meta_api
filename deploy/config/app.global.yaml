@@ -251,19 +251,44 @@ api_db_storage:
             conn_max_lifetime: 1000ms   # время жизни подключения в миллисекундах
             max_open_conns: 16          # максимальное количество открытых подключений
             max_idle_conns: 8           # максимальное количество простаивающих подключений
-            driver_name: pgx            # имя драйвера "postgres" | "pgx" | "godror"
-        Msutoir:
-            name: Msutoir               # имя подключения
-            host: srvk01.borlas.ru      # host БД
-            port: "5432"                # порт листенера БД
-            dbname: msutoir 	        # имя БД
+            driver_name: pgx            # имя драйвера "postgres" | "pgx" | "godror" | "oracle"
+        ComposeOracle:
+            name: ComposeOracle         # имя подключения
+#            host: app-oracle-host             # host БД
+            host: localhost             # host БД
+            port: "1521"                # порт листенера БД
+            dbname: FREE     	        # имя БД
             ssl_mode: disable           # режим SSL
-            user: msutoir               # пользователь для подключения к БД
-            pass: msutoir               # пароль пользователя
+            user: system                # пользователь для подключения к БД
+            pass: Oracle_123            # пароль пользователя
             conn_max_lifetime: 1000ms   # время жизни подключения в миллисекундах
             max_open_conns: 16          # максимальное количество открытых подключений
             max_idle_conns: 8           # максимальное количество простаивающих подключений
-            driver_name: pgx            # имя драйвера "postgres" | "pgx" | "godror"
+            driver_name: oracle         # имя драйвера "postgres" | "pgx" | "godror" | "oracle"
+        Msutoir:
+            name: Msutoir               # имя подключения
+            host: localhost             # host БД
+            port: "5432"                # порт листенера БД
+            dbname: msutoir 	        # имя БД
+            ssl_mode: disable           # режим SSL
+            user: postgres              # пользователь для подключения к БД
+            pass: postgres              # пароль пользователя
+            conn_max_lifetime: 1000ms   # время жизни подключения в миллисекундах
+            max_open_conns: 16          # максимальное количество открытых подключений
+            max_idle_conns: 8           # максимальное количество простаивающих подключений
+            driver_name: pgx            # имя драйвера "postgres" | "pgx" | "godror" | "oracle"
+#        Msutoir:
+#            name: Msutoir               # имя подключения
+#            host: srvk01.borlas.ru      # host БД
+#            port: "5432"                # порт листенера БД
+#            dbname: msutoir 	        # имя БД
+#            ssl_mode: disable           # режим SSL
+#            user: msutoir               # пользователь для подключения к БД
+#            pass: msutoir               # пароль пользователя
+#            conn_max_lifetime: 1000ms   # время жизни подключения в миллисекундах
+#            max_open_conns: 16          # максимальное количество открытых подключений
+#            max_idle_conns: 8           # максимальное количество простаивающих подключений
+#            driver_name: pgx            # имя драйвера "postgres" | "pgx" | "godror"
 
 api_cache:
     num_counters: 10000000      # number of keys to track frequency of (10M)
@@ -273,7 +298,7 @@ api_cache:
     ignore_internal_cost: false # cost of internally storing the value should be ignored
 
 api_service:
-    entity_config_file: /app/defcfg/meta/global_entities.yaml  # глобальное имя файл с описанием meta, каждая сущность россыпью в каталоге
+    entity_config_file: /app/defcfg/entities/global_entities.yaml  # глобальное имя файл с описанием meta, каждая сущность россыпью в каталоге
     populate_cache_on_start: false                   # наполнить cache при старте из БД
     query_option:
 #        delimiter: "[]"                          # [] разделить для определения спец параметров
