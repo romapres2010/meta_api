@@ -58,14 +58,15 @@ func (entity *Entity) CopyStruct(fromStruct *Object, toStruct *Object, outFields
 			//_log.Debug("Structs was different. Need to copy")
 			if len(outFields) == 0 {
 				// структуры не совпадают делаем копирование по совпадению полей и их типов
-				for i := 0; i < toRow.NumField(); i++ {
+				toRowNumField := toRow.NumField()
+				for i := 0; i < toRowNumField; i++ {
 					toField := toRow.Field(i)
 					toFieldName := toRowType.Field(i).Name
 					fromField := fromRow.FieldByName(toFieldName)
 					if fromField.IsValid() {
 						// Если типы можно присваивать
 						//if reflect.TypeOf(toField.Interface()) == reflect.TypeOf(fromField.Interface()) { // Если типы точно совпадают
-						if reflect.TypeOf(fromField.Interface()).AssignableTo(reflect.TypeOf(toField.Interface())) {
+						if reflect.TypeOf(fromField).AssignableTo(reflect.TypeOf(toField)) {
 							toField.Set(fromField)
 						} else {
 							return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s', field '%s' - deep struct copy error: Incompatible Struct fields type, inFieldType='%s', outFieldType='%s'", entity.Name, toFieldName, reflect.TypeOf(fromField.Interface()).String(), reflect.TypeOf(toField.Interface()).String())).PrintfError()
