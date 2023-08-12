@@ -137,19 +137,48 @@ func (s *Service) processGetAssociation(ctx context.Context, requestID uint64, r
 			if exists && associationRow != nil {
 				// приведем структуру к тиму указателя на произвольный интерфейс
 				//rowRefPtrValue := reflect.ValueOf(&associationRow.Value)
-				rowRefPtrValue := reflect.ValueOf(associationRow.PtrValue)
+				//rowRefPtrValue := reflect.ValueOf(associationRow.PtrValue)
+				//rowRefPtrValue := reflect.ValueOf(associationRow.Value)
+				//rowRefPtrValue := associationRow.RV
 
 				// Если типы можно присваивать
-				if reflect.TypeOf(rowRefPtrValue.Interface()).AssignableTo(associationField.ReflectType()) {
+				//if reflect.TypeOf(rowRefPtrValue.Interface()).AssignableTo(associationField.ReflectType()) {
+				if reflect.TypeOf(associationRow.RV).AssignableTo(associationField.ReflectType()) {
 					_log.Debug("Reference Association - Entity FOUND: requestID, row.EntityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
-					associationFieldRV.Set(rowRefPtrValue)
+					associationFieldRV.Set(associationRow.RV)
+
+					//if associationRow != nil {
+					//	exprFieldRV := associationFieldRV
+					//	_log.Info(fmt.Sprintf("associationField.Name='%s', 1 - exprFieldRV.String()='%s'", associationField.Name, exprFieldRV.String()))
+					//
+					//	// Извлечем из interface{} *struct{}
+					//	exprFieldRV = reflect.Indirect(exprFieldRV) // *interface{} -> interface{}
+					//	_log.Info(fmt.Sprintf("associationField.Name='%s', 2 - exprFieldRV.String()='%s'", associationField.Name, exprFieldRV.String()))
+					//
+					//	if exprFieldRV.IsValid() {
+					//		exprFieldRV = reflect.ValueOf(exprFieldRV.Interface()) // *struct{}
+					//		_log.Info(fmt.Sprintf("associationField.Name='%s', 3 - exprFieldRV.String()='%s'", associationField.Name, exprFieldRV.String()))
+					//
+					//		exprFieldRV = reflect.Indirect(exprFieldRV) // struct
+					//		_log.Info(fmt.Sprintf("associationField.Name='%s', 4 - exprFieldRV.String()='%s'/n", associationField.Name, exprFieldRV.String()))
+					//
+					//		if exprFieldRV.IsValid() {
+					//			exprFieldRV = reflect.ValueOf(exprFieldRV.Interface()) // *struct{}
+					//			_log.Info(fmt.Sprintf("associationField.Name='%s', 5 - exprFieldRV.String()='%s'", associationField.Name, exprFieldRV.String()))
+					//
+					//			exprFieldRV = reflect.Indirect(exprFieldRV) // struct
+					//			_log.Info(fmt.Sprintf("associationField.Name='%s', 6 - exprFieldRV.String()='%s'/n", associationField.Name, exprFieldRV.String()))
+					//		}
+					//	}
+					//}
+
 					// Сохранить объект как reference на поле
 					if err = row.SetAssociationUnsafe(associationField, associationRow); err != nil {
 						return err
 					}
 				} else {
-					return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' incompatible Struct type AssociationField='%s' AssociationFieldType='%s', rowRefPtrType='%s'", row.Entity.Name, associationField.Name, associationField.ReflectType().String(), reflect.TypeOf(rowRefPtrValue.Interface()).String())).PrintfError()
+					return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' incompatible Struct type AssociationField='%s' AssociationFieldType='%s', rowRefPtrType='%s'", row.Entity.Name, associationField.Name, associationField.ReflectType().String(), reflect.TypeOf(associationRow.Value).String())).PrintfError()
 				}
 			} else {
 				_log.Debug("Reference Association - Entity NOT FOUND: requestID, row.EntityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields, keyArgs", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString(), keyArgs)

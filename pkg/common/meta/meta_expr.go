@@ -2,11 +2,11 @@ package meta
 
 import (
 	"fmt"
-	"reflect"
-	"strings"
-
 	"github.com/antonmedv/expr"
 	"github.com/antonmedv/expr/vm"
+	_log "github.com/romapres2010/meta_api/pkg/common/logger"
+	"reflect"
+	"strings"
 
 	_err "github.com/romapres2010/meta_api/pkg/common/error"
 	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
@@ -368,8 +368,37 @@ func (ex *Expr) CalculateField(externalId uint64, row *Object) (output interface
 			if exprFieldRV, err := row.FieldRV(exprField); err != nil {
 				return nil, err
 			} else {
+				_log.Info(fmt.Sprintf("ex.Name='%s', 1 - exprFieldRV.String()='%s'", ex.Name, exprFieldRV.String()))
+
+				//if exprField.InternalType == FIELD_TYPE_ASSOCIATION {
+				//	// Извлечем из interface{} *struct{}
+				//	exprFieldRV = reflect.Indirect(exprFieldRV) // *interface{} -> interface{}
+				//	//_log.Info(fmt.Sprintf("ex.Name='%s', 2 - exprFieldRV.String()='%s'", ex.Name, exprFieldRV.String()))
+				//
+				//	//if exprFieldRV.IsValid() {
+				//	//	exprFieldRV = reflect.ValueOf(exprFieldRV.Interface()) // *struct{}
+				//	//	_log.Info(fmt.Sprintf("ex.Name='%s', 3 - exprFieldRV.String()='%s'", ex.Name, exprFieldRV.String()))
+				//	//
+				//	//	//exprFieldRV = reflect.Indirect(exprFieldRV) // struct
+				//	//	//_log.Info(fmt.Sprintf("ex.Name='%s', 4 - exprFieldRV.String()='%s'/n", ex.Name, exprFieldRV.String()))
+				//	//	//
+				//	//	//if exprFieldRV.IsValid() {
+				//	//	//	exprFieldRV = reflect.ValueOf(exprFieldRV.Interface()) // *struct{}
+				//	//	//	_log.Info(fmt.Sprintf("ex.Name='%s', 5 - exprFieldRV.String()='%s'", ex.Name, exprFieldRV.String()))
+				//	//	//
+				//	//	//	exprFieldRV = reflect.Indirect(exprFieldRV) // struct
+				//	//	//	_log.Info(fmt.Sprintf("ex.Name='%s', 6 - exprFieldRV.String()='%s'/n", ex.Name, exprFieldRV.String()))
+				//	//	//}
+				//	//}
+				//}
+
+				if exprFieldRV.IsValid() {
+					env[exprField.GetTag("expr", true)] = exprFieldRV.Interface()
+				}
+
 				// В выражении может быть указано не имя поля, а его таг 'expr'
-				env[exprField.GetTag("expr", true)] = exprFieldRV.Interface()
+				//env[exprField.GetTag("expr", true)] = reflect.Indirect(exprFieldRV).Interface()
+				//env[exprField.GetTag("expr", true)] = exprFieldRV.Interface()
 			}
 		}
 
@@ -377,6 +406,7 @@ func (ex *Expr) CalculateField(externalId uint64, row *Object) (output interface
 		if output, err = ex.Run(externalId, env); err != nil {
 			return nil, err
 		}
+		_log.Info(fmt.Sprintf("output='%v'", output))
 
 		// TODO пустое вычисление может быть нормальной ситуацией
 		if output == nil {

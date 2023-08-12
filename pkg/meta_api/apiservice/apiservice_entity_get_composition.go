@@ -186,7 +186,8 @@ func (s *Service) processGetComposition(ctx context.Context, requestID uint64, r
 											return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition ='%s' - FromEntityName '%s', ToReference '%s' ERROR get Association field='%s' value by in index", row.Entity.Name, reference.Name, toEntity.Name, toReference.Name, associationField.Name))
 										}
 
-										associationFieldRV.Set(reflect.ValueOf(rowAssociation.PtrValue)) // Встроим ссылку на структуру в структуру
+										associationFieldRV.Set(rowAssociation.RV) // Встроим ссылку на структуру в структуру
+										//associationFieldRV.Set(reflect.ValueOf(rowAssociation.PtrValue)) // Встроим ссылку на структуру в структуру
 										// Сохранить копию текущей строки как Association на поле
 										if err = rowComposition.SetAssociationUnsafe(associationField, rowAssociation); err != nil {
 											return err

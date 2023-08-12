@@ -219,9 +219,9 @@ func (entity *Entity) NewStruct(fields FieldsMap, typeCacheKey string) (cacheHit
 			_log.Debug("Found Entity Object Type in Cache: entityName, typeCacheKey", entity.Name, typeCacheKey)
 		}
 
-		ptrValue := reflect.New(structType)
+		ptrRV := reflect.New(structType)
 
-		row = newObject(entity, fields, ptrValue.Interface(), ptrValue, structType, false)
+		row = newObject(entity, fields, ptrRV.Interface(), ptrRV, structType, false)
 
 		return cacheHit, row, nil
 	}
