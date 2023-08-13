@@ -181,22 +181,17 @@ func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64
 			}
 
 			if associationRow != nil {
-				// приведем структуру к тиму указателя на произвольный интерфейс
-				rowRefPtrValue := reflect.ValueOf(associationRow.PtrValue)
-
 				// Если типы можно присваивать
-				//if reflect.TypeOf(rowRefPtrValue.Interface()).AssignableTo(associationField.ReflectType()) {
-				if reflect.TypeOf(associationRow.PtrValue).AssignableTo(associationField.ReflectType()) {
-					_log.Debug("Reference Association - Entity FOUND: requestID, entityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
+				if reflect.TypeOf(associationRow.RV).AssignableTo(associationField.ReflectType()) {
+					_log.Debug("Reference Association - Entity FOUND: requestID, row.EntityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
-					associationFieldRV.Set(rowRefPtrValue)
+					associationFieldRV.Set(associationRow.RV)
 					// Сохранить объект как reference на поле
 					if err = row.SetAssociationUnsafe(associationField, associationRow); err != nil {
 						return err
 					}
-					//row.SetAssociationUnsafe(associationField, associationRow) // Сохранить объект как reference на поле
 				} else {
-					return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' incompatible Struct type AssociationField='%s' AssociationFieldType='%s', rowRefPtrType='%s'", row.Entity.Name, associationField.Name, associationField.ReflectType().String(), reflect.TypeOf(rowRefPtrValue.Interface()).String())).PrintfError()
+					return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' incompatible Struct type AssociationField='%s' AssociationFieldType='%s', rowRefPtrType='%s'", row.Entity.Name, associationField.Name, associationField.ReflectType().String(), reflect.TypeOf(associationRow.Value).String())).PrintfError()
 				}
 			} else {
 				_log.Debug("Reference Association - Entity NOT FOUND: requestID, entityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields, keyArgs", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString(), keyArgs)

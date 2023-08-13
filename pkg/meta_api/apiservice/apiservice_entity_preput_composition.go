@@ -239,14 +239,15 @@ func (s *Service) processComposition(ctx context.Context, requestID uint64, row 
 					return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Composition field='%s' value by in index", row.Entity.Name, compositionField.Name))
 				}
 
-				compositionRowsPtrRV := reflect.ValueOf(compositionRows.PtrValue) // приведем структуру к тиму указателя на произвольный интерфейс
+				//compositionRowsPtrRV := reflect.ValueOf(compositionRows.PtrValue) // приведем структуру к тиму указателя на произвольный интерфейс
 
 				////_log.Info(fmt.Sprintf("PRE compositionFieldRV.Set: \n'%s', \n'%+v', \n'%+v'", _meta.ArgsToString("','", row.PKValue()...), compositionRows.PtrValue, compositionRows.Value))
 				//_log.Info(fmt.Sprintf("PRE compositionFieldRV.Set: \n'%s', \n'%+v', \n'%+v'", _meta.ArgsToString("','", row.PKValue()...), compositionRows.PtrValue, row.Value))
 
 				// Если типы можно присваивать
 				//if reflect.TypeOf(compositionRowsPtrRV.Interface()).AssignableTo(compositionField.ReflectType()) {
-				if reflect.TypeOf(compositionRows.PtrValue).AssignableTo(compositionField.ReflectType()) {
+				//if reflect.TypeOf(compositionRows.PtrValue).AssignableTo(compositionField.ReflectType()) {
+				if reflect.TypeOf(compositionRows.RV).AssignableTo(compositionField.ReflectType()) {
 
 					_log.Debug("Reference Composition - Entity FOUND: requestID, entityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 					//// найдем значение поля, в которое поместить структуру
@@ -255,7 +256,8 @@ func (s *Service) processComposition(ctx context.Context, requestID uint64, row 
 					//	return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Composition field='%s' value by in index", row.Entity.Name, compositionField.Name))
 					//}
 
-					compositionFieldRV.Set(compositionRowsPtrRV) // Встроим ссылку на slice в структуру
+					//compositionFieldRV.Set(compositionRowsPtrRV) // Встроим ссылку на slice в структуру
+					compositionFieldRV.Set(compositionRows.RV) // Встроим ссылку на slice в структуру
 					// Сохранить объект как reference на поле
 					if err = row.SetCompositionUnsafe(compositionField, compositionRows); err != nil {
 						return err

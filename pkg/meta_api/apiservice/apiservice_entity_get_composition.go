@@ -138,15 +138,19 @@ func (s *Service) processGetComposition(ctx context.Context, requestID uint64, r
 			if exists && compositionRows != nil {
 
 				//compositionRowsPtrRV := reflect.ValueOf(&compositionRows.Val) // приведем структуру к тиму указателя на произвольный интерфейс
-				compositionRowsPtrRV := reflect.ValueOf(compositionRows.PtrValue) // приведем структуру к тиму указателя на произвольный интерфейс
+				//compositionRowsPtrRV := reflect.ValueOf(compositionRows.PtrValue) // приведем структуру к тиму указателя на произвольный интерфейс
+				//compositionRowsPtrRV := compositionRows.RV
 
 				// Если типы можно присваивать
 				//if reflect.TypeOf(compositionRowsPtrRV.Interface()).AssignableTo(compositionField.ReflectType()) {
-				if reflect.TypeOf(compositionRows.PtrValue).AssignableTo(compositionField.ReflectType()) {
+				//if reflect.TypeOf(compositionRows.PtrValue).AssignableTo(compositionField.ReflectType()) {
+				//if reflect.TypeOf(compositionRowsPtrRV).AssignableTo(compositionField.ReflectType()) {
+				if reflect.TypeOf(compositionRows.RV).AssignableTo(compositionField.ReflectType()) {
 
 					_log.Debug("Reference Composition - Entity FOUND: requestID, entityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
-					compositionFieldRV.Set(compositionRowsPtrRV) // Встроим ссылку на slice в структуру
+					//compositionFieldRV.Set(compositionRowsPtrRV) // Встроим ссылку на slice в структуру
+					compositionFieldRV.Set(compositionRows.RV) // Встроим ссылку на slice в структуру
 
 					// Сохранить объект как reference на поле
 					if err = row.SetCompositionUnsafe(compositionField, compositionRows); err != nil {

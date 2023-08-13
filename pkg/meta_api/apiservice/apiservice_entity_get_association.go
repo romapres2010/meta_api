@@ -140,6 +140,10 @@ func (s *Service) processGetAssociation(ctx context.Context, requestID uint64, r
 					_log.Debug("Reference Association - Entity FOUND: requestID, row.EntityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
 					associationFieldRV.Set(associationRow.RV)
+					// Сохранить объект как reference на поле
+					if err = row.SetAssociationUnsafe(associationField, associationRow); err != nil {
+						return err
+					}
 
 					//if associationRow != nil {
 					//	exprFieldRV := associationFieldRV
@@ -165,11 +169,6 @@ func (s *Service) processGetAssociation(ctx context.Context, requestID uint64, r
 					//		}
 					//	}
 					//}
-
-					// Сохранить объект как reference на поле
-					if err = row.SetAssociationUnsafe(associationField, associationRow); err != nil {
-						return err
-					}
 				} else {
 					return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' incompatible Struct type AssociationField='%s' AssociationFieldType='%s', rowRefPtrType='%s'", row.Entity.Name, associationField.Name, associationField.ReflectType().String(), reflect.TypeOf(associationRow.Value).String())).PrintfError()
 				}
