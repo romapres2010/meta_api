@@ -135,14 +135,7 @@ func (s *Service) processGetAssociation(ctx context.Context, requestID uint64, r
 			}
 
 			if exists && associationRow != nil {
-				// приведем структуру к тиму указателя на произвольный интерфейс
-				//rowRefPtrValue := reflect.ValueOf(&associationRow.Value)
-				//rowRefPtrValue := reflect.ValueOf(associationRow.PtrValue)
-				//rowRefPtrValue := reflect.ValueOf(associationRow.Value)
-				//rowRefPtrValue := associationRow.RV
-
 				// Если типы можно присваивать
-				//if reflect.TypeOf(rowRefPtrValue.Interface()).AssignableTo(associationField.ReflectType()) {
 				if reflect.TypeOf(associationRow.RV).AssignableTo(associationField.ReflectType()) {
 					_log.Debug("Reference Association - Entity FOUND: requestID, row.EntityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
