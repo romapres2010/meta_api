@@ -150,7 +150,8 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entit
 
 		// TODO - создавать в рамках одной транзакции ???
 		// Обработаем все строки во входной структуре
-		for i := 0; i < rowsInValue.Len(); i++ {
+		rowsInValueLen := rowsInValue.Len()
+		for i := 0; i < rowsInValueLen; i++ {
 			var rowOut *_meta.Object
 
 			rowInPtrValue := rowsInValue.Index(i).Addr() // указатель на текущую структуру

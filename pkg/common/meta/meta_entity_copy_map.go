@@ -86,12 +86,13 @@ func (entity *Entity) CopyMapToStruct(fromMapInterface interface{}, toRow *Objec
 
 				if fromMapRV.IsValid() && !fromMapRV.IsZero() {
 
-					// Обработать Association
 					if field.InternalType == FIELD_TYPE_ASSOCIATION {
+						// Обработать Association
 
 						// Association оставляем без изменений - их обработает рекурсия
-						if _, ok := fromMapValue.(map[string]interface{}); ok {
-							toFieldRV.Set(reflect.ValueOf(&fromMapValue)) // присвоить map[string]interface{} к *interface{}
+						if _, ok = fromMapValue.(map[string]interface{}); ok {
+							//toFieldRV.Set(reflect.ValueOf(&fromMapValue)) // присвоить map[string]interface{} к *interface{}
+							toFieldRV.Set(reflect.ValueOf(fromMapValue)) // присвоить map[string]interface{} к interface{}
 						} else {
 							err = _err.NewTypedTraceEmpty(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s', Field '%s' - Association must to be 'map[string]interface{}' type fromFieldType='%s'", entity.Name, field.Name, reflect.TypeOf(fromMapValue).String())).PrintfError()
 							errors.Append(_err.ERR_UNDEFINED_ID, err)
@@ -99,11 +100,12 @@ func (entity *Entity) CopyMapToStruct(fromMapInterface interface{}, toRow *Objec
 						}
 
 					} else if field.InternalType == FIELD_TYPE_COMPOSITION {
+						// Обработать Composition
 
 						// Composition оставляем без изменений - их обработает рекурсия
-						if _, ok := fromMapValue.([]interface{}); ok {
-							toFieldRV.Set(reflect.ValueOf(&fromMapValue)) // присвоить []map[string]interface{} к *interface{}
-							//reflect.Indirect(toFieldRV).Set(reflect.ValueOf(fromMapValue)) // присвоить []map[string]interface{} к *interface{}
+						if _, ok = fromMapValue.([]interface{}); ok {
+							//toFieldRV.Set(reflect.ValueOf(&fromMapValue)) // присвоить []map[string]interface{} к *interface{}
+							toFieldRV.Set(reflect.ValueOf(fromMapValue)) // присвоить []map[string]interface{} к interface{}
 						} else {
 							err = _err.NewTypedTraceEmpty(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s', Field '%s' - Composition must to be '[]interface{}' type fromFieldType='%s'", entity.Name, field.Name, reflect.TypeOf(fromMapValue).String())).PrintfError()
 							errors.Append(_err.ERR_UNDEFINED_ID, err)

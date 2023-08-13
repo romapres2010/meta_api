@@ -20,7 +20,7 @@ type Object struct {
 	Value  interface{} // указатель на struct или slice с данными
 	//PtrValue   *interface{}  // указатель на указатель struct или slice с данными - используется для кеширования
 	RV         reflect.Value // reflect.ValueOf(Value)
-	StructType reflect.Type  // тип struct или slice с данными // TODO - отказаться для экономии памяти
+	StructType reflect.Type  // тип struct или slice с данными
 	IsSlice    bool          // признак, что объект является slice
 	Options    *Options      // Опции, на которых был построен объект
 

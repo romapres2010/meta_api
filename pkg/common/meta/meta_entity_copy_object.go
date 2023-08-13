@@ -181,7 +181,8 @@ func (entity *Entity) CopySlice(fromSlice *Object, toSlice *Object, outFields Fi
 			toRows.Set(fromRows)
 		} else {
 			//_log.Debug("Structs was different. Need to copy")
-			for i := 0; i < fromRows.Len(); i++ {
+			fromRowsLen := fromRows.Len()
+			for i := 0; i < fromRowsLen; i++ {
 				fromRowValuePtr := fromRows.Index(i).Addr() // указатель на текущую структуру
 				toRowValuePtr := reflect.New(toRowType)     // новая структура для копирования - указатель
 

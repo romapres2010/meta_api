@@ -25,7 +25,7 @@ type QueryOptionsParse struct {
 	IgnoreExtraField bool                 // игнорировать лишние поля в json
 	CascadeUp        int                  // сколько уровней вверх
 	CascadeDown      int                  // сколько уровней вниз
-	TxExternalId     uint64               // идентификатор внешней транзакции
+	TxExternal       uint64               // идентификатор внешней транзакции
 	NameFormat       string               // формат именования полей в URL запроса
 	OutFormat        string               // формат вывода результата 'json', 'yaml', 'xml', 'xsl'
 	OutTrace         bool                 // вывод трассировки
@@ -40,7 +40,7 @@ func (qopt *QueryOptionsParse) prepareProcessOptions() (popt *_meta.Options, err
 		popt = &_meta.Options{}
 
 		//popt.Entity = qopt.Entity
-		popt.TxExternalId = qopt.TxExternalId
+		popt.TxExternalId = qopt.TxExternal
 		popt.UseCache = qopt.UseCache
 		popt.EmbedError = qopt.EmbedError
 		popt.Validate = qopt.Validate
@@ -94,20 +94,20 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entit
 			delimiterStart       = s.cfg.QueryOption.DelimiterStart
 			delimiterEnd         = s.cfg.QueryOption.DelimiterEnd
 			delimiterStartFilter = delimiterStart + s.cfg.QueryOption.Filter
-			skipCacheOption      = queryOptions[delimiterStart+s.cfg.QueryOption.SkipCache+delimiterEnd]        // принудительно считать из внешнего источника
-			useCacheOption       = queryOptions[delimiterStart+s.cfg.QueryOption.UseCache+delimiterEnd]         // принудительно использовать кеширование - имеет приоритет над skip_cache
-			embedErrorOption     = queryOptions[delimiterStart+s.cfg.QueryOption.EmbedError+delimiterEnd]       // встраивать отдельные типы некритичных ошибок в текст ответа
-			validateOption       = queryOptions[delimiterStart+s.cfg.QueryOption.Validate+delimiterEnd]         // выполнять валидация данных
-			cascadeUpOption      = queryOptions[delimiterStart+s.cfg.QueryOption.CascadeUp+delimiterEnd]        // сколько уровней вверх по FK
-			cascadeDownOption    = queryOptions[delimiterStart+s.cfg.QueryOption.CascadeDown+delimiterEnd]      // сколько уровней вниз по FK
-			txExternalOption     = queryOptions[delimiterStart+s.cfg.QueryOption.TxExternal+delimiterEnd]       // идентификатор внешней транзакции
-			ignoreExtraField     = queryOptions[delimiterStart+s.cfg.QueryOption.IgnoreExtraField+delimiterEnd] // игнорировать лишние поля в параметрах запроса
-			nameFormatOption     = queryOptions[delimiterStart+s.cfg.QueryOption.NameFormat+delimiterEnd]       // формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
-			outFormatOption      = queryOptions[delimiterStart+s.cfg.QueryOption.OutFormat+delimiterEnd]        // формат вывода результата 'json', 'yaml', 'xml', 'xsl'
-			outTraceOption       = queryOptions[delimiterStart+s.cfg.QueryOption.OutTrace+delimiterEnd]         // вывод трассировки
-			multiRowOption       = queryOptions[delimiterStart+s.cfg.QueryOption.MultiRow+delimiterEnd]         // признак многострочной обработки
-			filterOption         = queryOptions[delimiterStart+s.cfg.QueryOption.Filter+delimiterEnd]           // признак статической фильтрации
-			fromEntityOption     = queryOptions[delimiterStart+s.cfg.QueryOption.FromEntity+delimiterEnd]       // имя входной сущности
+			//skipCacheOption       = queryOptions[delimiterStart+s.cfg.QueryOption.SkipCache+delimiterEnd]        // принудительно считать из внешнего источника
+			//useCacheOption        = queryOptions[delimiterStart+s.cfg.QueryOption.UseCache+delimiterEnd]         // принудительно использовать кеширование - имеет приоритет над skip_cache
+			//embedErrorOption      = queryOptions[delimiterStart+s.cfg.QueryOption.EmbedError+delimiterEnd]       // встраивать отдельные типы некритичных ошибок в текст ответа
+			//validateOption        = queryOptions[delimiterStart+s.cfg.QueryOption.Validate+delimiterEnd]         // выполнять валидация данных
+			cascadeUpOption   = queryOptions[delimiterStart+s.cfg.QueryOption.CascadeUp+delimiterEnd]   // сколько уровней вверх по FK
+			cascadeDownOption = queryOptions[delimiterStart+s.cfg.QueryOption.CascadeDown+delimiterEnd] // сколько уровней вниз по FK
+			//txExternalOption      = queryOptions[delimiterStart+s.cfg.QueryOption.TxExternal+delimiterEnd]       // идентификатор внешней транзакции
+			//ignoreExtraField      = queryOptions[delimiterStart+s.cfg.QueryOption.IgnoreExtraField+delimiterEnd] // игнорировать лишние поля в параметрах запроса
+			//nameFormatOption      = queryOptions[delimiterStart+s.cfg.QueryOption.NameFormat+delimiterEnd]       // формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
+			//outFormatOption       = queryOptions[delimiterStart+s.cfg.QueryOption.OutFormat+delimiterEnd]        // формат вывода результата 'json', 'yaml', 'xml', 'xsl'
+			//outTraceOption        = queryOptions[delimiterStart+s.cfg.QueryOption.OutTrace+delimiterEnd]         // вывод трассировки
+			//multiRowOption        = queryOptions[delimiterStart+s.cfg.QueryOption.MultiRow+delimiterEnd]         // признак многострочной обработки
+			//staticFilteringOption = queryOptions[delimiterStart+s.cfg.QueryOption.StaticFiltering+delimiterEnd]  // признак статической фильтрации
+			fromEntityOption = queryOptions[delimiterStart+s.cfg.QueryOption.FromEntity+delimiterEnd] // имя входной сущности
 		)
 
 		qopt = &QueryOptionsParse{}
@@ -128,48 +128,53 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entit
 			}
 		}
 
-		{ // формат в котором заданы поля
-			// Если не задано, то формат берем из запроса, иначе "name"
-			if nameFormatOption == "" {
-				nameFormatOption = "name" // по умолчанию в именах полей
-			}
+		// Разберем базовые опции
+		if err := s.parseQueryOptionsGlobal(requestID, queryOptions, qopt); err != nil {
+			return nil, nil, err
+		}
 
-			switch nameFormatOption {
-			case "json", "xml", "yaml", "xls", "name":
-				qopt.NameFormat = nameFormatOption
-			default:
-				return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, fmt.Sprintf("Allowed only query parameter '%s'='json', 'yaml', 'xml', 'xsl', 'name'", s.cfg.QueryOption.NameFormat)).PrintfError()
-			}
-		} // формат в котором заданы поля
+		//{ // формат в котором заданы поля
+		//	// Если не задано, то формат берем из запроса, иначе "name"
+		//	if nameFormatOption == "" {
+		//		nameFormatOption = "name" // по умолчанию в именах полей
+		//	}
+		//
+		//	switch nameFormatOption {
+		//	case "json", "xml", "yaml", "xls", "name":
+		//		qopt.NameFormat = nameFormatOption
+		//	default:
+		//		return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, fmt.Sprintf("Allowed only query parameter '%s'='json', 'yaml', 'xml', 'xsl', 'name'", s.cfg.QueryOption.NameFormat)).PrintfError()
+		//	}
+		//} // формат в котором заданы поля
 
-		{ // формат вывода результата
-			// Если не задано, то формат берем из запроса, иначе формат запроса
-			if outFormatOption == "" {
-				outFormatOption = inFormat // по умолчанию формат запроса
-			}
+		//{ // формат вывода результата
+		//	// Если не задано, то формат берем из запроса, иначе формат запроса
+		//	if outFormatOption == "" {
+		//		outFormatOption = inFormat // по умолчанию формат запроса
+		//	}
+		//
+		//	switch outFormatOption {
+		//	case "json", "xml", "yaml", "xls":
+		//		qopt.OutFormat = outFormatOption
+		//	default:
+		//		return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, fmt.Sprintf("Allowed only query parameter '%s'='json', 'yaml', 'xml', 'xsl'", s.cfg.QueryOption.OutFormat)).PrintfError()
+		//	}
+		//} // формат вывода результата
 
-			switch outFormatOption {
-			case "json", "xml", "yaml", "xls":
-				qopt.OutFormat = outFormatOption
-			default:
-				return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, fmt.Sprintf("Allowed only query parameter '%s'='json', 'yaml', 'xml', 'xsl'", s.cfg.QueryOption.OutFormat)).PrintfError()
-			}
-		} // формат вывода результата
-
-		// Кеширование может быть запрещено на уровне отдельного запроса или для сущности в целом, принудительно включение кеширование для отдельного запроса имеет приоритет
-		qopt.UseCache = !(skipCacheOption == "true" || qopt.Entity.SkipCache) || useCacheOption == "true"
-
-		qopt.IgnoreExtraField = ignoreExtraField == "true"
-
-		qopt.EmbedError = embedErrorOption == "true"
-
-		qopt.MultiRow = multiRowOption == "true"
-
-		qopt.StaticFiltering = filterOption == "true"
-
-		qopt.OutTrace = outTraceOption == "true"
-
-		qopt.Validate = validateOption == "true" // валидация по умолчанию выключена
+		//// Кеширование может быть запрещено на уровне отдельного запроса или для сущности в целом, принудительно включение кеширование для отдельного запроса имеет приоритет
+		//qopt.UseCache = !(skipCacheOption == "true" || qopt.Entity.SkipCache) || useCacheOption == "true"
+		//
+		//qopt.IgnoreExtraField = ignoreExtraField == "true"
+		//
+		//qopt.EmbedError = embedErrorOption == "true"
+		//
+		//qopt.MultiRow = multiRowOption == "true"
+		//
+		//qopt.StaticFiltering = staticFilteringOption == "true"
+		//
+		//qopt.OutTrace = outTraceOption == "true"
+		//
+		//qopt.Validate = validateOption == "true" // валидация по умолчанию выключена
 
 		// сколько уровней вверх по FK
 		if cascadeUpOption != "" {
@@ -185,12 +190,12 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entit
 			}
 		}
 
-		// идентификатор внешней транзакции
-		if txExternalOption != "" {
-			if qopt.TxExternalId, err = strconv.ParseUint(txExternalOption, 10, 64); err != nil {
-				return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Query parameter '%s' is incorrect uinteger '%s'", s.cfg.QueryOption.TxExternal, txExternalOption))
-			}
-		}
+		//// идентификатор внешней транзакции
+		//if txExternalOption != "" {
+		//	if qopt.TxExternal, err = strconv.ParseUint(txExternalOption, 10, 64); err != nil {
+		//		return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Query parameter '%s' is incorrect uinteger '%s'", s.cfg.QueryOption.TxExternal, txExternalOption))
+		//	}
+		//}
 
 		{ // Сформируем ограничение на поля
 			var outFields []string
@@ -263,6 +268,77 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entit
 	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entityName != '' && queryOptions != nil {}", []interface{}{s, entityName, queryOptions}).PrintfError()
 }
 
+func (s *Service) parseQueryOptionsGlobal(requestID uint64, queryOptions storage.QueryOptions, qopt *QueryOptionsParse) (err error) {
+	if s != nil && s.storageMap != nil && queryOptions != nil {
+
+		var (
+			delimiterStart        = s.cfg.QueryOption.DelimiterStart
+			delimiterEnd          = s.cfg.QueryOption.DelimiterEnd
+			skipCacheOption       = queryOptions[delimiterStart+s.cfg.QueryOption.SkipCache+delimiterEnd]        // принудительно считать из внешнего источника
+			useCacheOption        = queryOptions[delimiterStart+s.cfg.QueryOption.UseCache+delimiterEnd]         // принудительно использовать кеширование - имеет приоритет над skip_cache
+			embedErrorOption      = queryOptions[delimiterStart+s.cfg.QueryOption.EmbedError+delimiterEnd]       // встраивать отдельные типы некритичных ошибок в текст ответа
+			validateOption        = queryOptions[delimiterStart+s.cfg.QueryOption.Validate+delimiterEnd]         // выполнять валидация данных
+			txExternalOption      = queryOptions[delimiterStart+s.cfg.QueryOption.TxExternal+delimiterEnd]       // идентификатор внешней транзакции
+			ignoreExtraField      = queryOptions[delimiterStart+s.cfg.QueryOption.IgnoreExtraField+delimiterEnd] // игнорировать лишние поля в параметрах запроса
+			nameFormatOption      = queryOptions[delimiterStart+s.cfg.QueryOption.NameFormat+delimiterEnd]       // формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
+			outFormatOption       = queryOptions[delimiterStart+s.cfg.QueryOption.OutFormat+delimiterEnd]        // формат вывода результата 'json', 'yaml', 'xml', 'xsl'
+			outTraceOption        = queryOptions[delimiterStart+s.cfg.QueryOption.OutTrace+delimiterEnd]         // вывод трассировки
+			multiRowOption        = queryOptions[delimiterStart+s.cfg.QueryOption.MultiRow+delimiterEnd]         // признак многострочной обработки
+			staticFilteringOption = queryOptions[delimiterStart+s.cfg.QueryOption.StaticFiltering+delimiterEnd]  // признак статической фильтрации
+		)
+
+		_log.Debug("START: requestID", requestID)
+
+		{ // формат в котором заданы поля
+			// Если не задано, то формат берем из запроса, иначе "name"
+			if nameFormatOption == "" {
+				nameFormatOption = "name" // по умолчанию в именах полей
+			}
+
+			switch nameFormatOption {
+			case "json", "xml", "yaml", "xls", "name":
+				qopt.NameFormat = nameFormatOption
+			default:
+				return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, fmt.Sprintf("Allowed only query parameter '%s'='json', 'yaml', 'xml', 'xsl', 'name'", s.cfg.QueryOption.NameFormat)).PrintfError()
+			}
+		} // формат в котором заданы поля
+
+		{ // формат вывода результата
+			switch outFormatOption {
+			case "json", "xml", "yaml", "xls":
+				qopt.OutFormat = outFormatOption
+			default:
+				return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, fmt.Sprintf("Allowed only query parameter '%s'='json', 'yaml', 'xml', 'xsl'", s.cfg.QueryOption.OutFormat)).PrintfError()
+			}
+		} // формат вывода результата
+
+		// Кеширование может быть запрещено на уровне отдельного запроса или для сущности в целом, принудительно включение кеширование для отдельного запроса имеет приоритет
+		qopt.UseCache = !(skipCacheOption == "true" || qopt.Entity.SkipCache) || useCacheOption == "true"
+
+		qopt.IgnoreExtraField = ignoreExtraField == "true"
+
+		qopt.EmbedError = embedErrorOption == "true"
+
+		qopt.MultiRow = multiRowOption == "true"
+
+		qopt.StaticFiltering = staticFilteringOption == "true"
+
+		qopt.OutTrace = outTraceOption == "true"
+
+		qopt.Validate = validateOption == "true" // валидация по умолчанию выключена
+
+		// идентификатор внешней транзакции
+		if txExternalOption != "" {
+			if qopt.TxExternal, err = strconv.ParseUint(txExternalOption, 10, 64); err != nil {
+				return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Query parameter '%s' is incorrect uinteger '%s'", s.cfg.QueryOption.TxExternal, txExternalOption))
+			}
+		}
+
+		return nil
+	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && queryOptions != nil {}", []interface{}{s, queryOptions}).PrintfError()
+}
+
 // parseQueryOptionsReference - сформировать опции запроса для каскадного вызова
 func (s *Service) parseQueryOptionsReference(ctx context.Context, requestID uint64, referenceEntity *_meta.Entity, referenceField *_meta.Field, queryOptionsIn map[string]string) (qopt *QueryOptionsParse, popt *_meta.Options, err error) {
 	if s != nil && s.storageMap != nil && referenceEntity != nil && queryOptionsIn != nil && referenceField != nil && referenceField.Reference() != nil {
@@ -274,29 +350,56 @@ func (s *Service) parseQueryOptionsReference(ctx context.Context, requestID uint
 			delimiterStart       = s.cfg.QueryOption.DelimiterStart
 			delimiterEnd         = s.cfg.QueryOption.DelimiterEnd
 			delimiterStartFilter = delimiterStart + s.cfg.QueryOption.Filter
-			nameFormatOption     = queryOptionsIn[delimiterStart+s.cfg.QueryOption.NameFormat+delimiterEnd]
-			fieldsOption         = queryOptionsIn[delimiterStart+s.cfg.QueryOption.Fields+delimiterEnd]           // список полей
-			orderOption          = queryOptionsIn[delimiterStart+s.cfg.QueryOption.DbOrder+delimiterEnd]          // правила сортировки
-			ignoreExtraField     = queryOptionsIn[delimiterStart+s.cfg.QueryOption.IgnoreExtraField+delimiterEnd] // идентификатор внешней транзакции
+			fieldsOption         = queryOptionsIn[delimiterStart+s.cfg.QueryOption.Fields+delimiterEnd]  // список полей
+			orderOption          = queryOptionsIn[delimiterStart+s.cfg.QueryOption.DbOrder+delimiterEnd] // правила сортировки
 		)
 
 		qopt = &QueryOptionsParse{}
 		qopt.Entity = referenceEntity
 		qopt.QueryOptions = queryOptionsOut
-		qopt.IgnoreExtraField = ignoreExtraField != "true"
 
 		_log.Debug("START: requestID, entityName", requestID, referenceEntity.Name)
+
+		// Разберем базовые опции
+		// TODO - перепроектировать передачу опций
+		if err := s.parseQueryOptionsGlobal(requestID, queryOptionsIn, qopt); err != nil {
+			return nil, nil, err
+		}
+
+		{ // Часть глобальных параметров пробросить в queryOptionsOut
+			// TODO - перепроектировать
+			if val, ok := queryOptionsIn[delimiterStart+s.cfg.QueryOption.UseCache+delimiterEnd]; ok {
+				queryOptionsOut[delimiterStart+s.cfg.QueryOption.UseCache+delimiterEnd] = val
+			}
+			if val, ok := queryOptionsIn[delimiterStart+s.cfg.QueryOption.EmbedError+delimiterEnd]; ok {
+				queryOptionsOut[delimiterStart+s.cfg.QueryOption.EmbedError+delimiterEnd] = val
+			}
+			if val, ok := queryOptionsIn[delimiterStart+s.cfg.QueryOption.Validate+delimiterEnd]; ok {
+				queryOptionsOut[delimiterStart+s.cfg.QueryOption.Validate+delimiterEnd] = val
+			}
+			if val, ok := queryOptionsIn[delimiterStart+s.cfg.QueryOption.IgnoreExtraField+delimiterEnd]; ok {
+				queryOptionsOut[delimiterStart+s.cfg.QueryOption.IgnoreExtraField+delimiterEnd] = val
+			}
+			if val, ok := queryOptionsIn[delimiterStart+s.cfg.QueryOption.TxExternal+delimiterEnd]; ok {
+				queryOptionsOut[delimiterStart+s.cfg.QueryOption.TxExternal+delimiterEnd] = val
+			}
+			if val, ok := queryOptionsIn[delimiterStart+s.cfg.QueryOption.NameFormat+delimiterEnd]; ok {
+				queryOptionsOut[delimiterStart+s.cfg.QueryOption.NameFormat+delimiterEnd] = val
+			}
+			if val, ok := queryOptionsIn[delimiterStart+s.cfg.QueryOption.OutFormat+delimiterEnd]; ok {
+				queryOptionsOut[delimiterStart+s.cfg.QueryOption.OutFormat+delimiterEnd] = val
+			}
+			if val, ok := queryOptionsIn[delimiterStart+s.cfg.QueryOption.OutTrace+delimiterEnd]; ok {
+				queryOptionsOut[delimiterStart+s.cfg.QueryOption.OutTrace+delimiterEnd] = val
+			}
+			if val, ok := queryOptionsIn[delimiterStart+s.cfg.QueryOption.StaticFiltering+delimiterEnd]; ok {
+				queryOptionsOut[delimiterStart+s.cfg.QueryOption.StaticFiltering+delimiterEnd] = val
+			}
+		} // Часть глобальных параметров пробросить в queryOptionsOut
 
 		if referenceField.Reference().ToEntity() != referenceEntity {
 			return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if referenceField.Reference().toEntity != referenceEntity {}", []interface{}{referenceField.Reference().ToEntity(), referenceEntity})
 		}
-
-		// Если не задано, то формат берем из запроса, иначе "name"
-		if nameFormatOption == "" {
-			// по умолчанию в именах полей
-			nameFormatOption = "name"
-		}
-		qopt.NameFormat = nameFormatOption
 
 		// Имя ссылочного поля с "." на конце
 		referenceFieldName := referenceField.GetTagName(qopt.NameFormat, true) + "."

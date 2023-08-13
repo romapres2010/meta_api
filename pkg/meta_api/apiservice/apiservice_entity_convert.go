@@ -156,7 +156,8 @@ func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, enti
 
 		// TODO - в рамках одной транзакции ???
 		// Обработаем все строки во входном наборе
-		for i := 0; i < rowsInRV.Len(); i++ {
+		rowsInRVLen := rowsInRV.Len()
+		for i := 0; i < rowsInRVLen; i++ {
 			var rowOut *_meta.Object
 
 			rowInPtrRV := rowsInRV.Index(i).Addr() // указатель на текущий элемент массива
@@ -320,7 +321,7 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, ent
 		//			localErrors := _err.Errors{}
 		//
 		//			// Пост обработка только для полей, которые нужно возвращать
-		//			if err = s.processGet(ctx, requestID, txExternalId, entityOut, rowIn, rowOut, queryOptions, useCache, false, validate, outTrace, keepRLock, _meta.EXPR_ACTION_GET, 1, 0, &mess, &localErrors); err != nil {
+		//			if err = s.processGet(ctx, requestID, rowIn, rowOut, queryOptions, _meta.EXPR_ACTION_GET, 1, 0, &mess, &localErrors); err != nil {
 		//				// TODO - если ошибки после создания?? откат транзакции?
 		//				return nil, err
 		//			} else {
@@ -328,7 +329,7 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, ent
 		//
 		//				// Все ошибки накапливаем общем массиве
 		//				if mess.HasAnyError() {
-		//					mesErrors := mess.GetMessages().Errors(outTrace, 3) // Соберем сообщения в набор ошибок
+		//					mesErrors := mess.GetMessages().Errors(processOptions.OutTrace, 3) // Соберем сообщения в набор ошибок
 		//					errors.AppendErrors(requestID, mesErrors)
 		//				}
 		//			}

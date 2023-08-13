@@ -38,7 +38,7 @@ func (s *Service) processPrePut(ctx context.Context, requestID uint64, rowIn *_m
 			// Обработать FK 1:M - при отрицательном cascadeDown - обрабатываем все уровни без ограничений
 			if len(rowOut.Entity.CompositionMap()) > 0 && (cascadeDown > 0 || cascadeDown < 0) {
 				//  уровень уменьшаем на 1, 0 - означает только себя
-				if err = s.processComposition(ctx, requestID, rowOut, queryOptions, action, 0, cascadeDown-1, mess); err != nil {
+				if err = s.processPrePutComposition(ctx, requestID, rowOut, queryOptions, action, 0, cascadeDown-1, mess); err != nil {
 					errors.Append(requestID, err)
 				}
 			}

@@ -319,6 +319,7 @@ api_service:
         validate: "validate"                      # [validate] проверка данных
         multi_row: "multi_row"                    # [multi_row] признак многострочной обработки
         filter: "filter"                          # [filter] признак статической фильтрации
+        static_filtering: "static_filtering"      # [static_filtering] признак статической фильтрации
     entity_config:
         db:
             name: meta                  # имя подключения

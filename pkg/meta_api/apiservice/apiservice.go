@@ -52,7 +52,8 @@ type QueryOptionConfig struct {
 	DbOrder          string `yaml:"db_order" json:"db_order"`                     // [db_order] последовательность сортировки строк в ответе
 	Validate         string `yaml:"validate" json:"validate"`                     // [validate] проверка данных
 	MultiRow         string `yaml:"multi_row" json:"multi_row"`                   // [multi_row] признак многострочной обработки
-	Filter           string `yaml:"filter" json:"filter"`                         // [filter] признак статической фильтрации
+	Filter           string `yaml:"filter" json:"filter"`                         // [filter] признак  фильтрации
+	StaticFiltering  string `yaml:"static_filtering" json:"static_filtering"`     // [static_filtering] признак статической фильтрации
 }
 
 // Service represent API service
