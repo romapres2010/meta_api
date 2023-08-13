@@ -33,7 +33,7 @@ type Field struct {
 	System          bool   `yaml:"system,omitempty" json:"system,omitempty" xml:"system,omitempty"`                      // Признак, системного поля
 
 	// DEPRECATED
-	KeyType string `yaml:"key_type,omitempty" json:"key_type,omitempty" xml:"key_type,omitempty"` // Тип поля - ключа PK, PK_AUTO, UK, FK1M, FKM1
+	//KeyType string `yaml:"key_type,omitempty" json:"key_type,omitempty" xml:"key_type,omitempty"` // Тип поля - ключа PK, PK_AUTO, UK, FK1M, FKM1
 
 	Alias     Alias     `yaml:"alias,omitempty" json:"alias,omitempty" xml:"alias,omitempty"`                   // Дополнительные имена, коды и описание
 	DbStorage DbStorage `yaml:"db_storage,omitempty" json:"db_storage,omitempty" xml:"db_storage,omitempty"`    // Параметры хранения в БД
@@ -207,7 +207,7 @@ func (field *Field) inheritFromField(from *Field) (err error) {
 
 		field.Status = from.Status
 		field.Required = from.Required
-		field.KeyType = from.KeyType
+		//field.KeyType = from.KeyType
 		field.Modify = from.Modify
 		field.InternalType = from.InternalType
 		field.Format = from.Format

@@ -24,7 +24,6 @@ const (
 )
 
 var (
-	//FIELD_TYPE_ASSOCIATION_RT    = reflect.TypeOf((*interface{})(nil))
 	FIELD_TYPE_ASSOCIATION_RT    = reflect.TypeOf((*interface{})(nil)).Elem()
 	FIELD_TYPE_COMPOSITION_RT    = reflect.TypeOf((*interface{})(nil))
 	FIELD_TYPE_XML_NAME_RT       = reflect.TypeOf(xml.Name{})
@@ -80,18 +79,18 @@ func (field *Field) getReflectType() (reflect.Type, error) {
 		reflectType, ok := reflectTypeMap[field.InternalType]
 
 		if !ok {
-			// DEPRECATED
-			// поля ссылочного типа определяем через KeyType
-			switch field.KeyType {
-			case FIELD_KEY_TYPE_FK1M:
-				reflectType, ok = reflectTypeMap[FIELD_TYPE_COMPOSITION]
-			case FIELD_KEY_TYPE_FKM1:
-				reflectType, ok = reflectTypeMap[FIELD_TYPE_ASSOCIATION]
-			default:
-				return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' - has usupperted 'internal_type'='%s'", field.entity.Name, field.Name, field.InternalType))
-			}
-			// DEPRECATED
-
+			return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' - has usupperted 'internal_type'='%s'", field.entity.Name, field.Name, field.InternalType))
+			//// DEPRECATED
+			//// поля ссылочного типа определяем через KeyType
+			//switch field.KeyType {
+			//case FIELD_KEY_TYPE_FK1M:
+			//	reflectType, ok = reflectTypeMap[FIELD_TYPE_COMPOSITION]
+			//case FIELD_KEY_TYPE_FKM1:
+			//	reflectType, ok = reflectTypeMap[FIELD_TYPE_ASSOCIATION]
+			//default:
+			//	return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' - has usupperted 'internal_type'='%s'", field.entity.Name, field.Name, field.InternalType))
+			//}
+			//// DEPRECATED
 		}
 		return reflectType, nil
 	}

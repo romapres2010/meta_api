@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	_err "github.com/romapres2010/meta_api/pkg/common/error"
-	_log "github.com/romapres2010/meta_api/pkg/common/logger"
 	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
@@ -56,7 +55,6 @@ func (ex *Expr) CalculateField(externalId uint64, row *Object) (output interface
 		if output, err = ex.Run(externalId, env); err != nil {
 			return nil, err
 		}
-		_log.Info(fmt.Sprintf("output='%v'", output))
 
 		// TODO пустое вычисление может быть нормальной ситуацией
 		if output == nil {
