@@ -68,9 +68,9 @@ func (s *Service) unmarshalSingle(requestID uint64, entity *_meta.Entity, proces
 					// Сформировать структуру как образец JSON
 					myErr := _err.WithCauseTyped(_err.ERR_JSON_UNMARSHAL_ERROR, requestID, err)
 					if rowExpected, err := s.newRowAll(requestID, entity, processOptions); err == nil {
-						myErr.Extra = rowExpected.PtrValue
+						//myErr.Extra = rowExpected.PtrValue
+						myErr.Extra = rowExpected.Value
 					}
-					//myErr.Extra, _, _ = s.newRowPtrRestrict(requestID, entity, nil) // вернем ожидаемый формат структуры
 					return nil, myErr.PrintfError()
 				}
 			}

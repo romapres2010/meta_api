@@ -15,11 +15,11 @@ type Objects []*Object
 
 type Object struct {
 	//Key        string
-	Entity     *Entity       // ссылка на сущность
-	Fields     FieldsMap     // реальный список полей в объекте - может отличаться в меньшую сторону
-	Value      interface{}   // указатель на struct или slice с данными
-	PtrValue   *interface{}  // указатель на указатель struct или slice с данными - используется для кеширования
-	RV         reflect.Value // reflect.ValueOf(valPtr)
+	Entity *Entity     // ссылка на сущность
+	Fields FieldsMap   // реальный список полей в объекте - может отличаться в меньшую сторону
+	Value  interface{} // указатель на struct или slice с данными
+	//PtrValue   *interface{}  // указатель на указатель struct или slice с данными - используется для кеширования
+	RV         reflect.Value // reflect.ValueOf(Value)
 	StructType reflect.Type  // тип struct или slice с данными // TODO - отказаться для экономии памяти
 	IsSlice    bool          // признак, что объект является slice
 	Options    *Options      // Опции, на которых был построен объект
@@ -50,11 +50,11 @@ type Options struct {
 func newObject(entity *Entity, fields FieldsMap, value interface{}, reflectValue reflect.Value, structType reflect.Type, isSlice bool) *Object {
 	o := &Object{
 		//Key:        key,
-		Entity:       entity,
-		StructType:   structType,
-		Fields:       fields,
-		Value:        value,
-		PtrValue:     &value,
+		Entity:     entity,
+		StructType: structType,
+		Fields:     fields,
+		Value:      value,
+		//PtrValue:     &value,
 		RV:           reflectValue,
 		cacheInvalid: false,
 		IsSlice:      isSlice,
@@ -110,11 +110,11 @@ func (o *Object) NewFromRV(rv reflect.Value, isSlice bool) *Object {
 		val := rv.Interface()
 		out := &Object{
 			//Key:        key,
-			Entity:       o.Entity,
-			StructType:   o.StructType,
-			Fields:       o.Fields,
-			Value:        val,
-			PtrValue:     &val,
+			Entity:     o.Entity,
+			StructType: o.StructType,
+			Fields:     o.Fields,
+			Value:      val,
+			//PtrValue:     &val,
 			RV:           rv,
 			cacheInvalid: false,
 			IsSlice:      isSlice,
@@ -212,11 +212,11 @@ func (o *Object) Copy(copyAssociation bool, copyComposition bool) *Object {
 	if o != nil && o.Entity != nil {
 		out := &Object{
 			//Key:        key,
-			Entity:       o.Entity,
-			StructType:   o.StructType,
-			Fields:       o.Fields,
-			Value:        o.Value,
-			PtrValue:     o.PtrValue,
+			Entity:     o.Entity,
+			StructType: o.StructType,
+			Fields:     o.Fields,
+			Value:      o.Value,
+			//PtrValue:     o.PtrValue,
 			RV:           o.RV,
 			cacheInvalid: false,
 			IsSlice:      o.IsSlice,

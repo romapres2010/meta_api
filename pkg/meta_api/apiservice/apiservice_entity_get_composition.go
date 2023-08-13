@@ -145,7 +145,7 @@ func (s *Service) processGetComposition(ctx context.Context, requestID uint64, r
 				//if reflect.TypeOf(compositionRowsPtrRV.Interface()).AssignableTo(compositionField.ReflectType()) {
 				//if reflect.TypeOf(compositionRows.PtrValue).AssignableTo(compositionField.ReflectType()) {
 				//if reflect.TypeOf(compositionRowsPtrRV).AssignableTo(compositionField.ReflectType()) {
-				if reflect.TypeOf(compositionRows.RV).AssignableTo(compositionField.ReflectType()) {
+				if reflect.TypeOf(compositionRows.Value).AssignableTo(compositionField.ReflectType()) {
 
 					_log.Debug("Reference Composition - Entity FOUND: requestID, entityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
@@ -208,7 +208,7 @@ func (s *Service) processGetComposition(ctx context.Context, requestID uint64, r
 					} // Добавить себя в реверсивную ссылку Composition-Association
 
 				} else {
-					return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' incompatible Struct type CompositionField='%s' CompositionFieldType='%s', compositionRowsType='%s'", row.Entity.Name, compositionField.Name, compositionField.ReflectType().String(), reflect.TypeOf(compositionRows.PtrValue).String())).PrintfError()
+					return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' incompatible Struct type CompositionField='%s' CompositionFieldType='%s', compositionRowsType='%s'", row.Entity.Name, compositionField.Name, compositionField.ReflectType().String(), reflect.TypeOf(compositionRows.Value).String())).PrintfError()
 				}
 			} else {
 				_log.Debug("Reference Composition - Entity NOT FOUND: requestID, entityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields, keyArgs", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString(), keyArgs)

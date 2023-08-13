@@ -71,8 +71,10 @@ func (s *Service) setUnsafe(entity *_meta.Entity, cacheKey string, entry *CacheE
 		// Найдем структуру по ключу, если указатель отличается от нашего, то поставить признак Invalid и сбросить указатель
 		if cacheVal, exists := s.cache.Get(cacheKey); exists {
 			if cacheEntry, ok := cacheVal.(*CacheEntry); ok {
-				if cacheEntry.object.PtrValue != entry.object.PtrValue {
-					_log.Info("RESET cache entry - set object as Invalid: entityName, key, cacheKey, cacheEntry.PtrValue, new.PtrValue", entity.Name, cacheEntry.key.Name, cacheKey, &cacheEntry.object.PtrValue, &entry.object.PtrValue)
+				//if cacheEntry.object.PtrValue != entry.object.PtrValue {
+				if cacheEntry.object.Value != entry.object.Value {
+					//_log.Info("RESET cache entry - set object as Invalid: entityName, key, cacheKey, cacheEntry.PtrValue, new.PtrValue", entity.Name, cacheEntry.key.Name, cacheKey, &cacheEntry.object.PtrValue, &entry.object.PtrValue)
+					_log.Info("RESET cache entry - set object as Invalid: entityName, key, cacheKey, cacheEntry.PtrValue, new.PtrValue", entity.Name, cacheEntry.key.Name, cacheKey, cacheEntry.object.Value, entry.object.Value)
 					cacheEntry.object.SetCacheInvalid(true)
 					cacheEntry.clear()
 				}

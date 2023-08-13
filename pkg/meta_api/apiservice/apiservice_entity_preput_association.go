@@ -182,7 +182,7 @@ func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64
 
 			if associationRow != nil {
 				// Если типы можно присваивать
-				if reflect.TypeOf(associationRow.RV).AssignableTo(associationField.ReflectType()) {
+				if reflect.TypeOf(associationRow.Value).AssignableTo(associationField.ReflectType()) {
 					_log.Debug("Reference Association - Entity FOUND: requestID, row.EntityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
 					associationFieldRV.Set(associationRow.RV)

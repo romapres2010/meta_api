@@ -484,9 +484,9 @@ func (s *Service) constructFieldsMap(requestID uint64, entity *_meta.Entity, fie
 				myErr.Details = errDetail
 				// вернем ожидаемый формат структуры
 				if rowExpected, err := s.newRowAll(requestID, entity, nil); err == nil {
-					myErr.Extra = rowExpected.PtrValue
+					//myErr.Extra = rowExpected.PtrValue
+					myErr.Extra = rowExpected.Value
 				}
-				//myErr.Extra, _, _ = s.newRowPtrRestrict(requestID, entity, nil) // вернем ожидаемый формат структуры
 				return nil, myErr
 			}
 
