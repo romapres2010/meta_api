@@ -60,72 +60,50 @@ func newObject(entity *Entity, fields FieldsMap, value interface{}, reflectValue
 		IsSlice:      isSlice,
 	}
 
-	//if len(entity.associationMap) > 0 {
-	//	o.associationMap = make(ObjectReferenceMap, len(entity.associationMap))
-	//}
-	//
-	//if len(entity.compositionMap) > 0 {
-	//	o.compositionMap = make(ObjectReferenceMap, len(entity.compositionMap))
-	//}
-
 	return o
 }
 
-func (o *Object) NewFromPtrValue(ptrValue *interface{}, isSlice bool) *Object {
-	if o != nil && ptrValue != nil && o.Entity != nil {
-		out := &Object{
-			//Key:        key,
-			Entity:       o.Entity,
-			StructType:   o.StructType,
-			Fields:       o.Fields,
-			Value:        *ptrValue,
-			PtrValue:     ptrValue,
-			RV:           reflect.ValueOf(*ptrValue),
-			cacheInvalid: false,
-			IsSlice:      isSlice,
-			Options:      o.Options,
-		}
+//func (o *Object) NewFromPtrValue(ptrValue *interface{}, isSlice bool) *Object {
+//	if o != nil && ptrValue != nil && o.Entity != nil {
+//		out := &Object{
+//			//Key:        key,
+//			Entity:       o.Entity,
+//			StructType:   o.StructType,
+//			Fields:       o.Fields,
+//			Value:        *ptrValue,
+//			PtrValue:     ptrValue,
+//			RV:           reflect.ValueOf(*ptrValue),
+//			cacheInvalid: false,
+//			IsSlice:      isSlice,
+//			Options:      o.Options,
+//		}
+//
+//		return out
+//	}
+//	_err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && ptrValue != nil {}", []interface{}{o, ptrValue}).PrintfError()
+//	return nil
+//}
 
-		//if len(o.Entity.associationMap) > 0 {
-		//	out.associationMap = make(ObjectReferenceMap, len(o.Entity.associationMap))
-		//}
-		//
-		//if len(o.Entity.compositionMap) > 0 {
-		//	out.compositionMap = make(ObjectReferenceMap, len(o.Entity.compositionMap))
-		//}
-		return out
-	}
-	_err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && ptrValue != nil {}", []interface{}{o, ptrValue}).PrintfError()
-	return nil
-}
-
-func (o *Object) NewFromValue(value interface{}, isSlice bool) *Object {
-	if o != nil && value != nil && o.Entity != nil {
-		out := &Object{
-			//Key:        key,
-			Entity:       o.Entity,
-			StructType:   o.StructType,
-			Fields:       o.Fields,
-			Value:        value,
-			PtrValue:     &value,
-			RV:           reflect.ValueOf(value),
-			cacheInvalid: false,
-			IsSlice:      isSlice,
-			Options:      o.Options,
-		}
-
-		//if len(o.Entity.associationMap) > 0 {
-		//	out.associationMap = make(ObjectReferenceMap, len(o.Entity.associationMap))
-		//}
-		//
-		//if len(o.Entity.compositionMap) > 0 {
-		//	out.compositionMap = make(ObjectReferenceMap, len(o.Entity.compositionMap))
-		//}
-		return out
-	}
-	_err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && value != nil {}", []interface{}{o, value}).PrintfError()
-	return nil
-}
+//func (o *Object) NewFromValue(value interface{}, isSlice bool) *Object {
+//	if o != nil && value != nil && o.Entity != nil {
+//		out := &Object{
+//			//Key:        key,
+//			Entity:       o.Entity,
+//			StructType:   o.StructType,
+//			Fields:       o.Fields,
+//			Value:        value,
+//			PtrValue:     &value,
+//			RV:           reflect.ValueOf(value),
+//			cacheInvalid: false,
+//			IsSlice:      isSlice,
+//			Options:      o.Options,
+//		}
+//
+//		return out
+//	}
+//	_err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && value != nil {}", []interface{}{o, value}).PrintfError()
+//	return nil
+//}
 
 func (o *Object) NewFromRV(rv reflect.Value, isSlice bool) *Object {
 	if o != nil && o.Entity != nil {
@@ -143,13 +121,6 @@ func (o *Object) NewFromRV(rv reflect.Value, isSlice bool) *Object {
 			Options:      o.Options,
 		}
 
-		//if len(o.Entity.associationMap) > 0 {
-		//	out.associationMap = make(ObjectReferenceMap, len(o.Entity.associationMap))
-		//}
-		//
-		//if len(o.Entity.compositionMap) > 0 {
-		//	out.compositionMap = make(ObjectReferenceMap, len(o.Entity.compositionMap))
-		//}
 		return out
 	}
 	_err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil {}", []interface{}{o}).PrintfError()
@@ -252,17 +223,19 @@ func (o *Object) Copy(copyAssociation bool, copyComposition bool) *Object {
 		}
 
 		if copyAssociation && len(o.Entity.associationMap) > 0 {
-			out.AssociationMap = make(ObjectReferenceMap, len(o.AssociationMap))
-			for key, object := range o.AssociationMap {
-				out.AssociationMap[key] = object
-			}
+			out.CopyAssociationFrom(o)
+			//out.AssociationMap = make(ObjectReferenceMap, len(o.AssociationMap))
+			//for key, object := range o.AssociationMap {
+			//	out.AssociationMap[key] = object
+			//}
 		}
 
 		if copyComposition && len(o.Entity.compositionMap) > 0 {
-			out.CompositionMap = make(ObjectReferenceMap, len(o.CompositionMap))
-			for key, object := range o.CompositionMap {
-				out.CompositionMap[key] = object
-			}
+			out.CopyCompositionFrom(o)
+			//out.CompositionMap = make(ObjectReferenceMap, len(o.CompositionMap))
+			//for key, object := range o.CompositionMap {
+			//	out.CompositionMap[key] = object
+			//}
 		}
 
 		return out
