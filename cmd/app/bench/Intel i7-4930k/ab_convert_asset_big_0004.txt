@@ -9,40 +9,40 @@ Server Software:
 Server Hostname:        127.0.0.1
 Server Port:            3000
 
-Document Path:          /app/system/entities/convert/Asset/json?[from_entity]=Asset&[multi_row]=true&[use_cache]=true
+Document Path:          /app/system/entities/convert/Asset/json?[out_format]=json&[from_entity]=Asset&[multi_row]=true&[use_cache]=true
 Document Length:        Variable
 
 Concurrency Level:      4
-Time taken for tests:   86.028 seconds
+Time taken for tests:   102.596 seconds
 Complete requests:      1000
 Failed requests:        0
 Keep-Alive requests:    0
-Total transferred:      7986048092 bytes
-Total body sent:        7869677000
-HTML transferred:       7985900092 bytes
-Requests per second:    11.62 [#/sec] (mean)
-Time per request:       344.112 [ms] (mean)
-Time per request:       86.028 [ms] (mean, across all concurrent requests)
-Transfer rate:          90655.06 [Kbytes/sec] received
-                        89334.05 kb/s sent
-                        179989.11 kb/s total
+Total transferred:      7869569000 bytes
+Total body sent:        7869695000
+HTML transferred:       7869421000 bytes
+Requests per second:    9.75 [#/sec] (mean)
+Time per request:       410.385 [ms] (mean)
+Time per request:       102.596 [ms] (mean, across all concurrent requests)
+Transfer rate:          74906.55 [Kbytes/sec] received
+                        74907.75 kb/s sent
+                        149814.30 kb/s total
 
 Connection Times (ms)
               min  mean[+/-sd] median   max
-Connect:        0    0   0.5      1       4
-Processing:   297  342  16.1    338     417
-Waiting:      279  321  13.9    319     381
-Total:        298  342  16.1    339     418
+Connect:        0    0   0.5      1       3
+Processing:   365  408  23.0    405     582
+Waiting:      334  386  21.1    383     554
+Total:        365  409  23.0    405     582
 WARNING: The median and mean for the initial connection time are not within a normal deviation
         These results are probably not that reliable.
 
 Percentage of the requests served within a certain time (ms)
-  50%    339
-  66%    346
-  75%    351
-  80%    354
-  90%    364
-  95%    373
-  98%    387
-  99%    393
- 100%    418 (longest request)
+  50%    405
+  66%    414
+  75%    420
+  80%    424
+  90%    435
+  95%    446
+  98%    464
+  99%    484
+ 100%    582 (longest request)
