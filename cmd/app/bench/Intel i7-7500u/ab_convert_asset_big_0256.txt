@@ -9,39 +9,38 @@ Server Software:
 Server Hostname:        127.0.0.1
 Server Port:            3000
 
-Document Path:          /app/system/entities/convert/Asset/json?[from_entity]=Asset&[multi_row]=true&[use_cache]=true
+Document Path:          /app/system/entities/convert/Asset/json?[out_format]=json&[from_entity]=Asset&[multi_row]=true&[use_cache]=true
 Document Length:        Variable
 
 Concurrency Level:      256
-Time taken for tests:   130.862 seconds
+Time taken for tests:   622.035 seconds
 Complete requests:      1000
-Failed requests:        5
-   (Connect: 5, Receive: 0, Length: 0, Exceptions: 0)
+Failed requests:        0
 Keep-Alive requests:    0
-Total transferred:      3489850000 bytes
-Total body sent:        3489958000
-HTML transferred:       3489702000 bytes
-Requests per second:    7.64 [#/sec] (mean)
-Time per request:       33500.765 [ms] (mean)
-Time per request:       130.862 [ms] (mean, across all concurrent requests)
-Transfer rate:          26043.06 [Kbytes/sec] received
-                        26043.87 kb/s sent
-                        52086.93 kb/s total
+Total transferred:      7869569000 bytes
+Total body sent:        7869695000
+HTML transferred:       7869421000 bytes
+Requests per second:    1.61 [#/sec] (mean)
+Time per request:       159241.028 [ms] (mean)
+Time per request:       622.035 [ms] (mean, across all concurrent requests)
+Transfer rate:          12354.81 [Kbytes/sec] received
+                        12355.01 kb/s sent
+                        24709.81 kb/s total
 
 Connection Times (ms)
               min  mean[+/-sd] median   max
-Connect:        0    7 120.0      0    2411
-Processing:  1187 30787 11310.6  27636   63245
-Waiting:      122 29920 11089.0  26970   62691
-Total:       1188 30795 11305.0  27636   63245
+Connect:        0    0   1.7      0      16
+Processing:  2249 149057 40546.4 153282  269113
+Waiting:      658 146957 40393.1 150963  268761
+Total:       2249 149057 40546.3 153282  269113
 
 Percentage of the requests served within a certain time (ms)
-  50%  27636
-  66%  30017
-  75%  35675
-  80%  38085
-  90%  48562
-  95%  56401
-  98%  62985
-  99%  63096
- 100%  63245 (longest request)
+  50%  153282
+  66%  167658
+  75%  176692
+  80%  183201
+  90%  198120
+  95%  209163
+  98%  219883
+  99%  226642
+ 100%  269113 (longest request)
