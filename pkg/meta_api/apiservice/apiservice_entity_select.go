@@ -330,7 +330,8 @@ func (s *Service) selectExternal(ctx context.Context, requestID uint64, entity *
                 rowsOutRV := reflect.Indirect(rowsOut.RV)
                 rowsOutRVLen := rowsOutRV.Len()
                 for i := 0; i < rowsOutRVLen; i++ {
-                    rowOutPtrRV := rowsOutRV.Index(i).Addr() // указатель на текущую структуру
+                    //rowOutPtrRV := rowsOutRV.Index(i).Addr() // указатель на текущую структуру
+                    rowOutPtrRV := rowsOutRV.Index(i) // указатель на текущую структуру
                     rowOut := rowsOut.NewFromRV(rowOutPtrRV, false)
                     rowsOut.AppendObject(rowOut)
                 }

@@ -100,7 +100,8 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
 						}
 
 						// добавляем в slice структуру из указателя - ошибки встроены
-						compositionRowsRV.Set(reflect.Append(compositionRowsRV, reflect.Indirect(compositionRow.RV)))
+						//compositionRowsRV.Set(reflect.Append(compositionRowsRV, reflect.Indirect(compositionRow.RV)))
+						compositionRowsRV.Set(reflect.Append(compositionRowsRV, compositionRow.RV))
 
 					} else {
 
@@ -127,9 +128,11 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
 					// Добавляем в массив объектов
 					compositionRows.AppendObject(compositionRow)
 
-					// Успешная обработка - копируем в slice структуру (создается физическая новая копия)
-					// TODO - подумать как сделать массив указателей
-					compositionRowsRV.Set(reflect.Append(compositionRowsRV, reflect.Indirect(compositionRow.RV)))
+					//// Успешная обработка - копируем в slice структуру (создается физическая новая копия)
+					//compositionRowsRV.Set(reflect.Append(compositionRowsRV, reflect.Indirect(compositionRow.RV)))
+
+					// Успешная обработка - вставляем в slice *struct{}
+					compositionRowsRV.Set(reflect.Append(compositionRowsRV, compositionRow.RV))
 				}
 			}
 
