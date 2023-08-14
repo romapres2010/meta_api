@@ -228,6 +228,7 @@ func (entity *Entity) NewStruct(fields FieldsMap, typeCacheKey string) (cacheHit
     return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if entity != nil {}", []interface{}{entity}).PrintfError()
 }
 
+// TODO - передавать размерность массива
 func (entity *Entity) NewSlice(fields FieldsMap, typeCacheKey string) (cacheHit bool, slice *Object, err error) {
     if entity != nil {
 
@@ -251,6 +252,7 @@ func (entity *Entity) NewSlice(fields FieldsMap, typeCacheKey string) (cacheHit 
             _log.Debug("Found Entity Object Type in Cache: entityName, typeCacheKey", entity.Name, typeCacheKey)
         }
 
+        // TODO - перейти на MakeSlice()
         slicePtrRV := reflect.New(typeCacheEntry.sliceType)
 
         slice = newObject(entity, fields, slicePtrRV.Interface(), slicePtrRV, typeCacheEntry.structType, typeCacheEntry.structPtrType, true)

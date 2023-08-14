@@ -238,7 +238,7 @@ func (s *Service) constructFilteredSlice(requestID uint64, filteredRows interfac
                 rowsOut.CopyAssociationFrom(rows) // Скопировать все Association
                 rowsOut.CopyCompositionFrom(rows) // Скопировать все Composition
 
-                // Собственно rowsOut, в который будем вставлять *[]struct
+                // Собственно rowsOut, в который будем вставлять *struct
                 rowsOutRV := reflect.Indirect(rowsOut.RV)
 
                 // Обработаем все строки в отфильтрованном []interface{}
