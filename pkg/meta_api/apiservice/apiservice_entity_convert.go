@@ -239,14 +239,18 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, ent
 
         } // Предобработка - каскадная обработка, вычисления, валидация
 
-        // Сформировать выходную структуру с нужным составом полей
-        if rowOut, err = s.newRowRestrict(requestID, entityOut, outFields, processOptions); err != nil {
-            errors.Append(requestID, err)
-        } else {
-            // Скопируем только те поля, которые нужные в ответе
-            if err = entityOut.CopyStruct(rowIn, rowOut, outFields); err != nil {
+        if outFields != nil {
+            // Сформировать выходную структуру с нужным составом полей
+            if rowOut, err = s.newRowRestrict(requestID, entityOut, outFields, processOptions); err != nil {
                 errors.Append(requestID, err)
+            } else {
+                // Скопируем только те поля, которые нужные в ответе
+                if err = entityOut.CopyStruct(rowIn, rowOut, outFields); err != nil {
+                    errors.Append(requestID, err)
+                }
             }
+        } else {
+            rowOut = rowIn
         }
 
         // TODO - проверка что ключи Association и Composition совпадают с у родителей и детей

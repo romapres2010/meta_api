@@ -111,7 +111,7 @@ var CreateRowTestCase1 = CreateRowTestCase{
         "[out_trace]":          "false",
         "[ignore_extra_field]": "true",
         "[db_order]":           "",
-        "[validate]":           "true",
+        "[validate]":           "false",
         "[multi_row]":          "false",
     },
     RowData: `

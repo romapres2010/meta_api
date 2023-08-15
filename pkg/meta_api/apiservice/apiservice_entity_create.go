@@ -253,7 +253,13 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 
             for _, key := range entity.Keys {
                 if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
-                    exists, _, keyArgs, err := s.getByKeyUnsafe(ctx, requestID, entity, processOptions, queryOptions, rowIn, key.FieldsMap(), key)
+                    var keyFieldsMap _meta.FieldsMap
+                    if rowIn.Options.UseCache {
+                        keyFieldsMap = nil // ограничение состава полей key.FieldsMap() приводит к копированию - снижает производительность
+                    } else {
+                        keyFieldsMap = key.FieldsMap()
+                    }
+                    exists, _, keyArgs, err := s.getByKeyUnsafe(ctx, requestID, entity, processOptions, queryOptions, rowIn, keyFieldsMap, key)
                     if err != nil {
                         errors.Append(requestID, err)
                     } else {
@@ -291,14 +297,18 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
                             //}
 
                             // TODO - вынести в общий блок rowInPtr и rowResultPtr
-                            // Сформировать выходную структуру с нужным составом полей
-                            if rowOut, err = s.newRowRestrict(requestID, entity, outFields, processOptions); err != nil {
-                                errors.Append(requestID, err)
-                            } else {
-                                // Скопируем только те поля, которые нужные в ответе
-                                if err = entity.CopyStruct(rowResult, rowOut, outFields); err != nil {
+                            if outFields != nil {
+                                // Сформировать выходную структуру с нужным составом полей
+                                if rowOut, err = s.newRowRestrict(requestID, entity, outFields, processOptions); err != nil {
                                     errors.Append(requestID, err)
+                                } else {
+                                    // Скопируем только те поля, которые нужные в ответе
+                                    if err = entity.CopyStruct(rowResult, rowOut, outFields); err != nil {
+                                        errors.Append(requestID, err)
+                                    }
                                 }
+                            } else {
+                                rowOut = rowResult // копировать структуры не нужно
                             }
                         }
                     }
