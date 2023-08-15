@@ -1,117 +1,117 @@
 package apiservice
 
 import (
-	_err "github.com/romapres2010/meta_api/pkg/common/error"
-	_log "github.com/romapres2010/meta_api/pkg/common/logger"
-	_meta "github.com/romapres2010/meta_api/pkg/common/meta"
+    _err "github.com/romapres2010/meta_api/pkg/common/error"
+    _log "github.com/romapres2010/meta_api/pkg/common/logger"
+    _meta "github.com/romapres2010/meta_api/pkg/common/meta"
 )
 
-func (s *Service) newSlice(requestID uint64, entity *_meta.Entity, fieldsMap _meta.FieldsMap, typeCacheKey string, processOptions *_meta.Options) (slice *_meta.Object, err error) {
-	if s != nil && entity != nil {
+func (s *Service) newSlice(requestID uint64, entity *_meta.Entity, fieldsMap _meta.FieldsMap, typeCacheKey string, processOptions *_meta.Options, len, cap int) (slice *_meta.Object, err error) {
+    if s != nil && entity != nil {
 
-		cacheHit := false
+        cacheHit := false
 
-		// Создать новый объект - возврат указателя и признак был ли тип в cache
-		if cacheHit, slice, err = entity.NewSlice(fieldsMap, typeCacheKey); err != nil {
-			return nil, err
-		}
-		slice.Options = processOptions
+        // Создать новый объект - возврат указателя и признак был ли тип в cache
+        if cacheHit, slice, err = entity.NewSlice(fieldsMap, typeCacheKey, len, cap); err != nil {
+            return nil, err
+        }
+        slice.Options = processOptions
 
-		// регистрируем правило на созданный тип структуры если его еще не было в cache
-		if !cacheHit {
-			rules := entity.ValidationRules()
-			s.validator.RegisterValidationRules(rules, slice.Value)
-			_log.Debug("RegisterValidationRules: externalId, entity.Name, entity.Type, rules", requestID, entity.Name, slice.StructType.String(), rules)
-		}
+        // регистрируем правило на созданный тип структуры если его еще не было в cache
+        if !cacheHit {
+            rules := entity.ValidationRules()
+            s.validator.RegisterValidationRules(rules, slice.Value)
+            _log.Debug("RegisterValidationRules: externalId, entity.Name, entity.Type, rules", requestID, entity.Name, slice.StructType.String(), rules)
+        }
 
-		return slice, nil
-	}
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
+        return slice, nil
+    }
+    return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
 }
 
-func (s *Service) newSliceAll(requestID uint64, entity *_meta.Entity, processOptions *_meta.Options) (slice *_meta.Object, err error) {
-	if s != nil && entity != nil {
-		return s.newSlice(requestID, entity, nil, entity.DefTypeCacheKey(), processOptions)
-	}
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
+func (s *Service) newSliceAll(requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, len, cap int) (slice *_meta.Object, err error) {
+    if s != nil && entity != nil {
+        return s.newSlice(requestID, entity, nil, entity.DefTypeCacheKey(), processOptions, len, cap)
+    }
+    return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
 }
 
-func (s *Service) newSliceRestrict(requestID uint64, entity *_meta.Entity, fieldsMap _meta.FieldsMap, processOptions *_meta.Options) (slice *_meta.Object, err error) {
-	if s != nil && entity != nil {
+func (s *Service) newSliceRestrict(requestID uint64, entity *_meta.Entity, fieldsMap _meta.FieldsMap, processOptions *_meta.Options, len, cap int) (slice *_meta.Object, err error) {
+    if s != nil && entity != nil {
 
-		if fieldsMap != nil {
-			entity.AddPkFieldsToMap(&fieldsMap)     // Ключевые поля PK всегда выводим
-			entity.AddSystemFieldsToMap(&fieldsMap) // Добавим системные поля
-		}
+        if fieldsMap != nil {
+            entity.AddPkFieldsToMap(&fieldsMap)     // Ключевые поля PK всегда выводим
+            entity.AddSystemFieldsToMap(&fieldsMap) // Добавим системные поля
+        }
 
-		typeCacheKey := entity.TypeCacheKey(_meta.TYPE_CACHE_KEY_PREFIX_ALL, fieldsMap)
+        typeCacheKey := entity.TypeCacheKey(_meta.TYPE_CACHE_KEY_PREFIX_ALL, fieldsMap)
 
-		slice, err = s.newSlice(requestID, entity, fieldsMap, typeCacheKey, processOptions)
-		if err != nil {
-			return nil, err
-		}
+        slice, err = s.newSlice(requestID, entity, fieldsMap, typeCacheKey, processOptions, len, cap)
+        if err != nil {
+            return nil, err
+        }
 
-		return slice, nil
-	}
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
+        return slice, nil
+    }
+    return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
 }
 
 func (s *Service) newRow(requestID uint64, entity *_meta.Entity, fieldsMap _meta.FieldsMap, typeCacheKey string, processOptions *_meta.Options) (row *_meta.Object, err error) {
-	if s != nil && entity != nil {
+    if s != nil && entity != nil {
 
-		cacheHit := false
+        cacheHit := false
 
-		// Создать новый объект - возврат указателя и признак был ли тип в cache
-		cacheHit, row, err = entity.NewStruct(fieldsMap, typeCacheKey)
-		if err != nil {
-			return nil, err
-		}
-		row.Options = processOptions
+        // Создать новый объект - возврат указателя и признак был ли тип в cache
+        cacheHit, row, err = entity.NewStruct(fieldsMap, typeCacheKey)
+        if err != nil {
+            return nil, err
+        }
+        row.Options = processOptions
 
-		// регистрируем правило на созданный тип структуры если его еще не было в cache
-		if !cacheHit {
-			rules := entity.ValidationRules()
-			s.validator.RegisterValidationRules(rules, row.Value)
-			_log.Debug("RegisterValidationRules: externalId, entity.Name, entity.Type, rules", requestID, entity.Name, row.StructType.String(), rules)
-		}
+        // регистрируем правило на созданный тип структуры если его еще не было в cache
+        if !cacheHit {
+            rules := entity.ValidationRules()
+            s.validator.RegisterValidationRules(rules, row.Value)
+            _log.Debug("RegisterValidationRules: externalId, entity.Name, entity.Type, rules", requestID, entity.Name, row.StructType.String(), rules)
+        }
 
-		return row, nil
-	}
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
+        return row, nil
+    }
+    return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
 }
 
 func (s *Service) newRowAll(requestID uint64, entity *_meta.Entity, processOptions *_meta.Options) (row *_meta.Object, err error) {
-	if s != nil && entity != nil {
-		return s.newRow(requestID, entity, nil, entity.DefTypeCacheKey(), processOptions)
-	}
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
+    if s != nil && entity != nil {
+        return s.newRow(requestID, entity, nil, entity.DefTypeCacheKey(), processOptions)
+    }
+    return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
 }
 
 func (s *Service) newRowAllEmptyTag(requestID uint64, entity *_meta.Entity, processOptions *_meta.Options) (row *_meta.Object, err error) {
-	if s != nil && entity != nil {
-		return s.newRow(requestID, entity, nil, entity.DefTypeCacheKeyEmptyTag(), processOptions)
-	}
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
+    if s != nil && entity != nil {
+        return s.newRow(requestID, entity, nil, entity.DefTypeCacheKeyEmptyTag(), processOptions)
+    }
+    return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
 }
 
 func (s *Service) newRowRestrict(requestID uint64, entity *_meta.Entity, fieldsMap _meta.FieldsMap, processOptions *_meta.Options) (row *_meta.Object, err error) {
-	if s != nil && entity != nil {
+    if s != nil && entity != nil {
 
-		if fieldsMap != nil {
-			entity.AddPkFieldsToMap(&fieldsMap)     // Ключевые поля PK всегда выводим
-			entity.AddSystemFieldsToMap(&fieldsMap) // Добавим системные поля
-		}
+        if fieldsMap != nil {
+            entity.AddPkFieldsToMap(&fieldsMap)     // Ключевые поля PK всегда выводим
+            entity.AddSystemFieldsToMap(&fieldsMap) // Добавим системные поля
+        }
 
-		typeCacheKey := entity.TypeCacheKey(_meta.TYPE_CACHE_KEY_PREFIX_ALL, fieldsMap)
+        typeCacheKey := entity.TypeCacheKey(_meta.TYPE_CACHE_KEY_PREFIX_ALL, fieldsMap)
 
-		row, err = s.newRow(requestID, entity, fieldsMap, typeCacheKey, processOptions)
-		if err != nil {
-			return nil, err
-		}
+        row, err = s.newRow(requestID, entity, fieldsMap, typeCacheKey, processOptions)
+        if err != nil {
+            return nil, err
+        }
 
-		return row, nil
-	}
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
+        return row, nil
+    }
+    return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
 }
 
 //func (s *Service) newSlicePtr(requestID uint64, entity *_meta.Entity, fieldsMap _meta.fieldsMap, key string) (slicePtr interface{}, sliceType reflect.Type, err error) {

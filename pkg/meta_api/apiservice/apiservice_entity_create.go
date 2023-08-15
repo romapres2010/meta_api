@@ -139,19 +139,20 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entit
 			return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name))
 		}
 
+		// Собственно slice, из которого будем считывать данные
+		rowsInValue := reflect.Indirect(rowsIn.RV)
+		rowsInValueLen := rowsInValue.Len()
+
 		// Сформировать выходную структуру - указатель на slice
-		if rowsOut, err = s.newSliceRestrict(requestID, entity, outFields, processOptions); err != nil {
+		if rowsOut, err = s.newSliceRestrict(requestID, entity, outFields, processOptions, 0, rowsInValueLen); err != nil {
 			return nil, err
 		}
 
-		// Собственно slice, из которого будем считывать данные
-		rowsInValue := reflect.Indirect(rowsIn.RV)
 		// Собственно slice, в который будем вставлять
 		rowsOutValue := reflect.Indirect(rowsOut.RV)
 
 		// TODO - создавать в рамках одной транзакции ???
 		// Обработаем все строки во входной структуре
-		rowsInValueLen := rowsInValue.Len()
 		for i := 0; i < rowsInValueLen; i++ {
 			var rowOut *_meta.Object
 

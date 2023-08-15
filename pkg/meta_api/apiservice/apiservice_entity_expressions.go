@@ -231,7 +231,7 @@ func (s *Service) constructFilteredSlice(requestID uint64, filteredRows interfac
             if filteredRowsRVLen := filteredRowsRV.Len(); filteredRowsRVLen > 0 {
 
                 // Создадим новый rowsOut под тот же тип данных и набор полей
-                rowsOut, err = s.newSliceRestrict(requestID, rows.Entity, rows.Fields, rows.Options)
+                rowsOut, err = s.newSliceRestrict(requestID, rows.Entity, rows.Fields, rows.Options, 0, filteredRowsRVLen)
                 if err != nil {
                     return nil, err
                 }
