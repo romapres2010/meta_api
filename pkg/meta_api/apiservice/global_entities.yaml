@@ -1,0 +1,50 @@
+source_dir: "./../../../cmd/app/cfg/entities/"
+definition:
+    -   name: VersionedEntity
+        source: File
+        format: json
+        source_file: "0.1 - VersionedEntity v.2.json"
+    -   name: NamedEntity
+        source: File
+        format: json
+        source_file: "0.2 - NamedEntity v.2.json"
+    -   name: HierarchicalNamedEntity
+        source: File
+        format: json
+        source_file: "0.3 - HierarchicalNamedEntity v.2.json"
+    -   name:   AssetClass
+        source: File
+        format: json
+        source_file: "1 - asset_class v.2.json"
+    -   name:   AssetCriticality
+        source: File
+        format: json
+        source_file: "2 - asset_criticality v.2.json"
+    -   name:   AssetStatus
+        source: File
+        format: json
+        source_file: "3 - asset_status v.2.json"
+    -   name:   AssetType
+        source: File
+        format: json
+        source_file: "4 - asset_type v.2.json"
+    -   name:   Division
+        source: File
+        format: json
+        source_file: "5 - division v.2.json"
+    -   name:   Asset
+        source: File
+        format: json
+        source_file: "6 - assert v.2.json"
+    -   name:   AssetOracle
+        source: File
+        format: json
+        source_file: "6 - AssertOracle v.2.json"
+    -   name:   Positions
+        source: File
+        format: json
+        source_file: "7 - position v.1.json"
+    -   name:   Users
+        source: File
+        format: json
+        source_file: "8 - user v.1.json"

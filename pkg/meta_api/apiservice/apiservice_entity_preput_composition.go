@@ -47,7 +47,6 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
         }
 
         // Извлечем из interface{} -> []map[string]interface{}
-        //compositionSliceRV := reflect.ValueOf(reflect.Indirect(compositionFieldRV).Interface())
         compositionSliceRV := reflect.ValueOf(compositionFieldRV.Interface())
 
         // Если исходных данных нет, то пробросим
@@ -77,7 +76,6 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
             // Обработаем все строки во входной структуре
             for i := 0; i < compositionSliceValueLen; i++ {
 
-                //compositionSliceRowRV := compositionSliceRV.Index(i).Addr() // указатель на текущий элемент массива *map[string]interface{} в виде interface {}
                 compositionSliceRowRV := compositionSliceRV.Index(i) // текущий элемент slice - map[string]interface{} в виде interface {}
 
                 // Создадим структуру под список полей
@@ -87,7 +85,6 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
                 }
 
                 // Скопируем только те поля, которые нужные в ответе
-                //if err = toEntity.CopyMapToStruct(reflect.Indirect(reflect.Indirect(compositionSliceRowRV)).Interface(), compositionRow, queryOptionsParseRef.Fields); err != nil {
                 if err = toEntity.CopyMapToStruct(compositionSliceRowRV.Interface(), compositionRow, queryOptionsParseRef.Fields); err != nil {
 
                     if row.Options.EmbedError { // Если ошибки встраиваем
@@ -101,7 +98,6 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
                         }
 
                         // добавляем в slice структуру из указателя - ошибки встроены
-                        //compositionRowsRV.Set(reflect.Append(compositionRowsRV, reflect.Indirect(compositionRow.RV)))
                         compositionRowsRV.Set(reflect.Append(compositionRowsRV, compositionRow.RV))
 
                     } else {
@@ -128,9 +124,6 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
 
                     // Добавляем в массив объектов
                     compositionRows.AppendObject(compositionRow)
-
-                    //// Успешная обработка - копируем в slice структуру (создается физическая новая копия)
-                    //compositionRowsRV.Set(reflect.Append(compositionRowsRV, reflect.Indirect(compositionRow.RV)))
 
                     // Успешная обработка - вставляем в slice *struct{}
                     compositionRowsRV.Set(reflect.Append(compositionRowsRV, compositionRow.RV))
