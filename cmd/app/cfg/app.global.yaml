@@ -349,6 +349,9 @@ worker_pool_service:
 metrics:
     metrics_namespace: com
     metrics_subsystem: meta_app
+    collect_meta_count_vec: true
+    collect_meta_duration_vec: true
+    collect_meta_duration: true
     collect_db_count_vec: true
     collect_db_duration_vec: true
     collect_db_duration: true

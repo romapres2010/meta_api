@@ -3,6 +3,7 @@ package apiservice
 import (
 	"context"
 	"fmt"
+	_metrics "github.com/romapres2010/meta_api/pkg/common/metrics"
 	"reflect"
 	"time"
 
@@ -125,6 +126,10 @@ func (s *Service) Select(ctx context.Context, requestID uint64, entity *_meta.En
 				}
 			}
 		} // Постобработка - каскадная обработка, вычисления, валидация
+
+		_metrics.IncMetaCountVec("Select", entity.Name)
+		_metrics.AddMetaDurationVec("Select", entity.Name, time.Now().Sub(tic))
+		_metrics.AddMetaDuration(time.Now().Sub(tic))
 
 		if len(errors) > 0 {
 			_log.Debug("ERROR: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))

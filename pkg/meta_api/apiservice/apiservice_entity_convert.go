@@ -3,6 +3,7 @@ package apiservice
 import (
 	"context"
 	"fmt"
+	_metrics "github.com/romapres2010/meta_api/pkg/common/metrics"
 	"reflect"
 	"strings"
 	"time"
@@ -185,6 +186,10 @@ func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, enti
 			}
 		}
 
+		_metrics.IncMetaCountVec("ConvertMulti", entityIn.Name)
+		_metrics.AddMetaDurationVec("ConvertMulti", entityIn.Name, time.Now().Sub(tic))
+		_metrics.AddMetaDuration(time.Now().Sub(tic))
+
 		if len(errors) > 0 {
 			_log.Debug("ERROR: requestID, entityName, duration", requestID, entityOut.Name, time.Now().Sub(tic))
 			return nil, errors.Error(requestID, fmt.Sprintf("Create Multi Entity '%s' - ERROR", entityOut.Name))
@@ -342,6 +347,10 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, ent
 		//		}
 		//	}
 		//} // Постобработка - каскадная обработка, вычисления, валидация
+
+		_metrics.IncMetaCountVec("ConvertSingle", entityIn.Name)
+		_metrics.AddMetaDurationVec("ConvertSingle", entityIn.Name, time.Now().Sub(tic))
+		_metrics.AddMetaDuration(time.Now().Sub(tic))
 
 		if len(errors) > 0 {
 			_log.Debug("ERROR: requestID, entityName, duration, errors", requestID, entityOut.Name, time.Now().Sub(tic), errors)

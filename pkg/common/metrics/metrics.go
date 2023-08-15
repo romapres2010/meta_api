@@ -25,6 +25,11 @@ type Config struct {
 	MetricsNamespace string `yaml:"metrics_namespace"`
 	MetricsSubsystem string `yaml:"metrics_subsystem"`
 
+	// Метрики Meta
+	CollectMetaCountVec    bool `yaml:"collect_meta_count_vec"`
+	CollectMetaDurationVec bool `yaml:"collect_meta_duration_vec"`
+	CollectMetaDuration    bool `yaml:"collect_meta_duration"`
+
 	// Метрики DB
 	CollectDBCountVec    bool `yaml:"collect_db_count_vec"`
 	CollectDBDurationVec bool `yaml:"collect_db_duration_vec"`
@@ -59,6 +64,11 @@ type Config struct {
 type Metrics struct {
 	Cfg      *Config
 	Registry *prometheus.Registry
+
+	// Метрики Meta
+	MetaCountVec    *prometheus.CounterVec
+	MetaDurationVec *prometheus.HistogramVec
+	MetaDuration    prometheus.Histogram
 
 	// Метрики DB
 	DBCountVec    *prometheus.CounterVec
@@ -130,12 +140,47 @@ func New(cfg *Config) (*Metrics, error) {
 
 	_log.Info("Dependency: ", "\n"+prommod.Print("app_name"))
 
+	{ // Метрики Meta
+		metrics.MetaCountVec = promauto.NewCounterVec(
+			prometheus.CounterOpts{
+				Namespace: cfg.MetricsNamespace,
+				Subsystem: cfg.MetricsSubsystem,
+				Name:      "meta_total_by_entity_operation",
+				Help:      "The total number of processed Meta by type",
+			},
+			[]string{"operation", "entity"},
+		)
+		metrics.MetaDurationVec = promauto.NewHistogramVec(
+			prometheus.HistogramOpts{
+				Namespace: cfg.MetricsNamespace,
+				Subsystem: cfg.MetricsSubsystem,
+				Name:      "meta_duration_ms_by_entity_operation",
+				Help:      "The duration histogram of Meta operation in ms by type",
+				Buckets:   []float64{0.001, 0.01, 0.1, 5, 10, 50, 100, 500, 1000, 5000},
+			},
+			[]string{"operation", "entity"},
+		)
+
+		metrics.MetaDuration = promauto.NewHistogram(
+			prometheus.HistogramOpts{
+				Namespace: cfg.MetricsNamespace,
+				Subsystem: cfg.MetricsSubsystem,
+				Name:      "meta_duration_ms",
+				Help:      "The duration histogram of Meta processing in ms",
+				Buckets:   []float64{0.001, 0.01, 0.1, 5, 10, 50, 100, 500, 1000, 5000},
+			})
+
+		metrics.Registry.MustRegister(metrics.MetaCountVec)
+		metrics.Registry.MustRegister(metrics.MetaDurationVec)
+		metrics.Registry.MustRegister(metrics.MetaDuration)
+	} // Метрики Meta
+
 	{ // Метрики DB
 		metrics.DBCountVec = promauto.NewCounterVec(
 			prometheus.CounterOpts{
 				Namespace: cfg.MetricsNamespace,
 				Subsystem: cfg.MetricsSubsystem,
-				Name:      "db_total",
+				Name:      "db_total_by_sql_statement",
 				Help:      "The total number of processed DB by sql statement",
 			},
 			[]string{"operation", "db", "sql"},
@@ -146,7 +191,7 @@ func New(cfg *Config) (*Metrics, error) {
 				Subsystem: cfg.MetricsSubsystem,
 				Name:      "db_duration_ms_by_sql_statement",
 				Help:      "The duration histogram of DB operation in ms by sql statement",
-				Buckets:   []float64{0.01, 0.05, 0.10, 0.50, 1.00, 5.00, 10.00},
+				Buckets:   []float64{0.1, 5, 10, 50, 100, 500, 1000},
 			},
 			[]string{"operation", "db", "sql"},
 		)
@@ -401,6 +446,24 @@ func GlobalMetrics() *Metrics {
 	return gMetrics
 }
 
+// Метрики Meta
+func IncMetaCountVec(operation, entity string) {
+	if gMetrics.Cfg.CollectMetaCountVec {
+		gMetrics.MetaCountVec.WithLabelValues(operation, entity).Inc()
+	}
+}
+
+func AddMetaDurationVec(operation, entity string, duration time.Duration) {
+	if gMetrics.Cfg.CollectMetaDurationVec {
+		gMetrics.MetaDurationVec.WithLabelValues(operation, entity).Observe(float64(duration.Milliseconds()))
+	}
+}
+func AddMetaDuration(duration time.Duration) {
+	if gMetrics.Cfg.CollectMetaDuration {
+		gMetrics.MetaDuration.Observe(float64(duration.Milliseconds()))
+	}
+}
+
 // Метрики DB
 func IncDBCountVec(tag, dbName, sql string) {
 	if gMetrics.Cfg.CollectDBCountVec {
@@ -478,7 +541,7 @@ func IncCalcDurationVec(label string, duration time.Duration) {
 	}
 }
 
-// Метрики JSON
+// Метрики парсинга
 func IncMarshalingDurationVec(format, operation, label string, duration time.Duration) {
 	if gMetrics.Cfg.CollectMarshalingDurationVec {
 		gMetrics.MarshalingDurationVec.WithLabelValues(format, operation, label).Observe(float64(duration.Milliseconds()))

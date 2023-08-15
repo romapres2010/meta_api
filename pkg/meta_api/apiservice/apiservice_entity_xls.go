@@ -30,7 +30,7 @@ func (s *Service) XlsMarshal(ctx context.Context, entityName string, queryOption
 			return nil, err
 		}
 
-		if _, rowsOutPtr, err = s.selectUnsafe(ctx, requestID, queryOptionsParse.Entity, processOptions, queryOptionsParse.Fields, queryOptions, queryOptionsParse.CascadeUp, queryOptionsParse.CascadeDown, nil); err != nil {
+		if _, rowsOutPtr, err = s.Select(ctx, requestID, queryOptionsParse.Entity, processOptions, queryOptionsParse.Fields, queryOptions, queryOptionsParse.CascadeUp, queryOptionsParse.CascadeDown, nil); err != nil {
 			return nil, err
 		}
 
