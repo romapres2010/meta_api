@@ -13,31 +13,31 @@ Document Path:          /app/system/entities/Asset/json?[out_format]=json&[1db_w
 Document Length:        Variable
 
 Concurrency Level:      8
-Time taken for tests:   16.773 seconds
+Time taken for tests:   16.603 seconds
 Complete requests:      1000
 Failed requests:        0
 Keep-Alive requests:    0
 Total transferred:      318278000 bytes
 HTML transferred:       318130000 bytes
-Requests per second:    59.62 [#/sec] (mean)
-Time per request:       134.185 [ms] (mean)
-Time per request:       16.773 [ms] (mean, across all concurrent requests)
-Transfer rate:          18530.79 [Kbytes/sec] received
+Requests per second:    60.23 [#/sec] (mean)
+Time per request:       132.827 [ms] (mean)
+Time per request:       16.603 [ms] (mean, across all concurrent requests)
+Transfer rate:          18720.15 [Kbytes/sec] received
 
 Connection Times (ms)
               min  mean[+/-sd] median   max
 Connect:        0    1   0.5      1       2
-Processing:    79  132  41.2    118     410
-Waiting:       75  132  41.2    117     408
-Total:         80  133  41.2    118     410
+Processing:    74  131  37.2    118     338
+Waiting:       70  130  37.1    117     337
+Total:         75  132  37.2    119     339
 
 Percentage of the requests served within a certain time (ms)
-  50%    118
-  66%    123
-  75%    127
-  80%    132
-  90%    218
-  95%    232
-  98%    250
-  99%    301
- 100%    410 (longest request)
+  50%    119
+  66%    122
+  75%    125
+  80%    129
+  90%    215
+  95%    225
+  98%    234
+  99%    240
+ 100%    339 (longest request)

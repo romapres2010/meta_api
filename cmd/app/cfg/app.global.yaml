@@ -265,30 +265,30 @@ api_db_storage:
 #            max_open_conns: 16          # максимальное количество открытых подключений
 #            max_idle_conns: 8           # максимальное количество простаивающих подключений
 #            driver_name: oracle         # имя драйвера "postgres" | "pgx" | "godror" | "oracle"
-#        Msutoir:
-#            name: Msutoir               # имя подключения
-#            host: localhost             # host БД
-#            port: "5432"                # порт листенера БД
-#            dbname: msutoir 	        # имя БД
-#            ssl_mode: disable           # режим SSL
-#            user: postgres              # пользователь для подключения к БД
-#            pass: postgres              # пароль пользователя
-#            conn_max_lifetime: 1000ms   # время жизни подключения в миллисекундах
-#            max_open_conns: 16          # максимальное количество открытых подключений
-#            max_idle_conns: 8           # максимальное количество простаивающих подключений
-#            driver_name: pgx            # имя драйвера "postgres" | "pgx" | "godror" | "oracle"
         Msutoir:
             name: Msutoir               # имя подключения
-            host: srvk01.borlas.ru      # host БД
+            host: localhost             # host БД
             port: "5432"                # порт листенера БД
             dbname: msutoir 	        # имя БД
             ssl_mode: disable           # режим SSL
-            user: msutoir               # пользователь для подключения к БД
-            pass: msutoir               # пароль пользователя
+            user: postgres              # пользователь для подключения к БД
+            pass: postgres              # пароль пользователя
             conn_max_lifetime: 1000ms   # время жизни подключения в миллисекундах
             max_open_conns: 16          # максимальное количество открытых подключений
             max_idle_conns: 8           # максимальное количество простаивающих подключений
-            driver_name: pgx            # имя драйвера "postgres" | "pgx" | "godror"
+            driver_name: pgx            # имя драйвера "postgres" | "pgx" | "godror" | "oracle"
+#        Msutoir:
+#            name: Msutoir               # имя подключения
+#            host: srvk01.borlas.ru      # host БД
+#            port: "5432"                # порт листенера БД
+#            dbname: msutoir 	        # имя БД
+#            ssl_mode: disable           # режим SSL
+#            user: msutoir               # пользователь для подключения к БД
+#            pass: msutoir               # пароль пользователя
+#            conn_max_lifetime: 1000ms   # время жизни подключения в миллисекундах
+#            max_open_conns: 16          # максимальное количество открытых подключений
+#            max_idle_conns: 8           # максимальное количество простаивающих подключений
+#            driver_name: pgx            # имя драйвера "postgres" | "pgx" | "godror"
 
 api_cache:
     num_counters: 10000000      # number of keys to track frequency of (10M)
