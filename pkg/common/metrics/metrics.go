@@ -28,6 +28,7 @@ type Config struct {
 	// Метрики DB
 	CollectDBCountVec    bool `yaml:"collect_db_count_vec"`
 	CollectDBDurationVec bool `yaml:"collect_db_duration_vec"`
+	CollectDBDuration    bool `yaml:"collect_db_duration"`
 
 	// Метрики HTTP request
 	CollectHTTPRequestsCountVec      bool `yaml:"collect_http_requests_count_vec"`
@@ -62,6 +63,7 @@ type Metrics struct {
 	// Метрики DB
 	DBCountVec    *prometheus.CounterVec
 	DBDurationVec *prometheus.HistogramVec
+	DBDuration    prometheus.Histogram
 
 	// Метрики HTTP request
 	HTTPRequestsCountVec      *prometheus.CounterVec
@@ -136,20 +138,31 @@ func New(cfg *Config) (*Metrics, error) {
 				Name:      "db_total",
 				Help:      "The total number of processed DB by sql statement",
 			},
-			[]string{"SQL"},
+			[]string{"operation", "db", "sql"},
 		)
 		metrics.DBDurationVec = promauto.NewHistogramVec(
 			prometheus.HistogramOpts{
 				Namespace: cfg.MetricsNamespace,
 				Subsystem: cfg.MetricsSubsystem,
-				Name:      "db_duration_ms",
+				Name:      "db_duration_ms_by_sql_statement",
 				Help:      "The duration histogram of DB operation in ms by sql statement",
 				Buckets:   []float64{0.01, 0.05, 0.10, 0.50, 1.00, 5.00, 10.00},
 			},
-			[]string{"SQL"},
+			[]string{"operation", "db", "sql"},
 		)
+
+		metrics.DBDuration = promauto.NewHistogram(
+			prometheus.HistogramOpts{
+				Namespace: cfg.MetricsNamespace,
+				Subsystem: cfg.MetricsSubsystem,
+				Name:      "db_duration_ms",
+				Help:      "The duration histogram of DB processing in ms",
+				Buckets:   []float64{0.1, 5, 10, 50, 100, 500, 1000},
+			})
+
 		metrics.Registry.MustRegister(metrics.DBCountVec)
 		metrics.Registry.MustRegister(metrics.DBDurationVec)
+		metrics.Registry.MustRegister(metrics.DBDuration)
 	} // Метрики DB
 
 	{ // Метрики HTTP
@@ -265,22 +278,22 @@ func New(cfg *Config) (*Metrics, error) {
 			prometheus.HistogramOpts{
 				Namespace: cfg.MetricsNamespace,
 				Subsystem: cfg.MetricsSubsystem,
-				Name:      "json_marshaling_duration_by_type",
-				Help:      "The duration histogram of JSON marshaling in ms by type",
+				Name:      "marshaling_duration_by_type",
+				Help:      "The duration histogram of marshaling in ms by type",
 				Buckets:   []float64{0.01, 0.05, 0.10, 0.50, 1.00, 5.00, 10.00, 100.00, 1000.00},
 			},
-			[]string{"type"},
+			[]string{"format", "operation", "label"},
 		)
 
 		metrics.UnMarshalingDurationVec = prometheus.NewHistogramVec(
 			prometheus.HistogramOpts{
 				Namespace: cfg.MetricsNamespace,
 				Subsystem: cfg.MetricsSubsystem,
-				Name:      "json_unmarshaling_duration_by_type",
-				Help:      "The duration histogram of JSON unmarshaling in ms by type",
+				Name:      "unmarshalling_duration_by_type",
+				Help:      "The duration histogram of unmarshalling in ms by type",
 				Buckets:   []float64{0.01, 0.05, 0.10, 0.50, 1.00, 5.00, 10.00, 100.00, 1000.00},
 			},
-			[]string{"type"},
+			[]string{"format", "operation", "label"},
 		)
 
 		metrics.Registry.MustRegister(metrics.MarshalingDurationVec)
@@ -362,6 +375,7 @@ var gDefConfig = &Config{
 	MetricsSubsystem:                 "app",
 	CollectDBCountVec:                false,
 	CollectDBDurationVec:             false,
+	CollectDBDuration:                false,
 	CollectHTTPRequestsCountVec:      false,
 	CollectHTTPErrorRequestsCountVec: false,
 	CollectHTTPRequestsDurationVec:   false,
@@ -388,14 +402,20 @@ func GlobalMetrics() *Metrics {
 }
 
 // Метрики DB
-func IncDBCountVec(sql string) {
+func IncDBCountVec(tag, dbName, sql string) {
 	if gMetrics.Cfg.CollectDBCountVec {
-		gMetrics.DBCountVec.WithLabelValues(sql).Inc()
+		gMetrics.DBCountVec.WithLabelValues(tag, dbName, sql).Inc()
 	}
 }
-func AddDBDurationVec(sql string, duration time.Duration) {
+
+func AddDBDurationVec(tag, dbName, sql string, duration time.Duration) {
 	if gMetrics.Cfg.CollectDBDurationVec {
-		gMetrics.DBDurationVec.WithLabelValues(sql).Observe(float64(duration.Milliseconds()))
+		gMetrics.DBDurationVec.WithLabelValues(tag, dbName, sql).Observe(float64(duration.Milliseconds()))
+	}
+}
+func AddDBDuration(duration time.Duration) {
+	if gMetrics.Cfg.CollectDBDuration {
+		gMetrics.DBDuration.Observe(float64(duration.Milliseconds()))
 	}
 }
 
@@ -410,9 +430,12 @@ func IncHTTPErrorRequestsCountVec(resource string, method string) {
 		gMetrics.HTTPErrorRequestsCountVec.WithLabelValues(resource, method).Inc()
 	}
 }
-func IncHTTPRequestsDurationVec(resource string, method string, state string, duration time.Duration) {
+
+// func IncHTTPRequestsDurationVec(resource string, method string, state string, duration time.Duration) {
+func IncHTTPRequestsDurationVec(resource string, method string, duration time.Duration) {
 	if gMetrics.Cfg.CollectHTTPRequestsDurationVec {
-		gMetrics.HTTPRequestsDurationVec.WithLabelValues(resource, method+": "+state).Observe(float64(duration.Milliseconds()))
+		//gMetrics.HTTPRequestsDurationVec.WithLabelValues(resource, method+": "+state).Observe(float64(duration.Milliseconds()))
+		gMetrics.HTTPRequestsDurationVec.WithLabelValues(resource, method).Observe(float64(duration.Milliseconds()))
 	}
 }
 func IncHTTPActiveRequestsCount() {
@@ -456,14 +479,14 @@ func IncCalcDurationVec(label string, duration time.Duration) {
 }
 
 // Метрики JSON
-func IncMarshalingDurationVec(label string, duration time.Duration) {
+func IncMarshalingDurationVec(format, operation, label string, duration time.Duration) {
 	if gMetrics.Cfg.CollectMarshalingDurationVec {
-		gMetrics.MarshalingDurationVec.WithLabelValues(label).Observe(float64(duration.Milliseconds()))
+		gMetrics.MarshalingDurationVec.WithLabelValues(format, operation, label).Observe(float64(duration.Milliseconds()))
 	}
 }
-func IncUnMarshalingDurationVec(label string, duration time.Duration) {
+func IncUnMarshalingDurationVec(format, operation, label string, duration time.Duration) {
 	if gMetrics.Cfg.CollectUnMarshalingDurationVec {
-		gMetrics.UnMarshalingDurationVec.WithLabelValues(label).Observe(float64(duration.Milliseconds()))
+		gMetrics.UnMarshalingDurationVec.WithLabelValues(format, operation, label).Observe(float64(duration.Milliseconds()))
 	}
 }
 

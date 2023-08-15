@@ -64,7 +64,7 @@ func (s *Service) MarshalXls(requestID uint64, val any, name string, inFile mult
 		}
 		buf = buffer.Bytes()
 	}
-	_metrics.IncMarshalingDurationVec("xls: "+name, time.Now().Sub(tic))
+	_metrics.IncMarshalingDurationVec("xls", "MarshalXls", name, time.Now().Sub(tic))
 
 	_log.Debug("SUCCESS: requestID, name, duration", requestID, name, time.Now().Sub(tic))
 	return buf, nil

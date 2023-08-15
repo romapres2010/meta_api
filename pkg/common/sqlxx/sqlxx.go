@@ -304,8 +304,10 @@ func (db *DB) Select(externalId uint64, tx *Tx, sqlT string, dest interface{}, a
 		//Выполняем запрос
 		tic := time.Now()
 		err := stm.Select(dest, args...)
-		_metrics.IncDBCountVec("Select:" + db.cfg.Name + ": " + sqlT)
-		_metrics.AddDBDurationVec("Select:"+db.cfg.Name+": "+sqlT, time.Now().Sub(tic))
+		_metrics.IncDBCountVec("Select:", db.cfg.Name, sqlT)
+		_metrics.AddDBDurationVec("Select:", db.cfg.Name, sqlT, time.Now().Sub(tic))
+		_metrics.AddDBDuration(time.Now().Sub(tic))
+
 		if err != nil {
 			return _err.WithCauseTyped(_err.ERR_DB_SELECT_ERROR, externalId, err, sqlID, sqlStm.Text, fmt.Sprint(args)).PrintfInfo()
 		}
@@ -348,8 +350,10 @@ func (db *DB) Get(externalId uint64, tx *Tx, sqlT string, dest interface{}, args
 		//Выполняем запрос
 		tic := time.Now()
 		err := stm.Get(dest, args...)
-		_metrics.IncDBCountVec("Get:" + db.cfg.Name + ": " + sqlT)
-		_metrics.AddDBDurationVec("Get:"+db.cfg.Name+": "+sqlT, time.Now().Sub(tic))
+		_metrics.IncDBCountVec("Get:", db.cfg.Name, sqlT)
+		_metrics.AddDBDurationVec("Get:", db.cfg.Name, sqlT, time.Now().Sub(tic))
+		_metrics.AddDBDuration(time.Now().Sub(tic))
+
 		if err != nil {
 			// NO_DATA_FOUND - ошибкой не считаем
 			if err == sql.ErrNoRows {
@@ -395,8 +399,10 @@ func (db *DB) Exec(externalId uint64, tx *Tx, sqlT string, args interface{}) (ro
 		// Выполняем DML
 		tic := time.Now()
 		res, err := tx.NamedExec(sqlStm.Text, args)
-		_metrics.IncDBCountVec("NamedExec:" + db.cfg.Name + ": " + sqlT)
-		_metrics.AddDBDurationVec("NamedExec:"+db.cfg.Name+": "+sqlT, time.Now().Sub(tic))
+		_metrics.IncDBCountVec("NamedExec:", db.cfg.Name, sqlT)
+		_metrics.AddDBDurationVec("NamedExec:", db.cfg.Name, sqlT, time.Now().Sub(tic))
+		_metrics.AddDBDuration(time.Now().Sub(tic))
+
 		if err != nil {
 			return 0, 0, _err.WithCauseTyped(_err.ERR_DB_EXEC_ERROR, externalId, err, sqlID, sqlStm.Text, fmt.Sprint(args)).PrintfInfo()
 		}
@@ -450,8 +456,10 @@ func (db *DB) QueryRowxStructScan(externalId uint64, tx *Tx, sqlT string, dest i
 		// Выполняем DML
 		tic := time.Now()
 		err := tx.QueryRowx(sqlStm.Text, args...).StructScan(dest)
-		_metrics.IncDBCountVec("QueryRowxStructScan.StructScan:" + db.cfg.Name + ": " + sqlT)
-		_metrics.AddDBDurationVec("QueryRowxStructScan.StructScan:"+db.cfg.Name+": "+sqlT, time.Now().Sub(tic))
+		_metrics.IncDBCountVec("StructScan:", db.cfg.Name, sqlT)
+		_metrics.AddDBDurationVec("StructScan:", db.cfg.Name, sqlT, time.Now().Sub(tic))
+		_metrics.AddDBDuration(time.Now().Sub(tic))
+
 		if err != nil {
 			return _err.WithCauseTyped(_err.ERR_DB_QUERYROWX_ERROR, externalId, err, sqlID, sqlStm.Text, _meta.ArgsToString("','", args...)).PrintfInfo()
 		}

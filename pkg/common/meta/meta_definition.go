@@ -143,7 +143,7 @@ func (entity *Entity) setFromDefinition(definition *Definition) (err error) {
 			return err
 		}
 
-		if err = unmarshal(definition.Buf, entity, "setFromDefinition: "+definition.Name, definition.Format); err != nil {
+		if err = unmarshal(definition.Buf, entity, "setFromDefinition: ", definition.Name, definition.Format); err != nil {
 			return err
 		}
 

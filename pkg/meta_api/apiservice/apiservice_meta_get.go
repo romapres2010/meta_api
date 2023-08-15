@@ -36,7 +36,7 @@ func (s *Service) GetEntityMeta(ctx context.Context, entityName, format string) 
 	}
 
 	// сформируем ответ
-	outBuf, err = s.marshal(requestID, entity, "GetEntityMeta:"+entityName, format)
+	outBuf, err = s.marshal(requestID, entity, "GetEntityMeta", entityName, format)
 	if err != nil {
 		return false, nil, err
 	}

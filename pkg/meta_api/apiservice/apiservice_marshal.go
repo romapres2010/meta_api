@@ -15,7 +15,7 @@ import (
 )
 
 // marshal трансформировать произвольную структуру в 'json', 'yaml', 'xml', 'xls'
-func (s *Service) marshal(requestID uint64, val any, name string, format string) (buf []byte, myerr error) {
+func (s *Service) marshal(requestID uint64, val any, operation, name string, format string) (buf []byte, myerr error) {
 	_log.Debug("START: requestID, name", requestID, name)
 
 	var err error
@@ -73,7 +73,7 @@ func (s *Service) marshal(requestID uint64, val any, name string, format string)
 	default:
 		return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "Allowed only 'format'='json', 'yaml', 'xml', 'xls'", format).PrintfError()
 	}
-	_metrics.IncMarshalingDurationVec(format+": "+name, time.Now().Sub(tic))
+	_metrics.IncMarshalingDurationVec(format, operation, name, time.Now().Sub(tic))
 
 	_log.Debug("SUCCESS: requestID, name, duration", requestID, name, time.Now().Sub(tic))
 	return buf, nil

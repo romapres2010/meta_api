@@ -19,8 +19,8 @@ import (
 )
 
 // unmarshal разобрать произвольную структуру из 'json', 'yaml', 'xml'
-func (s *Service) unmarshal(requestID uint64, buf []byte, val any, name string, format string) (err error) {
-	_log.Debug("START: requestID, name", requestID, name)
+func (s *Service) unmarshal(requestID uint64, buf []byte, val any, operation, name string, format string) (err error) {
+	_log.Debug("START: requestID, operation, name", requestID, operation, name)
 
 	tic := time.Now()
 
@@ -40,9 +40,9 @@ func (s *Service) unmarshal(requestID uint64, buf []byte, val any, name string, 
 	default:
 		return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "Allowed only 'format'='json', 'yaml', 'xml'", format).PrintfError()
 	}
-	_metrics.IncUnMarshalingDurationVec(format+": "+name, time.Now().Sub(tic))
+	_metrics.IncUnMarshalingDurationVec(format, operation, name, time.Now().Sub(tic))
 
-	_log.Debug("SUCCESS: requestID, name, duration", requestID, name, time.Now().Sub(tic))
+	_log.Debug("SUCCESS: requestID, operation, name, duration", requestID, operation, name, time.Now().Sub(tic))
 	return nil
 }
 
@@ -150,7 +150,7 @@ func (s *Service) unmarshalSingle(requestID uint64, entity *_meta.Entity, proces
 				return nil, err
 			}
 
-			err = s.unmarshal(requestID, inBuf, rowIn.Value, "unmarshalSingle: "+entity.Name, inFormat)
+			err = s.unmarshal(requestID, inBuf, rowIn.Value, "unmarshalSingle", entity.Name, inFormat)
 			if err != nil {
 				return nil, err
 			}
@@ -182,7 +182,7 @@ func (s *Service) unmarshalMulti(requestID uint64, entity *_meta.Entity, process
 			return nil, err
 		}
 
-		err = s.unmarshal(requestID, inBuf, rowsIn.Value, "unmarshalMulti: "+entity.Name, inFormat)
+		err = s.unmarshal(requestID, inBuf, rowsIn.Value, "unmarshalMulti", entity.Name, inFormat)
 		if err != nil {
 			return nil, err
 		}

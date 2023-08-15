@@ -351,6 +351,7 @@ metrics:
     metrics_subsystem: meta_app
     collect_db_count_vec: true
     collect_db_duration_vec: true
+    collect_db_duration: true
     collect_http_requests_count_vec: true
     collect_http_error_requests_count_vec: true
     collect_http_requests_duration_vec: true

@@ -65,7 +65,7 @@ func (s *Service) GetMarshal(ctx context.Context, entityName string, inFormat st
 		// сформируем ответ, возможно с уже встроенной ошибкой
 		if outObject != nil {
 			var errInner error
-			outBuf, errInner = s.marshal(requestID, outObject.Value, "Create:"+entityName, queryOptionsParse.OutFormat)
+			outBuf, errInner = s.marshal(requestID, outObject.Value, "Get", entityName, queryOptionsParse.OutFormat)
 			if errInner != nil {
 				_log.Debug("ERROR - marshal: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
 				return false, nil, inFormat, errInner

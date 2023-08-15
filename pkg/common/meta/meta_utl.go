@@ -122,7 +122,7 @@ func ArgsMapToStrings(sep string, args map[string]interface{}) string {
 }
 
 // unmarshal разобрать произвольную структуру из 'json', 'yaml', 'xml'
-func unmarshal(buf []byte, val any, name string, format string) (err error) {
+func unmarshal(buf []byte, val any, operation, name string, format string) (err error) {
 	_log.Debug("START: name", name)
 
 	tic := time.Now()
@@ -143,7 +143,7 @@ func unmarshal(buf []byte, val any, name string, format string) (err error) {
 	default:
 		return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "Allowed only 'format'='json', 'yaml', 'xml'", format).PrintfError()
 	}
-	_metrics.IncUnMarshalingDurationVec(format+": "+name, time.Now().Sub(tic))
+	_metrics.IncUnMarshalingDurationVec(format, operation, name, time.Now().Sub(tic))
 
 	_log.Debug("SUCCESS: name, duration", name, time.Now().Sub(tic))
 	return nil
