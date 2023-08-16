@@ -138,7 +138,7 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entit
         { // Сформируем ограничение на поля
             var outFields []string
             // фильтрация список полей в ответе
-            fieldsOption, ok := queryOptions[s.cfg.QueryOption.Fields]
+            fieldsOption, ok := queryOptions[s.cfg.QueryOption.FieldsFull]
             if ok {
                 // Если в запросе есть квалификатор [fields], но в нем пусто, то выводим только PK поля
                 if fieldsOption != "" {
@@ -210,8 +210,6 @@ func (s *Service) parseQueryOptionsGlobal(requestID uint64, queryOptions storage
     if s != nil && s.storageMap != nil && queryOptions != nil {
 
         var (
-            //delimiterStart        = s.cfg.QueryOption.DelimiterStart
-            //delimiterEnd          = s.cfg.QueryOption.DelimiterEnd
             skipCacheOption       = queryOptions[s.cfg.QueryOption.SkipCacheFull]        // принудительно считать из внешнего источника
             useCacheOption        = queryOptions[s.cfg.QueryOption.UseCacheFull]         // принудительно использовать кеширование - имеет приоритет над skip_cache
             embedErrorOption      = queryOptions[s.cfg.QueryOption.EmbedErrorFull]       // встраивать отдельные типы некритичных ошибок в текст ответа
@@ -353,7 +351,7 @@ func (s *Service) parseQueryOptionsReference(ctx context.Context, requestID uint
                     }
                 }
                 if len(orderRefFields) > 0 {
-                    queryOptionsOut[s.cfg.QueryOption.DbOrder] = strings.Join(orderRefFields, ",")
+                    queryOptionsOut[s.cfg.QueryOption.DbOrderFull] = strings.Join(orderRefFields, ",")
                 } // параметры сортировки
             }
         } // [db_order] для вложенной сущности
@@ -384,7 +382,7 @@ func (s *Service) parseQueryOptionsReference(ctx context.Context, requestID uint
                 }
 
                 if len(outFields) > 0 {
-                    queryOptionsOut[s.cfg.QueryOption.Fields] = strings.Join(outFields, ",")
+                    queryOptionsOut[s.cfg.QueryOption.FieldsFull] = strings.Join(outFields, ",")
                     // Подготовим map с полями, которые нужны
                     qopt.Fields, err = s.constructFieldsMap(requestID, qopt.Entity, outFields, qopt.NameFormat, qopt.IgnoreExtraField, false)
                     if err != nil {
