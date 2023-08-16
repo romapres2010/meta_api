@@ -22,7 +22,8 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
 
     if s != nil && s.storageMap != nil && entityName != "" {
 
-        var queryOptionsParse *QueryOptionsParse
+        //var queryOptionsParse *QueryOptionsParse
+        var entity *_meta.Entity
         var processOptions *_meta.Options
         var inFields _meta.FieldsMap
         var inObject *_meta.Object
@@ -37,23 +38,31 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
         s.metaRLock()
         defer s.metaRUnLock()
 
-        if queryOptionsParse, processOptions, err = s.parseQueryOptions(ctx, requestID, entityName, inFormat, queryOptions); err != nil {
+        if entity = s.getEntityUnsafe(entityName); entity == nil {
+            return nil, inFormat, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity with name '%s' does not exists", entityName)).PrintfError()
+        }
+
+        //if queryOptionsParse, processOptions, err = s.parseQueryOptions(ctx, requestID, entityName, inFormat, queryOptions); err != nil {
+        //    return nil, inFormat, err
+        //}
+
+        if processOptions, err = s.parseQueryOptions2(requestID, entity, nil, queryOptions); err != nil {
             return nil, inFormat, err
         }
 
         // Разрешено ли вставлять
-        if queryOptionsParse.Entity.Modify.CreateRestrict {
-            return nil, inFormat, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", queryOptionsParse.Entity.Name)).PrintfError()
+        if entity.Modify.CreateRestrict {
+            return nil, inFormat, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name)).PrintfError()
         }
 
-        if queryOptionsParse.MultiRow {
+        if processOptions.MultiRow {
             // Распарсить многострочный запрос - список полей для JSON вернется только те, что в запросе
-            if inObject, err = s.unmarshalMulti(requestID, queryOptionsParse.Entity, processOptions, inBuf, inFormat, queryOptionsParse.IgnoreExtraField); err != nil {
+            if inObject, err = s.unmarshalMulti(requestID, entity, processOptions, inBuf, inFormat, processOptions.IgnoreExtraField); err != nil {
                 return nil, inFormat, err
             }
         } else {
             // Распарсить однострочный запрос - список полей полный для сущности
-            if inObject, err = s.unmarshalSingle(requestID, queryOptionsParse.Entity, processOptions, inBuf, inFormat, queryOptionsParse.IgnoreExtraField); err != nil {
+            if inObject, err = s.unmarshalSingle(requestID, entity, processOptions, inBuf, inFormat, processOptions.IgnoreExtraField); err != nil {
                 return nil, inFormat, err
             }
         }
@@ -67,7 +76,7 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
                     if ref.ToKey() != nil {
                         // Для каждого поля-ссылки добавить ссылочную сущность и поля этой сущности
                         for _, toKeyField := range ref.ToKey().Fields() {
-                            refKeyFields = append(refKeyFields, ref.GetTagName(queryOptionsParse.NameFormat, true)+"."+toKeyField.GetTagName(queryOptionsParse.NameFormat, true))
+                            refKeyFields = append(refKeyFields, ref.GetTagName(processOptions.NameFormat, true)+"."+toKeyField.GetTagName(processOptions.NameFormat, true))
                         }
                     }
                 }
@@ -75,16 +84,16 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
             queryOptions[s.cfg.QueryOption.Fields] = refFieldsName + strings.Join(refKeyFields, ",")
         } // для ссылочных полей добавим ограничение - считывать только ключи
 
-        if queryOptionsParse.MultiRow {
+        if processOptions.MultiRow {
             // создать строки во внешнем сервисе - поддерживается встраивание ошибок в исходный запрос
-            if outObject, err = s.createMultiUnsafe(ctx, requestID, queryOptionsParse.Entity, processOptions, queryOptions, inObject, queryOptionsParse.Fields); err != nil {
+            if outObject, err = s.createMultiUnsafe(ctx, requestID, entity, processOptions, queryOptions, inObject, processOptions.Fields); err != nil {
                 if outObject == nil { // структуры с встроенной ошибкой нет - возвращаем просто ошибки
                     return nil, inFormat, err
                 }
             }
         } else {
             // создать строку во внешнем сервисе
-            if outObject, err = s.createSingleUnsafe(ctx, requestID, queryOptionsParse.Entity, processOptions, queryOptions, inObject, queryOptionsParse.Fields); err != nil {
+            if outObject, err = s.createSingleUnsafe(ctx, requestID, entity, processOptions, queryOptions, inObject, processOptions.Fields); err != nil {
                 if outObject == nil { // структуры с встроенной ошибкой нет - возвращаем просто ошибки
                     return nil, inFormat, err
                 }
@@ -94,13 +103,13 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
         // сформируем ответ, возможно с уже встроенной ошибкой
         if outObject != nil {
             var errInner error
-            outBuf, errInner = s.marshal(requestID, outObject.Value, "Create", entityName, queryOptionsParse.OutFormat)
+            outBuf, errInner = s.marshal(requestID, outObject.Value, "Create", entityName, processOptions.OutFormat)
             if errInner != nil {
                 _log.Debug("ERROR - marshal: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
                 return nil, inFormat, errInner
             } else {
                 _log.Debug("SUCCESS: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
-                return outBuf, queryOptionsParse.OutFormat, err
+                return outBuf, processOptions.OutFormat, err
             }
         } else {
             _log.Debug("ERROR: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))

@@ -20,7 +20,8 @@ func (s *Service) SelectMarshal(ctx context.Context, entityName string, inFormat
 
     if s != nil && s.storageMap != nil && entityName != "" {
 
-        var queryOptionsParse *QueryOptionsParse
+        //var queryOptionsParse *QueryOptionsParse
+        var entity *_meta.Entity
         var processOptions *_meta.Options
         var outObject *_meta.Object
 
@@ -32,22 +33,24 @@ func (s *Service) SelectMarshal(ctx context.Context, entityName string, inFormat
         s.metaRLock()
         defer s.metaRUnLock()
 
-        if queryOptionsParse, processOptions, err = s.parseQueryOptions(ctx, requestID, entityName, inFormat, queryOptions); err != nil {
-            return false, nil, inFormat, err
+        if entity = s.getEntityUnsafe(entityName); entity == nil {
+            return false, nil, inFormat, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity with name '%s' does not exists", entityName)).PrintfError()
         }
 
-        if opt, err := s.parseQueryOptions2(requestID, queryOptionsParse.Entity, nil, queryOptions); err != nil {
+        //if queryOptionsParse, processOptions, err = s.parseQueryOptions(ctx, requestID, entityName, inFormat, queryOptions); err != nil {
+        //    return false, nil, inFormat, err
+        //}
+
+        if processOptions, err = s.parseQueryOptions2(requestID, entity, nil, queryOptions); err != nil {
             return false, nil, inFormat, err
-        } else {
-            _ = opt
         }
 
         // Разрешено ли запрашивать
-        if queryOptionsParse.Entity.Modify.RetrieveRestrict {
-            return false, nil, inFormat, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to retrieve", queryOptionsParse.Entity.Name)).PrintfError()
+        if entity.Modify.RetrieveRestrict {
+            return false, nil, inFormat, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to retrieve", entity.Name)).PrintfError()
         }
 
-        if exists, outObject, err = s.Select(ctx, requestID, queryOptionsParse.Entity, processOptions, queryOptionsParse.Fields, queryOptions, queryOptionsParse.CascadeUp, queryOptionsParse.CascadeDown, nil); err != nil {
+        if exists, outObject, err = s.Select(ctx, requestID, entity, processOptions, processOptions.Fields, queryOptions, processOptions.CascadeUp, processOptions.CascadeDown, nil); err != nil {
             if outObject == nil { // структуры с встроенной ошибкой нет - возвращаем просто ошибки
                 return false, nil, inFormat, err
             }
@@ -56,26 +59,26 @@ func (s *Service) SelectMarshal(ctx context.Context, entityName string, inFormat
         // сформируем ответ, возможно с уже встроенной ошибкой
         if outObject != nil {
             var errInner error
-            outBuf, errInner = s.marshal(requestID, outObject.Value, "Select", entityName, queryOptionsParse.OutFormat)
+            outBuf, errInner = s.marshal(requestID, outObject.Value, "Select", entityName, processOptions.OutFormat)
             if errInner != nil {
                 _log.Debug("ERROR - marshal: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
                 return false, nil, inFormat, errInner
             } else {
                 if exists {
                     _log.Debug("SUCCESS: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
-                    return true, outBuf, queryOptionsParse.OutFormat, nil
+                    return true, outBuf, processOptions.OutFormat, nil
                 } else {
                     _log.Debug("ERROR EMBEDDED: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
-                    return false, outBuf, queryOptionsParse.OutFormat, err
+                    return false, outBuf, processOptions.OutFormat, err
                 }
             }
         } else {
             if err != nil {
                 _log.Debug("ERROR: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
-                return false, nil, queryOptionsParse.OutFormat, err
+                return false, nil, processOptions.OutFormat, err
             } else {
                 _log.Debug("SUCCESS - NOT FOUND: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
-                return false, nil, queryOptionsParse.OutFormat, nil
+                return false, nil, processOptions.OutFormat, nil
             }
         }
 
