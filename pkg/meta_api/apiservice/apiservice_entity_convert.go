@@ -14,12 +14,10 @@ import (
     _mes "github.com/romapres2010/meta_api/pkg/common/message"
     _meta "github.com/romapres2010/meta_api/pkg/common/meta"
     _recover "github.com/romapres2010/meta_api/pkg/common/recover"
-
-    storage "github.com/romapres2010/meta_api/pkg/meta_api/storageservice"
 )
 
 // ConvertMarshal преобразовать между сущностями
-func (s *Service) ConvertMarshal(ctx context.Context, entityName string, inBuf []byte, inFormat string, inQueryOptions storage.QueryOptions) (outBuf []byte, outFormat string, err error) {
+func (s *Service) ConvertMarshal(ctx context.Context, entityName string, inBuf []byte, inFormat string, inQueryOptions _meta.QueryOptions) (outBuf []byte, outFormat string, err error) {
     requestID := _ctx.FromContextHTTPRequestID(ctx) // RequestID передается через context
 
     if s != nil && s.storageMap != nil && entityName != "" {
@@ -118,7 +116,7 @@ func (s *Service) ConvertMarshal(ctx context.Context, entityName string, inBuf [
     return nil, inFormat, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entityName != '' {}", []interface{}{s, entityName}).PrintfError()
 }
 
-func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, entityIn *_meta.Entity, processOptions *_meta.Options, entityOut *_meta.Entity, queryOptions storage.QueryOptions, rowsIn *_meta.Object, outFields _meta.FieldsMap) (rowsOut *_meta.Object, err error) {
+func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, entityIn *_meta.Entity, processOptions *_meta.Options, entityOut *_meta.Entity, queryOptions _meta.QueryOptions, rowsIn *_meta.Object, outFields _meta.FieldsMap) (rowsOut *_meta.Object, err error) {
     if s != nil && s.storageMap != nil && entityIn != nil && entityOut != nil && rowsIn != nil && processOptions != nil {
 
         tic := time.Now()
@@ -196,7 +194,7 @@ func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, enti
     return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entityIn != nil && entityOut != nil && rowsIn != nil && processOptions != nil {}", []interface{}{s, entityIn, entityOut, rowsIn, processOptions}).PrintfError()
 }
 
-func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, entityIn *_meta.Entity, processOptions *_meta.Options, entityOut *_meta.Entity, queryOptions storage.QueryOptions, rowIn *_meta.Object, outFields _meta.FieldsMap) (rowOut *_meta.Object, err error) {
+func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, entityIn *_meta.Entity, processOptions *_meta.Options, entityOut *_meta.Entity, queryOptions _meta.QueryOptions, rowIn *_meta.Object, outFields _meta.FieldsMap) (rowOut *_meta.Object, err error) {
     if s != nil && s.storageMap != nil && entityIn != nil && entityOut != nil && rowIn != nil && processOptions != nil {
 
         tic := time.Now()

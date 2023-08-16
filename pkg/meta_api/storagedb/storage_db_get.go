@@ -9,12 +9,10 @@ import (
     _log "github.com/romapres2010/meta_api/pkg/common/logger"
     _meta "github.com/romapres2010/meta_api/pkg/common/meta"
     _sql "github.com/romapres2010/meta_api/pkg/common/sqlxx"
-
-    storage "github.com/romapres2010/meta_api/pkg/meta_api/storageservice"
 )
 
 // Get извлечь данные из БД
-func (s *Storage) Get(ctx context.Context, requestID uint64, txExternalId uint64, rowOut *_meta.Object, queryOptions storage.QueryOptions, key *_meta.Key, keyArgs ...interface{}) (exists bool, err error) {
+func (s *Storage) Get(ctx context.Context, requestID uint64, txExternalId uint64, rowOut *_meta.Object, queryOptions _meta.QueryOptions, key *_meta.Key, keyArgs ...interface{}) (exists bool, err error) {
     if s != nil && s.db != nil && rowOut != nil && rowOut.Value != nil {
 
         _log.Debug("START: requestID, entityName, keyArgs", requestID, rowOut.Entity.Name, keyArgs)

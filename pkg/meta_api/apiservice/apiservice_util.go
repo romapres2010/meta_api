@@ -9,30 +9,28 @@ import (
     _err "github.com/romapres2010/meta_api/pkg/common/error"
     _log "github.com/romapres2010/meta_api/pkg/common/logger"
     _meta "github.com/romapres2010/meta_api/pkg/common/meta"
-
-    storage "github.com/romapres2010/meta_api/pkg/meta_api/storageservice"
 )
 
 type QueryOptionsParse struct {
-    QueryOptions     storage.QueryOptions // опции переданные через запрос
-    Entity           *_meta.Entity        // Обрабатываемая сущность
-    FromEntity       *_meta.Entity        // Сущность из которой конвертировать
-    Fields           _meta.FieldsMap      // Ограничение на обрабатываемые поля
-    FromEntityName   string               // Имя входной сущности
-    UseCache         bool                 // принудительно считать из внешнего источника
-    EmbedError       bool                 // встраивать отдельные типы некритичных ошибок в текст ответа
-    Validate         bool                 // проверка данных
-    IgnoreExtraField bool                 // игнорировать лишние поля в json
-    CascadeUp        int                  // сколько уровней вверх
-    CascadeDown      int                  // сколько уровней вниз
-    TxExternal       uint64               // идентификатор внешней транзакции
-    NameFormat       string               // формат именования полей в URL запроса
-    OutFormat        string               // формат вывода результата 'json', 'yaml', 'xml', 'xsl'
-    OutTrace         bool                 // вывод трассировки
-    MultiRow         bool                 // признак многострочной обработки
-    StaticFiltering  bool                 // признак статической фильтрации
-    FilterCode       string               // правила фильтрации текущего объекта
-    FilterCodeMap    map[string]string    // правила фильтрации вложенных Composition
+    QueryOptions     _meta.QueryOptions // опции переданные через запрос
+    Entity           *_meta.Entity      // Обрабатываемая сущность
+    FromEntity       *_meta.Entity      // Сущность из которой конвертировать
+    Fields           _meta.FieldsMap    // Ограничение на обрабатываемые поля
+    FromEntityName   string             // Имя входной сущности
+    UseCache         bool               // принудительно считать из внешнего источника
+    EmbedError       bool               // встраивать отдельные типы некритичных ошибок в текст ответа
+    Validate         bool               // проверка данных
+    IgnoreExtraField bool               // игнорировать лишние поля в json
+    CascadeUp        int                // сколько уровней вверх
+    CascadeDown      int                // сколько уровней вниз
+    TxExternal       uint64             // идентификатор внешней транзакции
+    NameFormat       string             // формат именования полей в URL запроса
+    OutFormat        string             // формат вывода результата 'json', 'yaml', 'xml', 'xsl'
+    OutTrace         bool               // вывод трассировки
+    MultiRow         bool               // признак многострочной обработки
+    StaticFiltering  bool               // признак статической фильтрации
+    FilterCode       string             // правила фильтрации текущего объекта
+    FilterCodeMap    map[string]string  // правила фильтрации вложенных Composition
 }
 
 func (qopt *QueryOptionsParse) prepareProcessOptions() (popt *_meta.Options, err error) {
@@ -40,12 +38,13 @@ func (qopt *QueryOptionsParse) prepareProcessOptions() (popt *_meta.Options, err
         popt = &_meta.Options{}
 
         //popt.Entity = qopt.Entity
-        popt.TxExternalId = qopt.TxExternal
+        popt.TxExternal = qopt.TxExternal
         popt.UseCache = qopt.UseCache
         popt.EmbedError = qopt.EmbedError
         popt.Validate = qopt.Validate
         popt.OutTrace = qopt.OutTrace
         popt.MultiRow = qopt.MultiRow
+        popt.Fields = qopt.Fields
         popt.StaticFiltering = qopt.StaticFiltering
 
         { // Обработаем дополнительные условия фильтрации текущей сущности
@@ -86,7 +85,7 @@ func (qopt *QueryOptionsParse) prepareProcessOptions() (popt *_meta.Options, err
     return nil, nil
 }
 
-func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entityName string, inFormat string, queryOptions storage.QueryOptions) (qopt *QueryOptionsParse, popt *_meta.Options, err error) {
+func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entityName string, inFormat string, queryOptions _meta.QueryOptions) (qopt *QueryOptionsParse, popt *_meta.Options, err error) {
     if s != nil && s.storageMap != nil && entityName != "" && queryOptions != nil {
 
         var (
@@ -206,7 +205,7 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, entit
     return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entityName != '' && queryOptions != nil {}", []interface{}{s, entityName, queryOptions}).PrintfError()
 }
 
-func (s *Service) parseQueryOptionsGlobal(requestID uint64, queryOptions storage.QueryOptions, qopt *QueryOptionsParse) (err error) {
+func (s *Service) parseQueryOptionsGlobal(requestID uint64, queryOptions _meta.QueryOptions, qopt *QueryOptionsParse) (err error) {
     if s != nil && s.storageMap != nil && queryOptions != nil {
 
         var (
@@ -276,11 +275,10 @@ func (s *Service) parseQueryOptionsGlobal(requestID uint64, queryOptions storage
 }
 
 // parseQueryOptionsReference - сформировать опции запроса для каскадного вызова
-func (s *Service) parseQueryOptionsReference(ctx context.Context, requestID uint64, referenceEntity *_meta.Entity, referenceField *_meta.Field, queryOptionsIn map[string]string) (qopt *QueryOptionsParse, popt *_meta.Options, err error) {
+func (s *Service) parseQueryOptionsReference(ctx context.Context, requestID uint64, referenceEntity *_meta.Entity, referenceField *_meta.Field, queryOptionsIn _meta.QueryOptions) (qopt *QueryOptionsParse, popt *_meta.Options, err error) {
     if s != nil && s.storageMap != nil && referenceEntity != nil && queryOptionsIn != nil && referenceField != nil && referenceField.Reference() != nil {
 
         var (
-            // TODO - добавлять delimiterStart+...+delimiterEnd один раз при инициализации конфига
             queryOptionsOut      = make(map[string]string)
             delimiterStart       = s.cfg.QueryOption.DelimiterStart
             delimiterEnd         = s.cfg.QueryOption.DelimiterEnd

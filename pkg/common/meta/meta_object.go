@@ -22,30 +22,15 @@ type Object struct {
     RV            reflect.Value // reflect.ValueOf(Value)
     StructType    reflect.Type  // тип struct{} или []*struct{} с данными
     StructPtrType reflect.Type  // тип *struct{} или []*struct{} с данными
-    IsSlice       bool          // признак, что объект является slice
     Options       *Options      // Опции, на которых был построен объект
 
+    IsSlice        bool               // признак, что объект является slice
     Objects        Objects            // для slice содержит массив объектов
     AssociationMap ObjectReferenceMap // ассоциации, повешенные на поля
     CompositionMap ObjectReferenceMap // композиции, повешенные на поля
 
     cacheInvalid bool         // один объект может кешироваться с разными ключами - признак используется для инвалидации значения в кэше
     mx           sync.RWMutex // блокировка объекта - используется для целостности по чтению из кэша и для инвалидации данных
-}
-
-// Options опции расчета
-type Options struct {
-    TxExternalId    uint64               // [tx] идентификатор внешней транзакции
-    SkipCache       bool                 // [skip_cache] принудительно считать из внешнего источника
-    UseCache        bool                 // [use_cache] принудительно использовать кеширование - имеет приоритет над skip_cache
-    EmbedError      bool                 // [embed_error] встраивать отдельные типы некритичных ошибок в текст ответа
-    Validate        bool                 // [validate] проверка данных
-    OutTrace        bool                 // [out_trace] вывод трассировки
-    MultiRow        bool                 // [multi_row] признак многострочной обработки
-    StaticFiltering bool                 // [filter] признак статической фильтрации
-    KeepLock        bool                 // признак блокировать данные в cache
-    FilterExpr      *Expr                // правило фильтрации текущего объекта
-    FilterRefExprs  map[*Reference]*Expr // правила фильтрации вложенных Reference
 }
 
 func newObject(entity *Entity, fields FieldsMap, value interface{}, reflectValue reflect.Value, structType reflect.Type, structPtrType reflect.Type, isSlice bool) *Object {

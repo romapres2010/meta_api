@@ -14,12 +14,10 @@ import (
     _mes "github.com/romapres2010/meta_api/pkg/common/message"
     _meta "github.com/romapres2010/meta_api/pkg/common/meta"
     _recover "github.com/romapres2010/meta_api/pkg/common/recover"
-
-    storage "github.com/romapres2010/meta_api/pkg/meta_api/storageservice"
 )
 
 // CreateMarshal создать строку во внешнем сервисе
-func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []byte, inFormat string, inQueryOptions storage.QueryOptions) (outBuf []byte, outFormat string, err error) {
+func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []byte, inFormat string, inQueryOptions _meta.QueryOptions) (outBuf []byte, outFormat string, err error) {
     requestID := _ctx.FromContextHTTPRequestID(ctx) // RequestID передается через context
 
     if s != nil && s.storageMap != nil && entityName != "" {
@@ -113,7 +111,7 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
 }
 
 // createMultiUnsafe создать строки во внешнем сервисе
-func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, queryOptions storage.QueryOptions, rowsIn *_meta.Object, outFields _meta.FieldsMap) (rowsOut *_meta.Object, err error) {
+func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, queryOptions _meta.QueryOptions, rowsIn *_meta.Object, outFields _meta.FieldsMap) (rowsOut *_meta.Object, err error) {
     if s != nil && s.storageMap != nil && entity != nil && rowsIn != nil && processOptions != nil {
 
         tic := time.Now()
@@ -205,7 +203,7 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entit
 }
 
 // createSingleUnsafe создать строку во внешнем сервисе
-func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, queryOptions storage.QueryOptions, rowIn *_meta.Object, outFields _meta.FieldsMap) (rowOut *_meta.Object, err error) {
+func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, queryOptions _meta.QueryOptions, rowIn *_meta.Object, outFields _meta.FieldsMap) (rowOut *_meta.Object, err error) {
     if s != nil && s.storageMap != nil && entity != nil && rowIn != nil && processOptions != nil {
 
         tic := time.Now()
@@ -459,7 +457,7 @@ func (s *Service) createExternalSingle(ctx context.Context, requestID uint64, en
         }
 
         // создать строку и получить назад указанные поля из БД
-        if err = strg.Create(ctx, requestID, processOptions.TxExternalId, rowIn, rowOut); err != nil {
+        if err = strg.Create(ctx, requestID, processOptions.TxExternal, rowIn, rowOut); err != nil {
             return nil, err
         }
 

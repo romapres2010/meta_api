@@ -49,11 +49,14 @@ type QueryOptionConfig struct {
     NameFormat       string `yaml:"name_format" json:"name_format"`               // [name_format] формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
     OutFormat        string `yaml:"out_format" json:"out_format"`                 // [out_format] формат вывода результата 'json', 'yaml', 'xml', 'xsl'
     OutTrace         string `yaml:"out_trace" json:"out_trace"`                   // [out_trace] вывод трассировки
-    DbOrder          string `yaml:"db_order" json:"db_order"`                     // [db_order] последовательность сортировки строк в ответе
     Validate         string `yaml:"validate" json:"validate"`                     // [validate] проверка данных
     MultiRow         string `yaml:"multi_row" json:"multi_row"`                   // [multi_row] признак многострочной обработки
     Filter           string `yaml:"filter" json:"filter"`                         // [filter] признак  фильтрации
     StaticFiltering  string `yaml:"static_filtering" json:"static_filtering"`     // [static_filtering] признак статической фильтрации
+    DbOrder          string `yaml:"db_order" json:"db_order"`                     // [db_order] последовательность сортировки строк в ответе
+    DbWhere          string `yaml:"db_where" json:"db_where"`                     // [db_where] фраза where для встраивания в запрос
+    DbLimit          string `yaml:"db_limit" json:"db_limit"`                     // [db_limit] ограничение на выборку данных в запросе
+    DbOffset         string `yaml:"db_offset" json:"db_offset"`                   // [db_offset] сдвиг строки, с которой начать выводить данные в запросе
 
     DelimiterStartFilter string `yaml:"-" json:"-"`
     DelimiterStartFull   string `yaml:"-" json:"-"`
@@ -70,11 +73,14 @@ type QueryOptionConfig struct {
     NameFormatFull       string `yaml:"-" json:"-"`
     OutFormatFull        string `yaml:"-" json:"-"`
     OutTraceFull         string `yaml:"-" json:"-"`
-    DbOrderFull          string `yaml:"-" json:"-"`
     ValidateFull         string `yaml:"-" json:"-"`
     MultiRowFull         string `yaml:"-" json:"-"`
     FilterFull           string `yaml:"-" json:"-"`
     StaticFilteringFull  string `yaml:"-" json:"-"`
+    DbOrderFull          string `yaml:"-" json:"-"`
+    DbWhereFull          string `yaml:"-" json:"-"`
+    DbLimitFull          string `yaml:"-" json:"-"`
+    DbOffsetFull         string `yaml:"-" json:"-"`
 }
 
 // Service represent API service
@@ -113,11 +119,14 @@ func (cfg *QueryOptionConfig) init() {
         cfg.NameFormatFull = delimiterStart + cfg.NameFormat + delimiterEnd
         cfg.OutFormatFull = delimiterStart + cfg.OutFormat + delimiterEnd
         cfg.OutTraceFull = delimiterStart + cfg.OutTrace + delimiterEnd
-        cfg.DbOrderFull = delimiterStart + cfg.DbOrder + delimiterEnd
         cfg.ValidateFull = delimiterStart + cfg.Validate + delimiterEnd
         cfg.MultiRowFull = delimiterStart + cfg.MultiRow + delimiterEnd
         cfg.FilterFull = delimiterStart + cfg.Filter + delimiterEnd
         cfg.StaticFilteringFull = delimiterStart + cfg.StaticFiltering + delimiterEnd
+        cfg.DbOrderFull = delimiterStart + cfg.DbOrder + delimiterEnd
+        cfg.DbWhereFull = delimiterStart + cfg.DbWhere + delimiterEnd
+        cfg.DbOffsetFull = delimiterStart + cfg.DbOffset + delimiterEnd
+        cfg.DbLimitFull = delimiterStart + cfg.DbLimit + delimiterEnd
     }
 }
 
@@ -138,7 +147,7 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config, storageMap map[st
     } // входные проверки
 
     cfg.QueryOption.init()
-	
+
     // Создаем новый сервис
     service := &Service{
         cfg:    cfg,

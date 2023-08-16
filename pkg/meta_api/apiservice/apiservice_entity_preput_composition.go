@@ -11,11 +11,9 @@ import (
     _mes "github.com/romapres2010/meta_api/pkg/common/message"
     _meta "github.com/romapres2010/meta_api/pkg/common/meta"
     _recover "github.com/romapres2010/meta_api/pkg/common/recover"
-
-    storage "github.com/romapres2010/meta_api/pkg/meta_api/storageservice"
 )
 
-func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *_meta.Object, compositionField *_meta.Field, queryOptions storage.QueryOptions, action _meta.ExprAction, cascadeUp int, cascadeDown int) (compositionRows *_meta.Object, keyArgs []interface{}, err error) {
+func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *_meta.Object, compositionField *_meta.Field, queryOptions _meta.QueryOptions, action _meta.ExprAction, cascadeUp int, cascadeDown int) (compositionRows *_meta.Object, keyArgs []interface{}, err error) {
     if s != nil && row != nil && row.Entity != nil && compositionField != nil && row.Options != nil {
 
         // Функция восстановления после паники в reflect
@@ -154,7 +152,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
     return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil && row.Entity != nil && compositionField != nil && row.Options != nil {}", []interface{}{s, row, compositionField}).PrintfError()
 }
 
-func (s *Service) processPrePutComposition(ctx context.Context, requestID uint64, row *_meta.Object, queryOptions storage.QueryOptions, action _meta.ExprAction, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
+func (s *Service) processPrePutComposition(ctx context.Context, requestID uint64, row *_meta.Object, queryOptions _meta.QueryOptions, action _meta.ExprAction, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
     if s != nil && s.storageMap != nil && row != nil && row.Entity != nil {
 
         // Функция восстановления после паники в reflect

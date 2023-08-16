@@ -2,6 +2,7 @@ package apiservice
 
 import (
     "context"
+    "github.com/romapres2010/meta_api/pkg/common/meta"
     "os"
     "testing"
     "time"
@@ -15,7 +16,6 @@ import (
     apicacheservice "github.com/romapres2010/meta_api/pkg/meta_api/cacheristretto"
     apidbservice "github.com/romapres2010/meta_api/pkg/meta_api/storagedb"
     apidbstorage "github.com/romapres2010/meta_api/pkg/meta_api/storagedb"
-    storage "github.com/romapres2010/meta_api/pkg/meta_api/storageservice"
     //model "github.com/romapres2010/meta_api/pkg/utce_api/model"
 )
 
@@ -93,13 +93,13 @@ func (cfg *GlobalConfig) LoadYamlConfig(fileName string) error {
 
 type CreateRowTestCase struct {
     EntityName   string
-    QueryOptions storage.QueryOptions
+    QueryOptions meta.QueryOptions
     RowData      string
 }
 
 var CreateRowTestCase1 = CreateRowTestCase{
     EntityName: "Asset",
-    QueryOptions: storage.QueryOptions{
+    QueryOptions: meta.QueryOptions{
         "[fields]":             "ExternalId",
         "[skip_cache]":         "false",
         "[use_cache]":          "true",
