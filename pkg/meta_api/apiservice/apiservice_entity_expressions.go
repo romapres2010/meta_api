@@ -104,7 +104,7 @@ func (s *Service) processCompositionFiltering(requestID uint64, expr *_meta.Expr
 			}
 
 			// Выполним фильтрацию Composition
-			if filteredRows, err := expr.FilterSliceFromStructField(requestID, row); err != nil {
+			if rowsFiltered, err := expr.FilterSliceFromStructField(requestID, row); err != nil {
 				// TODO - если ошибка фильтрации, то это равноценно пустой фильтрации? Очищать Composition
 				compositionFieldRV.Set(reflect.Zero(_meta.FIELD_TYPE_COMPOSITION_RT)) // Встроим пустой *interface{}
 				return nil, err
@@ -113,16 +113,16 @@ func (s *Service) processCompositionFiltering(requestID uint64, expr *_meta.Expr
 			} else {
 				_log.Debug("Success filter: entityName, exprName", row.Entity.Name, expr.Name)
 
-				if filteredRows != nil {
+				if rowsFiltered != nil {
 
 					// Отфильтрованные строки, из которого будем считывать данные
-					filteredRowsRV := reflect.ValueOf(filteredRows)
+					rowsFilteredRV := reflect.ValueOf(rowsFiltered)
 
 					// Количество отфильтрованных строк больше 0
-					if filteredRowsRVLen := filteredRowsRV.Len(); filteredRowsRVLen > 0 {
+					if rowsFilteredRVLen := rowsFilteredRV.Len(); rowsFilteredRVLen > 0 {
 
 						// Создать новый Slice и перенести в него данные
-						if rowsOut, err = s.constructFilteredSlice(requestID, filteredRows, compositionRowsIn); err != nil {
+						if rowsOut, err = s.constructFilteredSlice(requestID, rowsFiltered, compositionRowsIn); err != nil {
 							return nil, err
 						}
 
@@ -140,7 +140,7 @@ func (s *Service) processCompositionFiltering(requestID uint64, expr *_meta.Expr
 							return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' filtering CompositionField='%s' - incompatible Struct type  CompositionType='%s', compositionRowsType='%s'", row.Entity.Name, compositionField.Name, compositionField.ReflectType().String(), reflect.TypeOf(rowsOut.Value).String())).PrintfError()
 						}
 
-						_log.Debug("SUCCESS FILTERING: requestID, entityName, filteredRows, duration", requestID, row.Entity.Name, filteredRowsRVLen, time.Now().Sub(tic))
+						_log.Debug("SUCCESS FILTERING: requestID, entityName, rowsFiltered, duration", requestID, row.Entity.Name, rowsFilteredRVLen, time.Now().Sub(tic))
 						return rowsOut, nil
 
 					} else {
@@ -166,9 +166,9 @@ func (s *Service) processCompositionFiltering(requestID uint64, expr *_meta.Expr
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil  && row != nil && row.Entity != nil && compositionRowsIn != nil && compositionRowsIn.IsSlice && composition != nil {}", []interface{}{s, row, compositionRowsIn, composition}).PrintfError()
 }
 
-// processEntityFiltering - отфильтровать и вернуть новый набор строк
-func (s *Service) processEntityFiltering(requestID uint64, expr *_meta.Expr, rows *_meta.Object) (rowsOut *_meta.Object, err error) {
-	if s != nil && rows != nil && rows.Entity != nil {
+// processSliceFiltering - отфильтровать и вернуть новый набор строк
+func (s *Service) processSliceFiltering(requestID uint64, expr *_meta.Expr, rowsIn *_meta.Object) (rowsOut *_meta.Object, err error) {
+	if s != nil && rowsIn != nil && rowsIn.Entity != nil {
 
 		tic := time.Now()
 
@@ -176,27 +176,27 @@ func (s *Service) processEntityFiltering(requestID uint64, expr *_meta.Expr, row
 		defer func() {
 			r := recover()
 			if r != nil {
-				err = _recover.GetRecoverError(r, requestID, "processEntityFiltering", rows.Entity.Name)
+				err = _recover.GetRecoverError(r, requestID, "processSliceFiltering", rowsIn.Entity.Name)
 			}
 		}()
 
-		_log.Debug("START: requestID, entityName", requestID, rows.Entity.Name)
+		_log.Debug("START: requestID, entityName", requestID, rowsIn.Entity.Name)
 
 		if expr.Type == _meta.EXPR_FILTER {
 
 			// Выполним фильтрацию
-			if filteredRows, err := expr.FilterSlice(requestID, rows); err != nil {
+			if rowsFiltered, err := expr.FilterSlice(requestID, rowsIn); err != nil {
 				return nil, err
-				//return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' Expression '%s' Code ['%s'] - filtering error", rows.Entity.Name, expr.Name, expr.Code))
+				//return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' Expression '%s' Code ['%s'] - filtering error", rowsIn.Entity.Name, expr.Name, expr.Code))
 			} else {
-				_log.Debug("Success filter: entityName, exprName, action", rows.Entity.Name, expr.Name)
+				_log.Debug("Success filter: entityName, exprName, action", rowsIn.Entity.Name, expr.Name)
 
-				if filteredRows != nil {
+				if rowsFiltered != nil {
 					// Создать новый Slice и перенести в него данные
-					if rowsOut, err = s.constructFilteredSlice(requestID, filteredRows, rows); err != nil {
+					if rowsOut, err = s.constructFilteredSlice(requestID, rowsFiltered, rowsIn); err != nil {
 						return nil, err
 					}
-					_log.Debug("SUCCESS: requestID, entityName, duration", requestID, rows.Entity.Name, time.Now().Sub(tic))
+					_log.Debug("SUCCESS: requestID, entityName, duration", requestID, rowsIn.Entity.Name, time.Now().Sub(tic))
 					return rowsOut, nil
 				}
 			}
@@ -204,12 +204,12 @@ func (s *Service) processEntityFiltering(requestID uint64, expr *_meta.Expr, row
 
 		return nil, nil
 	}
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rows != nil && rows.Entity != nil {}", []interface{}{s, rows}).PrintfError()
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowsIn != nil && rowsIn.Entity != nil {}", []interface{}{s, rowsIn}).PrintfError()
 }
 
 // filterSlice - вернуть новый набор строк по отфильтрованным
-func (s *Service) constructFilteredSlice(requestID uint64, filteredRows interface{}, rows *_meta.Object) (rowsOut *_meta.Object, err error) {
-	if s != nil && rows != nil && rows.Entity != nil {
+func (s *Service) constructFilteredSlice(requestID uint64, rowsFiltered interface{}, rowsIn *_meta.Object) (rowsOut *_meta.Object, err error) {
+	if s != nil && rowsIn != nil && rowsIn.Entity != nil {
 
 		tic := time.Now()
 
@@ -217,33 +217,33 @@ func (s *Service) constructFilteredSlice(requestID uint64, filteredRows interfac
 		defer func() {
 			r := recover()
 			if r != nil {
-				err = _recover.GetRecoverError(r, requestID, "processEntityFiltering", rows.Entity.Name)
+				err = _recover.GetRecoverError(r, requestID, "processSliceFiltering", rowsIn.Entity.Name)
 			}
 		}()
 
-		_log.Debug("START: entityName", requestID, rows.Entity.Name)
+		_log.Debug("START: entityName", requestID, rowsIn.Entity.Name)
 
-		if filteredRows != nil {
+		if rowsFiltered != nil {
 			// Отфильтрованные строки, из которого будем считывать данные []interface{}
-			filteredRowsRV := reflect.ValueOf(filteredRows)
+			rowsFilteredRV := reflect.ValueOf(rowsFiltered)
 
 			// Количество отфильтрованных строк больше 0
-			if filteredRowsRVLen := filteredRowsRV.Len(); filteredRowsRVLen > 0 {
+			if rowsFilteredRVLen := rowsFilteredRV.Len(); rowsFilteredRVLen > 0 {
 
 				// Создадим новый rowsOut под тот же тип данных и набор полей
-				rowsOut, err = s.newSliceRestrict(requestID, rows.Entity, rows.Options, 0, filteredRowsRVLen)
+				rowsOut, err = s.newSliceRestrict(requestID, rowsIn.Entity, rowsIn.Options, 0, rowsFilteredRVLen)
 				if err != nil {
 					return nil, err
 				}
-				rowsOut.CopyAssociationFrom(rows) // Скопировать все Association
-				rowsOut.CopyCompositionFrom(rows) // Скопировать все Composition
+				rowsOut.CopyAssociationFrom(rowsIn) // Скопировать все Association
+				rowsOut.CopyCompositionFrom(rowsIn) // Скопировать все Composition
 
 				// Собственно rowsOut, в который будем вставлять *struct
 				rowsOutRV := reflect.Indirect(rowsOut.RV)
 
 				// Обработаем все строки в отфильтрованном []interface{}
-				for i := 0; i < filteredRowsRVLen; i++ {
-					filteredRow := filteredRowsRV.Index(i).Interface() // Получаем одну структуру в виде interface{}
+				for i := 0; i < rowsFilteredRVLen; i++ {
+					filteredRow := rowsFilteredRV.Index(i).Interface() // Получаем одну структуру в виде interface{}
 					filteredRowRV := reflect.ValueOf(filteredRow)      // Текущий элемент массива в виде []struct
 
 					// Если фильтрация вернула ту же структуру, то можем взять ее напрямую
@@ -251,11 +251,12 @@ func (s *Service) constructFilteredSlice(requestID uint64, filteredRows interfac
 					if filteredRowRV.CanConvert(rowsOut.StructPtrType) {
 						rowsOutRV.Set(reflect.Append(rowsOutRV, filteredRowRV)) // добавляем []struct в slice rowsOut
 					} else {
-						return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' filtering - incompatible Struct type ExpectedType='%s', FilteringType='%s'", rows.Entity.Name, rowsOut.StructType.String(), reflect.TypeOf(filteredRow).String())).PrintfError()
+						return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' filtering - incompatible Struct type ExpectedType='%s', FilteringType='%s'", rowsIn.Entity.Name, rowsOut.StructType.String(), reflect.TypeOf(filteredRow).String())).PrintfError()
 					}
 				}
 
 				// Второй проход по наполненному массиву для формирования объектов с указателями на сохраненные в Slice struct
+				// TODO - второй проход не нужен
 				rowsOutRVLen := rowsOutRV.Len()
 				for i := 0; i < rowsOutRVLen; i++ {
 					//rowOutPtrRV := rowsOutRV.Index(i).Addr() // указатель на текущую struct
@@ -264,15 +265,15 @@ func (s *Service) constructFilteredSlice(requestID uint64, filteredRows interfac
 					rowsOut.AppendObject(rowOut)
 				}
 
-				_log.Debug("SUCCESS FILTERING: requestID, entityName, inRows, filteredRows, duration", requestID, rows.Entity.Name, len(rows.Objects), filteredRowsRVLen, time.Now().Sub(tic))
+				_log.Debug("SUCCESS FILTERING: requestID, entityName, inRows, rowsFiltered, duration", requestID, rowsIn.Entity.Name, len(rowsIn.Objects), rowsFilteredRVLen, time.Now().Sub(tic))
 				return rowsOut, nil
 			}
 		} else {
-			_log.Debug("EMPTY FILTERING: requestID, entityName, inRows, filteredRows, duration", requestID, rows.Entity.Name, len(rows.Objects), 0, time.Now().Sub(tic))
+			_log.Debug("EMPTY FILTERING: requestID, entityName, inRows, rowsFiltered, duration", requestID, rowsIn.Entity.Name, len(rowsIn.Objects), 0, time.Now().Sub(tic))
 			return nil, nil
 		}
 
 		return nil, nil
 	}
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rows != nil && rows.Entity != nil {}", []interface{}{s, rows}).PrintfError()
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowsIn != nil && rowsIn.Entity != nil {}", []interface{}{s, rowsIn}).PrintfError()
 }

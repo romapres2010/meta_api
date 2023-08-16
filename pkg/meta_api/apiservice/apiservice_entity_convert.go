@@ -123,6 +123,7 @@ func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, enti
 
 		tic := time.Now()
 		errors := _err.Errors{}
+		action := _meta.EXPR_ACTION_INSIDE_GET
 
 		_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
@@ -134,10 +135,10 @@ func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, enti
 			}
 		}()
 
-		// Разрешено ли запрашивать
-		if entity.Modify.CreateRestrict {
-			return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name))
-		}
+		//// Разрешено ли
+		//if entity.Modify.CreateRestrict {
+		//	return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name))
+		//}
 
 		// Собственно slice, из которого будем считывать данные
 		rowsFromRV := reflect.Indirect(rowsFrom.RV)
@@ -150,9 +151,7 @@ func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, enti
 		// Собственно slice, в который будем вставлять
 		rowsOutRV := reflect.Indirect(rowsOut.RV)
 
-		{ // Конвертировать из исходного в целевой набор
-
-			// Обработаем все строки во входном наборе
+		{ // Конвертировать все строки из исходного в целевой набор
 			for i := 0; i < rowsFromRVLen; i++ {
 				var rowOut *_meta.Object
 
@@ -161,7 +160,7 @@ func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, enti
 				rowFrom := rowsFrom.NewFromRV(rowFromPtrRV, false)
 				rowsFrom.AppendObject(rowFrom)
 
-				// создать строку во внешнем сервисе
+				// конвертировать строку
 				if rowOut, err = s.convertSingleUnsafe(ctx, requestID, entity, options, rowFrom); err != nil {
 
 					// Если ошибки встраиваем, то добавить структуру ответа в общий список
@@ -177,10 +176,35 @@ func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, enti
 					rowsOutRV.Set(reflect.Append(rowsOutRV, rowOut.RV))
 				}
 			}
-		} // Конвертировать из исходного в целевой набор
+		} // Конвертировать все строки из исходного в целевой набор
 
-		_metrics.IncMetaCountVec("ConvertMulti", rowsFrom.Entity.Name)
-		_metrics.AddMetaDurationVec("ConvertMulti", rowsFrom.Entity.Name, time.Now().Sub(tic))
+		{ // Если в опциях есть динамическая фильтрация, то отработаем ее
+			if rowsFromRVLen > 0 {
+				if rowsOut != nil {
+					if expr := rowsOut.Options.FilterExpr; expr != nil {
+						// Только выражения, которые применимы к типу запроса
+						if expr.CheckAction(action) {
+							if rowsOutFiltering, err := s.processSliceFiltering(requestID, expr, rowsOut); err != nil {
+								return nil, err
+							} else {
+								// Переопределим после фильтрации
+								if rowsOutFiltering != nil { // Фильтрация может удалить все строки
+									rowsOut = rowsOutFiltering
+								} else {
+									rowsOut = nil
+								}
+							}
+						}
+					}
+				} else {
+					// ситуация крайне странная
+					return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowsOut != nil {}", []interface{}{rowsOut}).PrintfError()
+				}
+			}
+		} // Если в опциях есть динамическая фильтрация, то отработаем ее
+
+		_metrics.IncMetaCountVec("ConvertMulti from", rowsFrom.Entity.Name)
+		_metrics.AddMetaDurationVec("ConvertMulti from", rowsFrom.Entity.Name, time.Now().Sub(tic))
 		_metrics.AddMetaDuration(time.Now().Sub(tic))
 
 		if len(errors) > 0 {
@@ -203,10 +227,10 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, ent
 
 		_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
-		// На вход получаем только указатели на struct
-		if rowFrom.RV.Kind() != reflect.Ptr || reflect.Indirect(rowFrom.RV).Kind() != reflect.Struct {
-			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowFrom.Value must to be pointer to struct", []interface{}{rowFrom.RV.Kind().String(), reflect.Indirect(rowFrom.RV).Kind()}).PrintfError()
-		}
+		////На вход получаем только указатели на struct
+		//if rowFrom.RV.Kind() != reflect.Ptr || reflect.Indirect(rowFrom.RV).Kind() != reflect.Struct {
+		//	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowFrom.Value must to be pointer to struct", []interface{}{rowFrom.RV.Kind().String(), reflect.Indirect(rowFrom.RV).Kind()}).PrintfError()
+		//}
 
 		//// Разрешено ли создавать
 		//if entity.Modify.CreateRestrict {
@@ -234,7 +258,6 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, ent
 					errors.AppendErrors(requestID, mesErrors)
 				}
 			}
-
 		} // Предобработка - каскадная обработка, вычисления, валидация
 
 		if options.Fields != nil {
