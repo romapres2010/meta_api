@@ -13,29 +13,26 @@ import (
 )
 
 // constructSqlSelect сформировать sql для запроса на основании параметров внешнего запроса
-func (s *Storage) constructSqlSelect(requestID uint64, entity *_meta.Entity, outFields _meta.FieldsMap, queryOptions _meta.QueryOptions, useDirectSql bool, key *_meta.Key, keyArgs ...interface{}) (sqlFull string, sqlArgs []interface{}, err error) {
-    if s != nil && s.service != nil && entity != nil {
+func (s *Storage) constructSqlSelect(requestID uint64, entity *_meta.Entity, outFields _meta.FieldsMap, options *_meta.Options, useDirectSql bool, key *_meta.Key, keyArgs ...interface{}) (sqlFull string, sqlArgs []interface{}, err error) {
+    if s != nil && s.service != nil && entity != nil && options != nil {
         _log.Debug("START: requestID, entityName", requestID, entity.Name)
 
         var (
-            tic       = time.Now()
-            argCnt    = 1
-            sqlFrom   string
-            sqlColumn string
-            sqlTable  string
-            sqlWhere  = "WHERE 1=1"
-            sqlOrder  string
-            sqlLimit  string
-            sqlOffset string
-            columns   = make([]string, 0, len(entity.StructFields()))
-            //var delimiter = s.service.cfg.QueryOption.Delimiter
-            delimiterStart   = s.service.cfg.QueryOption.DelimiterStart
-            delimiterEnd     = s.service.cfg.QueryOption.DelimiterEnd
-            whereOption      = queryOptions[delimiterStart+s.service.cfg.QueryOption.DbWhere+delimiterEnd]
-            orderOption      = queryOptions[delimiterStart+s.service.cfg.QueryOption.DbOrder+delimiterEnd]
-            limitOption      = queryOptions[delimiterStart+s.service.cfg.QueryOption.DbLimit+delimiterEnd]
-            offsetOption     = queryOptions[delimiterStart+s.service.cfg.QueryOption.DbOffset+delimiterEnd]
-            nameFormatOption = queryOptions[delimiterStart+s.service.cfg.QueryOption.NameFormat+delimiterEnd]
+            tic              = time.Now()
+            argCnt           = 1
+            sqlFrom          string
+            sqlColumn        string
+            sqlTable         string
+            sqlWhere         = "WHERE 1=1"
+            sqlOrder         string
+            sqlLimit         string
+            sqlOffset        string
+            columns          = make([]string, 0, len(entity.StructFields()))
+            whereOption      = options.DbWhere
+            orderOption      = options.DbOrder
+            limitOption      = options.DbLimit
+            offsetOption     = options.DbOffset
+            nameFormatOption = options.NameFormat
             restrict         = outFields != nil && len(outFields) > 0
             directFrom       = useDirectSql && entity.DbStorage.DirectSqlSelect != ""
             parameterChar    string
@@ -140,29 +137,26 @@ func (s *Storage) constructSqlSelect(requestID uint64, entity *_meta.Entity, out
             } // Добавим условие поиска по ключу
 
             // Добавим условия поиска по остальным полям
-            for fieldName, val := range queryOptions {
+            for fieldName, val := range options.DbFieldsWhere {
                 if len(val) != 0 {
-                    // все что не в [] трактуем как поля для дополнительной фильтрации запроса
-                    if !(strings.ContainsAny(fieldName, delimiterStart) || strings.ContainsAny(fieldName, delimiterEnd)) {
 
-                        if field := entity.FieldByTagName(nameFormatOption, fieldName); field == nil {
-                            // не найденные поля игнорируем, только если в них есть "." - это может относиться к вложенным сущностям
-                            if !strings.ContainsAny(fieldName, ".") {
-                                return "", nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' has not have enabled field '%s' from '%s' list, '%s'='%s'", entity.Name, fieldName, s.service.cfg.QueryOption.DbWhere, s.service.cfg.QueryOption.NameFormat, nameFormatOption)).PrintfError()
-                            } else {
-                                continue
-                            }
+                    if field := entity.FieldByTagName(nameFormatOption, fieldName); field == nil {
+                        // не найденные поля игнорируем, только если в них есть "." - это может относиться к вложенным сущностям
+                        if !strings.ContainsAny(fieldName, ".") {
+                            return "", nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' has not have enabled field '%s'", entity.Name, fieldName)).PrintfError()
                         } else {
-                            if field.DbStorage.ColumnName != "" {
-                                wheres = append(wheres, strings.Join([]string{field.DbStorage.ColumnName, "=", parameterChar, strconv.Itoa(argCnt)}, ""))
-                            } else {
-                                return "", nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' field '%s' has not have 'db.column_name'", entity.Name, fieldName)).PrintfError()
-                            }
+                            continue
                         }
-
-                        sqlArgs = append(sqlArgs, val)
-                        argCnt++
+                    } else {
+                        if field.DbStorage.ColumnName != "" {
+                            wheres = append(wheres, strings.Join([]string{field.DbStorage.ColumnName, "=", parameterChar, strconv.Itoa(argCnt)}, ""))
+                        } else {
+                            return "", nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' field '%s' has not have 'db.column_name'", entity.Name, fieldName)).PrintfError()
+                        }
                     }
+
+                    sqlArgs = append(sqlArgs, val)
+                    argCnt++
                 }
             }
 
@@ -211,7 +205,7 @@ func (s *Storage) constructSqlSelect(requestID uint64, entity *_meta.Entity, out
                     if field := entity.FieldByTagName(nameFormatOption, fieldName); field == nil {
                         // не найденные поля игнорируем, только если в них есть "." - это может относиться к вложенным сущностям
                         if !strings.ContainsAny(fieldName, ".") {
-                            err = _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' has not have enabled field '%s' from '%s' list, '%s'='%s'", entity.Name, fieldName, s.service.cfg.QueryOption.DbOrder, s.service.cfg.QueryOption.NameFormat, nameFormatOption)).PrintfError()
+                            err = _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' has not have enabled field '%s'", entity.Name, fieldName)).PrintfError()
                             return "", nil, err
                         }
                     } else {
@@ -247,7 +241,7 @@ func (s *Storage) constructSqlSelect(requestID uint64, entity *_meta.Entity, out
 
         return sqlFull, sqlArgs, err
     }
-    return "", nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.service != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
+    return "", nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.service != nil && entity != nil && options != nil {}", []interface{}{s, entity, options}).PrintfError()
 }
 
 // constructSqlInsertReturning сформировать sql для создания строки

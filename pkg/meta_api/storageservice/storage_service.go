@@ -9,6 +9,6 @@ import (
 // Service - интерфейс обработки данных на стороне хранения (реляционная БД, ...)
 type Service interface {
     Create(ctx context.Context, requestID uint64, txExternalId uint64, rowIn *_meta.Object, rowOut *_meta.Object) (err error)
-    Get(ctx context.Context, requestID uint64, txExternalId uint64, rowOut *_meta.Object, queryOptions _meta.QueryOptions, key *_meta.Key, keyArgs ...interface{}) (exists bool, err error)
-    Select(ctx context.Context, requestID uint64, txExternalId uint64, rowsOut *_meta.Object, queryOptions _meta.QueryOptions, key *_meta.Key, keyArgs ...interface{}) (exists bool, err error)
+    Get(ctx context.Context, requestID uint64, txExternalId uint64, rowOut *_meta.Object, key *_meta.Key, keyArgs ...interface{}) (exists bool, err error)
+    Select(ctx context.Context, requestID uint64, txExternalId uint64, rowsOut *_meta.Object, key *_meta.Key, keyArgs ...interface{}) (exists bool, err error)
 }

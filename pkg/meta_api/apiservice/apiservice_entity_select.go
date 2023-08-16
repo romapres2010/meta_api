@@ -332,7 +332,7 @@ func (s *Service) selectExternal(ctx context.Context, requestID uint64, entity *
         }
 
         // Запрос во внешний сервис - массив срок с пагинацией
-        exists, err = strg.Select(ctx, requestID, processOptions.TxExternal, rowsOut, processOptions.QueryOptions, key, keyArgs...)
+        exists, err = strg.Select(ctx, requestID, processOptions.TxExternal, rowsOut, key, keyArgs...)
         if err != nil {
             return false, nil, err
         }

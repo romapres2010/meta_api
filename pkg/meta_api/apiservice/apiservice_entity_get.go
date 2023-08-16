@@ -401,7 +401,7 @@ func (s *Service) getExternal(ctx context.Context, requestID uint64, entity *_me
         }
 
         // Запрос во внешний сервис
-        exists, err = strg.Get(ctx, requestID, processOptions.TxExternal, rowOut, processOptions.QueryOptions, key, keyArgs...)
+        exists, err = strg.Get(ctx, requestID, processOptions.TxExternal, rowOut, key, keyArgs...)
         if err != nil {
             return false, nil, err
         }

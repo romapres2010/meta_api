@@ -12,7 +12,7 @@ import (
 )
 
 // Select извлечь данные из БД
-func (s *Storage) Select(ctx context.Context, requestID uint64, txExternalId uint64, rowsOut *_meta.Object, queryOptions _meta.QueryOptions, key *_meta.Key, keyArgs ...interface{}) (exists bool, err error) {
+func (s *Storage) Select(ctx context.Context, requestID uint64, txExternalId uint64, rowsOut *_meta.Object, key *_meta.Key, keyArgs ...interface{}) (exists bool, err error) {
     if s != nil && s.db != nil && rowsOut != nil && rowsOut.Value != nil {
 
         _log.Debug("START: requestID, entityName", requestID, rowsOut.Entity.Name)
@@ -30,7 +30,7 @@ func (s *Storage) Select(ctx context.Context, requestID uint64, txExternalId uin
         }
 
         // Сформировать SQL
-        if sqlFull, sqlArgs, err = s.constructSqlSelect(requestID, rowsOut.Entity, rowsOut.Fields, queryOptions, true, key, keyArgs...); err != nil {
+        if sqlFull, sqlArgs, err = s.constructSqlSelect(requestID, rowsOut.Entity, rowsOut.Fields, rowsOut.Options, true, key, keyArgs...); err != nil {
             return false, err
         }
 

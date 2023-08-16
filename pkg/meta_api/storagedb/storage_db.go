@@ -12,19 +12,19 @@ import (
 
 // Config конфигурационные настройки
 type Config struct {
-    QueryOption QueryOptionConfig       `yaml:"query_option" json:"query_option"`
-    DbMapCfg    map[string]*_sql.Config `yaml:"storages" json:"storage"`
+    //QueryOption QueryOptionConfig       `yaml:"query_option" json:"query_option"`
+    DbMapCfg map[string]*_sql.Config `yaml:"storages" json:"storage"`
 }
 
-type QueryOptionConfig struct {
-    NameFormat     string `yaml:"name_format" json:"name_format"`         // [name_format] формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
-    DelimiterStart string `yaml:"delimiter_start" json:"delimiter_start"` // [ разделить начало для определения спец параметров
-    DelimiterEnd   string `yaml:"delimiter_end" json:"delimiter_end"`     // ] разделить конец для определения спец параметров
-    DbOrder        string `yaml:"db_order" json:"db_order"`               // [db_order] последовательность сортировки строк в ответе
-    DbWhere        string `yaml:"db_where" json:"db_where"`               // [db_where] фраза where для встраивания в запрос
-    DbLimit        string `yaml:"db_limit" json:"db_limit"`               // [db_limit] ограничение на выборку данных в запросе
-    DbOffset       string `yaml:"db_offset" json:"db_offset"`             // [db_offset] сдвиг строки, с которой начать выводить данные в запросе
-}
+//type QueryOptionConfig struct {
+//    NameFormat     string `yaml:"name_format" json:"name_format"`         // [name_format] формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
+//    DelimiterStart string `yaml:"delimiter_start" json:"delimiter_start"` // [ разделить начало для определения спец параметров
+//    DelimiterEnd   string `yaml:"delimiter_end" json:"delimiter_end"`     // ] разделить конец для определения спец параметров
+//    DbOrder        string `yaml:"db_order" json:"db_order"`               // [db_order] последовательность сортировки строк в ответе
+//    DbWhere        string `yaml:"db_where" json:"db_where"`               // [db_where] фраза where для встраивания в запрос
+//    DbLimit        string `yaml:"db_limit" json:"db_limit"`               // [db_limit] ограничение на выборку данных в запросе
+//    DbOffset       string `yaml:"db_offset" json:"db_offset"`             // [db_offset] сдвиг строки, с которой начать выводить данные в запросе
+//}
 
 // Service represent DB API services
 type Service struct {
@@ -70,7 +70,6 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config) (*Service, error)
     }
 
     if cfg.DbMapCfg != nil {
-        //service.dbMap = make(map[string]*_sql.DB, len(cfg.DbMapCfg))
         service.storageMap = make(map[string]*Storage, len(cfg.DbMapCfg))
         service.storageServiceMap = make(map[string]storage.Service, len(cfg.DbMapCfg))
 

@@ -230,15 +230,15 @@ http_logger:
 
 # конфигурация сервиса БД для API
 api_db_storage:
-    query_option:
-#        delimiter: "[]"            # [] разделить для определения спец параметров
-        delimiter_start: "["        # [ разделить начала для определения спец параметров
-        delimiter_end: "]"          # ] разделить конца для определения спец параметров
-        name_format: "name_format"  # [name_format] формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
-        db_order: "db_order"        # [db_order] последовательность сортировки строк в ответе
-        db_where: "db_where"        # [db_where] фраза where для встраивания в запрос
-        db_limit: "db_limit"        # [db_limit] ограничение на выборку данных в запросе
-        db_offset: "db_offset"      # [db_offset] сдвиг строки, с которой начать выводить данные в запросе
+#    query_option:
+##        delimiter: "[]"            # [] разделить для определения спец параметров
+#        delimiter_start: "["        # [ разделить начала для определения спец параметров
+#        delimiter_end: "]"          # ] разделить конца для определения спец параметров
+#        name_format: "name_format"  # [name_format] формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
+#        db_order: "db_order"        # [db_order] последовательность сортировки строк в ответе
+#        db_where: "db_where"        # [db_where] фраза where для встраивания в запрос
+#        db_limit: "db_limit"        # [db_limit] ограничение на выборку данных в запросе
+#        db_offset: "db_offset"      # [db_offset] сдвиг строки, с которой начать выводить данные в запросе
     storages:
         Utce:
             name: Utce                  # имя подключения

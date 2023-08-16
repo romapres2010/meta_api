@@ -95,9 +95,6 @@ func (s *Service) parseQueryOptions(requestID uint64, entity *_meta.Entity, refe
             cascadeUpOption      = queryOptions[s.cfg.QueryOption.CascadeUpFull]   // сколько уровней вверх по FK
             cascadeDownOption    = queryOptions[s.cfg.QueryOption.CascadeDownFull] // сколько уровней вниз по FK
             fromEntityOption     = queryOptions[s.cfg.QueryOption.FromEntityFull]  // имя входной сущности
-            dbWhereOption        = queryOptions[s.cfg.QueryOption.DbWhereFull]
-            dbLimitOption        = queryOptions[s.cfg.QueryOption.DbLimitFull]
-            dbOffsetOption       = queryOptions[s.cfg.QueryOption.DbOffsetFull]
         )
 
         _log.Debug("START: requestID, entityName", requestID, entity.Name)
@@ -110,32 +107,19 @@ func (s *Service) parseQueryOptions(requestID uint64, entity *_meta.Entity, refe
             opt.QueryOptionsDown = make(_meta.QueryOptions)
 
             { // Часть глобальных параметров пробросить в QueryOptionsDown
-                if val, ok := queryOptions[s.cfg.QueryOption.UseCacheFull]; ok {
-                    opt.QueryOptionsDown[s.cfg.QueryOption.UseCacheFull] = val
-                }
-                if val, ok := queryOptions[s.cfg.QueryOption.EmbedErrorFull]; ok {
-                    opt.QueryOptionsDown[s.cfg.QueryOption.EmbedErrorFull] = val
-                }
-                if val, ok := queryOptions[s.cfg.QueryOption.ValidateFull]; ok {
-                    opt.QueryOptionsDown[s.cfg.QueryOption.ValidateFull] = val
-                }
-                if val, ok := queryOptions[s.cfg.QueryOption.IgnoreExtraFieldFull]; ok {
-                    opt.QueryOptionsDown[s.cfg.QueryOption.IgnoreExtraFieldFull] = val
-                }
-                if val, ok := queryOptions[s.cfg.QueryOption.TxExternalFull]; ok {
-                    opt.QueryOptionsDown[s.cfg.QueryOption.TxExternalFull] = val
-                }
-                if val, ok := queryOptions[s.cfg.QueryOption.NameFormatFull]; ok {
-                    opt.QueryOptionsDown[s.cfg.QueryOption.NameFormatFull] = val
-                }
-                if val, ok := queryOptions[s.cfg.QueryOption.OutFormatFull]; ok {
-                    opt.QueryOptionsDown[s.cfg.QueryOption.OutFormatFull] = val
-                }
-                if val, ok := queryOptions[s.cfg.QueryOption.OutTraceFull]; ok {
-                    opt.QueryOptionsDown[s.cfg.QueryOption.OutTraceFull] = val
-                }
-                if val, ok := queryOptions[s.cfg.QueryOption.StaticFilteringFull]; ok {
-                    opt.QueryOptionsDown[s.cfg.QueryOption.StaticFilteringFull] = val
+                for name, val := range queryOptions {
+                    switch name {
+                    case s.cfg.QueryOption.UseCacheFull,
+                        s.cfg.QueryOption.EmbedErrorFull,
+                        s.cfg.QueryOption.ValidateFull,
+                        s.cfg.QueryOption.IgnoreExtraFieldFull,
+                        s.cfg.QueryOption.TxExternalFull,
+                        s.cfg.QueryOption.NameFormatFull,
+                        s.cfg.QueryOption.OutFormatFull,
+                        s.cfg.QueryOption.OutTraceFull,
+                        s.cfg.QueryOption.StaticFilteringFull:
+                        opt.QueryOptionsDown[name] = val
+                    }
                 }
             } // Часть глобальных параметров пробросить в queryOptionsOut
         } // Создаем копию опций, в которой выполним подмену части значений
@@ -230,9 +214,9 @@ func (s *Service) parseQueryOptions(requestID uint64, entity *_meta.Entity, refe
 
         { // Опции для БД
 
-            opt.DbWhere = dbWhereOption
-            opt.DbLimit = dbLimitOption
-            opt.DbOffset = dbOffsetOption
+            opt.DbWhere = queryOptions[s.cfg.QueryOption.DbWhereFull]
+            opt.DbLimit = queryOptions[s.cfg.QueryOption.DbLimitFull]
+            opt.DbOffset = queryOptions[s.cfg.QueryOption.DbOffsetFull]
 
             { // [db_order]
                 var orderFields []string
