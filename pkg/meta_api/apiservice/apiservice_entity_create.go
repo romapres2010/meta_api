@@ -29,6 +29,7 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
         var inObject *_meta.Object
         var outObject *_meta.Object
         var queryOptions = inQueryOptions.Copy()
+        //var queryOptions = inQueryOptions
 
         tic := time.Now()
 

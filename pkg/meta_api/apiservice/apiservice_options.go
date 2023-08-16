@@ -660,6 +660,7 @@ func (s *Service) constructFieldsMap(requestID uint64, entity *_meta.Entity, fie
             // Если нет ограничения на состав полей, то передаем все
             // TODO - копия снижает производительность. Проверить затраты
             fieldsMap = entity.StructFieldsMap()
+            //deepcopy.Copy()
         }
 
         return fieldsMap, nil

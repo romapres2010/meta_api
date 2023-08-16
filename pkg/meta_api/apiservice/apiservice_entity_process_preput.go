@@ -17,8 +17,8 @@ func (s *Service) processPrePut(ctx context.Context, requestID uint64, rowIn *_m
     if s != nil && rowOut != nil && rowOut.Entity != nil && rowOut.Options != nil {
 
         tic := time.Now()
-        //_log.Debug("START: requestID, rowOut.EntityName", requestID, rowOut.Entity.Name)
-        _log.Debug("START: requestID, rowOut.EntityName, PKValue()", requestID, rowOut.Entity.Name, _meta.ArgsToString("','", rowOut.PKValue()...))
+        _log.Debug("START: requestID, rowOut.EntityName", requestID, rowOut.Entity.Name)
+        //_log.Debug("START: requestID, rowOut.EntityName, PKValue()", requestID, rowOut.Entity.Name, _meta.ArgsToString("','", rowOut.PKValue()...))
 
         // Обрабатываем только структуры
         if rowOut.IsSlice {
