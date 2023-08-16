@@ -14,7 +14,7 @@ import (
 )
 
 // getComposition извлечь данные в struct - FK 1:M
-func (s *Service) getComposition(ctx context.Context, requestID uint64, row *_meta.Object, compositionField *_meta.Field, queryOptions _meta.QueryOptions, cascadeUp int, cascadeDown int) (exists bool, compositionRows *_meta.Object, keyArgs []interface{}, err error) {
+func (s *Service) getComposition(ctx context.Context, requestID uint64, row *_meta.Object, compositionField *_meta.Field, cascadeUp int, cascadeDown int) (exists bool, compositionRows *_meta.Object, keyArgs []interface{}, err error) {
     if s != nil && s.storageMap != nil && row != nil && row.Entity != nil && compositionField != nil && row.Options != nil {
 
         // Функция восстановления после паники в reflect
@@ -29,7 +29,7 @@ func (s *Service) getComposition(ctx context.Context, requestID uint64, row *_me
 
         _log.Debug("START: requestID, entityName", requestID, row.Entity.Name)
 
-        var queryOptionsParseRef *QueryOptionsParse
+        //var queryOptionsParseRef *QueryOptionsParse
         var processOptionsRef *_meta.Options
         tic := time.Now()
         reference := compositionField.Reference()
@@ -38,8 +38,12 @@ func (s *Service) getComposition(ctx context.Context, requestID uint64, row *_me
 
         _log.Debug("Reference: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
-        // Найдем ссылочную сущность и обработаем параметры запроса
-        if queryOptionsParseRef, processOptionsRef, err = s.parseQueryOptionsReference(ctx, requestID, toEntity, compositionField, queryOptions); err != nil {
+        //// Найдем ссылочную сущность и обработаем параметры запроса
+        //if queryOptionsParseRef, processOptionsRef, err = s.parseQueryOptionsReference(ctx, requestID, toEntity, compositionField, queryOptions); err != nil {
+        //    return false, nil, nil, err
+        //}
+
+        if processOptionsRef, err = s.parseQueryOptions(requestID, toEntity, compositionField, row.Options.QueryOptionsDown); err != nil {
             return false, nil, nil, err
         }
 
@@ -50,9 +54,9 @@ func (s *Service) getComposition(ctx context.Context, requestID uint64, row *_me
         }
 
         // Найти в cache или считать из внешнего сервиса
-        exists, compositionRows, err = s.selectUnsafe(ctx, requestID, queryOptionsParseRef.Entity, processOptionsRef, queryOptionsParseRef.Fields, queryOptionsParseRef.QueryOptions, cascadeUp, cascadeDown, toKey, keyArgs...)
+        exists, compositionRows, err = s.selectUnsafe(ctx, requestID, processOptionsRef.Entity, processOptionsRef, processOptionsRef.Fields, cascadeUp, cascadeDown, toKey, keyArgs...)
         if err != nil {
-            return false, nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition '%s', reference Entity '%s' - ERROR get", row.Entity.Name, compositionField.Name, queryOptionsParseRef.Entity.Name)).PrintfError()
+            return false, nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition '%s', reference Entity '%s' - ERROR get", row.Entity.Name, compositionField.Name, processOptionsRef.Entity.Name)).PrintfError()
         }
 
         if exists && compositionRows != nil {
@@ -60,7 +64,7 @@ func (s *Service) getComposition(ctx context.Context, requestID uint64, row *_me
             // Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
             xmlName := compositionField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
             if err = compositionRows.SetXmlNameValueSlice(xmlName); err != nil {
-                return false, nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition '%s', reference Entity '%s' - ERROR set XMLName", row.Entity.Name, compositionField.Name, queryOptionsParseRef.Entity.Name)).PrintfError()
+                return false, nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition '%s', reference Entity '%s' - ERROR set XMLName", row.Entity.Name, compositionField.Name, processOptionsRef.Entity.Name)).PrintfError()
             }
         }
 
@@ -72,7 +76,7 @@ func (s *Service) getComposition(ctx context.Context, requestID uint64, row *_me
 }
 
 // processGetComposition проверить наличие - FK 1:M
-func (s *Service) processGetComposition(ctx context.Context, requestID uint64, row *_meta.Object, queryOptions _meta.QueryOptions, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
+func (s *Service) processGetComposition(ctx context.Context, requestID uint64, row *_meta.Object, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
     if s != nil && s.storageMap != nil && row != nil && row.Entity != nil && row.Options != nil {
 
         // Функция восстановления после паники в reflect
@@ -128,7 +132,7 @@ func (s *Service) processGetComposition(ctx context.Context, requestID uint64, r
             }
 
             // Найдем строку через ссылочное поле compositionField
-            exists, compositionRows, keyArgs, err := s.getComposition(ctx, requestID, row, compositionField, queryOptions, cascadeUp, cascadeDown)
+            exists, compositionRows, keyArgs, err := s.getComposition(ctx, requestID, row, compositionField, cascadeUp, cascadeDown)
             if err != nil {
                 return err
             }

@@ -3,7 +3,6 @@ package apiservice
 import (
     "context"
     "fmt"
-    _metrics "github.com/romapres2010/meta_api/pkg/common/metrics"
     "reflect"
     "strings"
     "time"
@@ -13,6 +12,7 @@ import (
     _log "github.com/romapres2010/meta_api/pkg/common/logger"
     _mes "github.com/romapres2010/meta_api/pkg/common/message"
     _meta "github.com/romapres2010/meta_api/pkg/common/meta"
+    _metrics "github.com/romapres2010/meta_api/pkg/common/metrics"
     _recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
@@ -46,7 +46,7 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
         //    return nil, inFormat, err
         //}
 
-        if processOptions, err = s.parseQueryOptions2(requestID, entity, nil, queryOptions); err != nil {
+        if processOptions, err = s.parseQueryOptions(requestID, entity, nil, queryOptions); err != nil {
             return nil, inFormat, err
         }
 
@@ -86,14 +86,14 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
 
         if processOptions.MultiRow {
             // создать строки во внешнем сервисе - поддерживается встраивание ошибок в исходный запрос
-            if outObject, err = s.createMultiUnsafe(ctx, requestID, entity, processOptions, queryOptions, inObject, processOptions.Fields); err != nil {
+            if outObject, err = s.createMultiUnsafe(ctx, requestID, entity, processOptions, inObject, processOptions.Fields); err != nil {
                 if outObject == nil { // структуры с встроенной ошибкой нет - возвращаем просто ошибки
                     return nil, inFormat, err
                 }
             }
         } else {
             // создать строку во внешнем сервисе
-            if outObject, err = s.createSingleUnsafe(ctx, requestID, entity, processOptions, queryOptions, inObject, processOptions.Fields); err != nil {
+            if outObject, err = s.createSingleUnsafe(ctx, requestID, entity, processOptions, inObject, processOptions.Fields); err != nil {
                 if outObject == nil { // структуры с встроенной ошибкой нет - возвращаем просто ошибки
                     return nil, inFormat, err
                 }
@@ -120,7 +120,7 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
 }
 
 // createMultiUnsafe создать строки во внешнем сервисе
-func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, queryOptions _meta.QueryOptions, rowsIn *_meta.Object, outFields _meta.FieldsMap) (rowsOut *_meta.Object, err error) {
+func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, rowsIn *_meta.Object, outFields _meta.FieldsMap) (rowsOut *_meta.Object, err error) {
     if s != nil && s.storageMap != nil && entity != nil && rowsIn != nil && processOptions != nil {
 
         tic := time.Now()
@@ -170,7 +170,7 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entit
             rowsIn.AppendObject(rowIn)
 
             // создать строку во внешнем сервисе
-            if rowOut, err = s.createSingleUnsafe(ctx, requestID, entity, processOptions, queryOptions, rowIn, outFields); err != nil {
+            if rowOut, err = s.createSingleUnsafe(ctx, requestID, entity, processOptions, rowIn, outFields); err != nil {
 
                 // Если ошибки встраиваем, то добавить структуру ответа в общий список
                 if processOptions.EmbedError && rowOut != nil {
@@ -212,7 +212,7 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entit
 }
 
 // createSingleUnsafe создать строку во внешнем сервисе
-func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, queryOptions _meta.QueryOptions, rowIn *_meta.Object, outFields _meta.FieldsMap) (rowOut *_meta.Object, err error) {
+func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, rowIn *_meta.Object, outFields _meta.FieldsMap) (rowOut *_meta.Object, err error) {
     if s != nil && s.storageMap != nil && entity != nil && rowIn != nil && processOptions != nil {
 
         tic := time.Now()
@@ -240,7 +240,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
             }
 
             // В ходе предобработки нужно вычислить поля, перед их вставкой
-            if err = s.processGet(ctx, requestID, nil, rowIn, queryOptions, _meta.EXPR_ACTION_PUT, 1, 0, &mess, &localErrors); err != nil {
+            if err = s.processGet(ctx, requestID, nil, rowIn, _meta.EXPR_ACTION_PUT, 1, 0, &mess, &localErrors); err != nil {
                 return nil, err
             } else {
                 errors.AppendErrors(requestID, localErrors)
@@ -266,7 +266,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
                     } else {
                         keyFieldsMap = key.FieldsMap()
                     }
-                    exists, _, keyArgs, err := s.getByKeyUnsafe(ctx, requestID, entity, processOptions, queryOptions, rowIn, keyFieldsMap, key)
+                    exists, _, keyArgs, err := s.getByKeyUnsafe(ctx, requestID, entity, processOptions, rowIn, keyFieldsMap, key)
                     if err != nil {
                         errors.Append(requestID, err)
                     } else {
@@ -337,7 +337,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
                     localErrors := _err.Errors{}
 
                     // Пост обработка только для полей, которые нужно возвращать
-                    if err = s.processGet(ctx, requestID, rowIn, rowOut, queryOptions, _meta.EXPR_ACTION_GET, 1, 0, &mess, &localErrors); err != nil {
+                    if err = s.processGet(ctx, requestID, rowIn, rowOut, _meta.EXPR_ACTION_GET, 1, 0, &mess, &localErrors); err != nil {
                         // TODO - если ошибки после создания?? откат транзакции?
                         return nil, err
                     } else {

@@ -13,7 +13,7 @@ import (
     _recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
-func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *_meta.Object, associationField *_meta.Field, queryOptions _meta.QueryOptions, action _meta.ExprAction, cascadeUp int, cascadeDown int) (associationRow *_meta.Object, keyArgs []interface{}, err error) {
+func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *_meta.Object, associationField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int) (associationRow *_meta.Object, keyArgs []interface{}, err error) {
     if s != nil && row != nil && row.Entity != nil && associationField != nil && row.Options != nil {
 
         // Функция восстановления после паники в reflect
@@ -28,7 +28,7 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *
 
         _log.Debug("START: requestID, entityName", requestID, row.Entity.Name)
 
-        var queryOptionsParseRef *QueryOptionsParse
+        //var queryOptionsParseRef *QueryOptionsParse
         var processOptionsRef *_meta.Options
         tic := time.Now()
         reference := associationField.Reference()
@@ -46,8 +46,12 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *
         // Проверим, что есть данные для копирования
         if associationFieldRV.IsValid() && !associationFieldRV.IsZero() {
 
-            // Найдем ссылочную сущность и обработаем параметры запроса
-            if queryOptionsParseRef, processOptionsRef, err = s.parseQueryOptionsReference(ctx, requestID, toEntity, associationField, queryOptions); err != nil {
+            //// Найдем ссылочную сущность и обработаем параметры запроса
+            //if queryOptionsParseRef, processOptionsRef, err = s.parseQueryOptionsReference(ctx, requestID, toEntity, associationField, queryOptions); err != nil {
+            //    return nil, nil, err
+            //}
+
+            if processOptionsRef, err = s.parseQueryOptions(requestID, toEntity, associationField, row.Options.QueryOptionsDown); err != nil {
                 return nil, nil, err
             }
 
@@ -58,13 +62,13 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *
             }
 
             // Создадим структуру под список полей
-            associationRow, err = s.newRowRestrict(requestID, toEntity, queryOptionsParseRef.Fields, processOptionsRef)
+            associationRow, err = s.newRowRestrict(requestID, toEntity, processOptionsRef.Fields, processOptionsRef)
             if err != nil {
                 return nil, nil, err
             }
 
             // Скопируем только те поля, которые нужные в ответе
-            if err = toEntity.CopyMapToStruct(reflect.Indirect(reflect.Indirect(associationFieldRV)).Interface(), associationRow, queryOptionsParseRef.Fields); err != nil {
+            if err = toEntity.CopyMapToStruct(reflect.Indirect(reflect.Indirect(associationFieldRV)).Interface(), associationRow, processOptionsRef.Fields); err != nil {
                 // Если ошибки встраиваем
                 if row.Options.EmbedError && associationRow != nil {
                     localErrors := _err.Errors{}
@@ -86,7 +90,7 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *
                     // Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
                     xmlName := associationField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
                     if err = associationRow.SetXmlNameValue(xmlName); err != nil {
-                        return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Association '%s', reference Entity '%s' - ERROR set XMLName", row.Entity.Name, associationField.Name, queryOptionsParseRef.Entity.Name)).PrintfError()
+                        return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Association '%s', reference Entity '%s' - ERROR set XMLName", row.Entity.Name, associationField.Name, processOptionsRef.Entity.Name)).PrintfError()
                     }
                 }
             }
@@ -95,7 +99,7 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *
                 mess := _mes.Messages{}
                 localErrors := _err.Errors{}
                 // TODO - обработать ошибки от рекурсии
-                if err = s.processPrePut(ctx, requestID, nil, associationRow, queryOptionsParseRef.QueryOptions, action, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
+                if err = s.processPrePut(ctx, requestID, nil, associationRow, action, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
                     return nil, nil, err
                 }
             } // Рекурсивная обработка каскадно
@@ -112,7 +116,7 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *
     return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil && row.Entity != nil  && associationField != nil && row.Options != nil {}", []interface{}{s, row, associationField}).PrintfError()
 }
 
-func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64, row *_meta.Object, queryOptions _meta.QueryOptions, action _meta.ExprAction, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
+func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64, row *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
     if s != nil && row != nil && row.Entity != nil && row.Options != nil {
 
         // Функция восстановления после паники в reflect
@@ -173,7 +177,7 @@ func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64
             }
 
             // Сформируем строку через ссылочное поле associationField
-            associationRow, keyArgs, err := s.prePutAssociation(ctx, requestID, row, associationField, queryOptions, action, cascadeUp, cascadeDown)
+            associationRow, keyArgs, err := s.prePutAssociation(ctx, requestID, row, associationField, action, cascadeUp, cascadeDown)
             if err != nil {
                 return err
             }

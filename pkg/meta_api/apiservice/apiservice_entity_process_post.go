@@ -11,7 +11,7 @@ import (
 )
 
 // processPost - рекурсивная пост обработка, включая валидацию и вычисление полей
-func (s *Service) processPost(requestID uint64, objectIn *_meta.Object, object *_meta.Object, queryOptions _meta.QueryOptions, action _meta.ExprAction, mess *_mes.Messages, errors *_err.Errors) (err error) {
+func (s *Service) processPost(requestID uint64, objectIn *_meta.Object, object *_meta.Object, action _meta.ExprAction, mess *_mes.Messages, errors *_err.Errors) (err error) {
     if s != nil && object != nil && object.Entity != nil && object.Options != nil {
 
         tic := time.Now()
@@ -24,7 +24,7 @@ func (s *Service) processPost(requestID uint64, objectIn *_meta.Object, object *
 
             for _, row := range sliceObject.Objects {
                 localErrors := _err.Errors{}
-                if err = s.processPost(requestID, nil, row, queryOptions, action, mess, &localErrors); err != nil {
+                if err = s.processPost(requestID, nil, row, action, mess, &localErrors); err != nil {
                     errors.Append(requestID, err)
                 } else {
                     if !object.Options.EmbedError { // Не встраиваем ошибки в тело данных
@@ -61,7 +61,7 @@ func (s *Service) processPost(requestID uint64, objectIn *_meta.Object, object *
             // Обработать Association
             for _, associationRow := range rowObject.AssociationMap {
                 localErrors := _err.Errors{}
-                if err = s.processPost(requestID, nil, associationRow, queryOptions, action, mess, &localErrors); err != nil {
+                if err = s.processPost(requestID, nil, associationRow, action, mess, &localErrors); err != nil {
                     errors.Append(requestID, err)
                 } else {
                     if !object.Options.EmbedError { // Не встраиваем ошибки в тело данных
@@ -73,7 +73,7 @@ func (s *Service) processPost(requestID uint64, objectIn *_meta.Object, object *
             // Обработать Composition
             for composition, compositionRows := range rowObject.CompositionMap {
                 localErrors := _err.Errors{}
-                if err = s.processPost(requestID, nil, compositionRows, queryOptions, action, mess, &localErrors); err != nil {
+                if err = s.processPost(requestID, nil, compositionRows, action, mess, &localErrors); err != nil {
                     errors.Append(requestID, err)
                 } else {
                     if !object.Options.EmbedError { // Не встраиваем ошибки в тело данных

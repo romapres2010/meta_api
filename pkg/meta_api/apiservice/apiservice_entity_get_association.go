@@ -14,7 +14,7 @@ import (
 )
 
 // getAssociation извлечь данные в struct - FK 1:M
-func (s *Service) getAssociation(ctx context.Context, requestID uint64, row *_meta.Object, associationField *_meta.Field, queryOptions _meta.QueryOptions, cascadeUp int, cascadeDown int) (exists bool, associationRow *_meta.Object, keyArgs []interface{}, err error) {
+func (s *Service) getAssociation(ctx context.Context, requestID uint64, row *_meta.Object, associationField *_meta.Field, cascadeUp int, cascadeDown int) (exists bool, associationRow *_meta.Object, keyArgs []interface{}, err error) {
     if s != nil && s.storageMap != nil && row != nil && row.Entity != nil && associationField != nil && row.Options != nil {
 
         // Функция восстановления после паники в reflect
@@ -29,7 +29,7 @@ func (s *Service) getAssociation(ctx context.Context, requestID uint64, row *_me
 
         _log.Debug("START: requestID, row.EntityName", requestID, row.Entity.Name)
 
-        var queryOptionsParseRef *QueryOptionsParse
+        //var queryOptionsParseRef *QueryOptionsParse
         var processOptionsRef *_meta.Options
         tic := time.Now()
         reference := associationField.Reference()
@@ -38,8 +38,12 @@ func (s *Service) getAssociation(ctx context.Context, requestID uint64, row *_me
 
         _log.Debug("Reference: requestID, row.EntityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
-        // Найдем ссылочную сущность и обработаем параметры запроса
-        if queryOptionsParseRef, processOptionsRef, err = s.parseQueryOptionsReference(ctx, requestID, toEntity, associationField, queryOptions); err != nil {
+        //// Найдем ссылочную сущность и обработаем параметры запроса
+        //if queryOptionsParseRef, processOptionsRef, err = s.parseQueryOptionsReference(ctx, requestID, toEntity, associationField, queryOptions); err != nil {
+        //    return false, nil, nil, err
+        //}
+
+        if processOptionsRef, err = s.parseQueryOptions(requestID, toEntity, associationField, row.Options.QueryOptionsDown); err != nil {
             return false, nil, nil, err
         }
 
@@ -50,16 +54,16 @@ func (s *Service) getAssociation(ctx context.Context, requestID uint64, row *_me
         }
 
         // Найти в cache или считать из внешнего сервиса
-        exists, associationRow, err = s.getUnsafe(ctx, requestID, queryOptionsParseRef.Entity, processOptionsRef, queryOptionsParseRef.Fields, queryOptionsParseRef.QueryOptions, cascadeUp, cascadeDown, toKey, keyArgs...)
+        exists, associationRow, err = s.getUnsafe(ctx, requestID, processOptionsRef.Entity, processOptionsRef, processOptionsRef.Fields, cascadeUp, cascadeDown, toKey, keyArgs...)
         if err != nil {
-            return false, nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Association '%s', reference Entity '%s' - ERROR get", row.Entity.Name, associationField.Name, queryOptionsParseRef.Entity.Name)).PrintfError()
+            return false, nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Association '%s', reference Entity '%s' - ERROR get", row.Entity.Name, associationField.Name, processOptionsRef.Entity.Name)).PrintfError()
         }
 
         if exists && associationRow != nil {
             // Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
             xmlName := associationField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
             if err = associationRow.SetXmlNameValue(xmlName); err != nil {
-                return false, nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Association '%s', reference Entity '%s' - ERROR set XMLName", row.Entity.Name, associationField.Name, queryOptionsParseRef.Entity.Name)).PrintfError()
+                return false, nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Association '%s', reference Entity '%s' - ERROR set XMLName", row.Entity.Name, associationField.Name, processOptionsRef.Entity.Name)).PrintfError()
             }
         }
 
@@ -71,7 +75,7 @@ func (s *Service) getAssociation(ctx context.Context, requestID uint64, row *_me
 }
 
 // processGetAssociation проверить наличие - FK M:1
-func (s *Service) processGetAssociation(ctx context.Context, requestID uint64, row *_meta.Object, queryOptions _meta.QueryOptions, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
+func (s *Service) processGetAssociation(ctx context.Context, requestID uint64, row *_meta.Object, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
     if s != nil && s.storageMap != nil && row != nil && row.Entity != nil && row.Options != nil {
 
         // Функция восстановления после паники в reflect
@@ -120,12 +124,6 @@ func (s *Service) processGetAssociation(ctx context.Context, requestID uint64, r
                 }
             }
 
-            //if opt, err := s.parseQueryOptions2(requestID, toEntity, nil, queryOptions); err != nil {
-            //    return err
-            //} else {
-            //    _ = opt
-            //}
-
             // найдем значение поля, в которое поместить структуру
             associationFieldRV, err := row.FieldRV(associationField)
             if err != nil {
@@ -133,7 +131,7 @@ func (s *Service) processGetAssociation(ctx context.Context, requestID uint64, r
             }
 
             // Найдем строку через ссылочное поле associationField
-            exists, associationRow, keyArgs, err := s.getAssociation(ctx, requestID, row, associationField, queryOptions, cascadeUp, cascadeDown)
+            exists, associationRow, keyArgs, err := s.getAssociation(ctx, requestID, row, associationField, cascadeUp, cascadeDown)
             if err != nil {
                 return err
             }
