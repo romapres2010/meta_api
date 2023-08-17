@@ -61,33 +61,35 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *
 				return nil, nil, err
 			}
 
-			// Скопируем только те поля, которые нужные в ответе
-			if err = toEntity.CopyMapToStruct(reflect.Indirect(reflect.Indirect(associationFieldRV)).Interface(), associationRow, optionsRef.Fields); err != nil {
-				// Если ошибки встраиваем
-				if row.Options.EmbedError && associationRow != nil {
-					localErrors := _err.Errors{}
-					localErrors.Append(requestID, err)
+			associationRow.SetFromRV(associationFieldRV)
 
-					// Встроить ошибки
-					if err = associationRow.SetErrorValue(&localErrors); err != nil {
-						return nil, nil, err
-					}
-
-				} else {
-					// Ошибки не встраиваем
-					//errors.Append(requestID, err) // накапливаем ошибки
-					errLocal := _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("CopyMapToStruct error - Entity '%s', PK['%s'], Association '%s'", row.Entity.Name, _meta.ArgsToString("','", associationRow.PKValue()...), associationField.Name))
-					return nil, nil, errLocal
-				}
-			} else {
-				if associationRow != nil {
-					// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
-					xmlName := associationField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
-					if err = associationRow.SetXmlNameValue(xmlName); err != nil {
-						return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Association '%s', reference Entity '%s' - ERROR set XMLName", row.Entity.Name, associationField.Name, optionsRef.Entity.Name)).PrintfError()
-					}
-				}
-			}
+			//// Скопируем только те поля, которые нужные в ответе
+			//if err = toEntity.CopyMapToStruct(reflect.Indirect(reflect.Indirect(associationFieldRV)).Interface(), associationRow, optionsRef.Fields); err != nil {
+			//	// Если ошибки встраиваем
+			//	if row.Options.EmbedError && associationRow != nil {
+			//		localErrors := _err.Errors{}
+			//		localErrors.Append(requestID, err)
+			//
+			//		// Встроить ошибки
+			//		if err = associationRow.SetErrorValue(&localErrors); err != nil {
+			//			return nil, nil, err
+			//		}
+			//
+			//	} else {
+			//		// Ошибки не встраиваем
+			//		//errors.Append(requestID, err) // накапливаем ошибки
+			//		errLocal := _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("CopyMapToStruct error - Entity '%s', PK['%s'], Association '%s'", row.Entity.Name, _meta.ArgsToString("','", associationRow.PKValue()...), associationField.Name))
+			//		return nil, nil, errLocal
+			//	}
+			//} else {
+			//	if associationRow != nil {
+			//		// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
+			//		xmlName := associationField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
+			//		if err = associationRow.SetXmlNameValue(xmlName); err != nil {
+			//			return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Association '%s', reference Entity '%s' - ERROR set XMLName", row.Entity.Name, associationField.Name, optionsRef.Entity.Name)).PrintfError()
+			//		}
+			//	}
+			//}
 
 			{ // Рекурсивная обработка каскадно
 				mess := _mes.Messages{}

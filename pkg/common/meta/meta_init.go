@@ -73,6 +73,17 @@ func (meta *Meta) InitUnsafe() error {
 			if err = entity.initReferences(); err != nil {
 				return err
 			}
+
+			//if err = entity.initTypeCache(); err != nil {
+			//	return err
+			//}
+		}
+
+		// Пересоздаем Type Cache
+		for _, entity := range meta.Entities {
+			if err := entity.initTypeCache(); err != nil {
+				return err
+			}
 		}
 
 		meta.isInit = true
@@ -131,6 +142,12 @@ func (meta *Meta) setEntityUnsafe(entity *Entity, doReplace bool, doInit bool) e
 
 			// Инициация reference сущности
 			if err := entity.initReferences(); err != nil {
+				meta.entityMap.Delete(entity.Name)
+				return err
+			}
+
+			// Инициация Type Cache
+			if err := entity.initTypeCache(); err != nil {
 				meta.entityMap.Delete(entity.Name)
 				return err
 			}

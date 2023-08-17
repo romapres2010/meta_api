@@ -136,6 +136,21 @@ func (entity *Entity) StructOf(restrictFields FieldsMap, validate, processJson, 
                 Tag:  reflect.StructTag(strings.TrimSpace(structTag)),
             }
 
+            if field.InternalType == FIELD_TYPE_ASSOCIATION {
+
+                if toEntity := field.reference.toEntity; toEntity != nil {
+                    // ищем определение структуры в cache
+                    refTypeCacheEntry, cacheHit := toEntity.TypeCache(toEntity.defTypeCacheKey)
+                    if cacheHit {
+                        // Добавить реальный тип поля как *struct{} вместо interface{}
+                        structField.Type = refTypeCacheEntry.structPtrType
+                    }
+                }
+
+                //} else if field.InternalType == FIELD_TYPE_COMPOSITION {
+                //// Добавить реальный тип поля как *[]*struct{} вместо interface{}
+            }
+
             structFields = append(structFields, structField)
         }
 
