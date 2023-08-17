@@ -17,7 +17,7 @@ func (entity *Entity) CopyStruct(fromStruct *Object, toStruct *Object, outFields
         defer func() {
             r := recover()
             if r != nil {
-                err = _recover.GetRecoverError(r, _err.ERR_UNDEFINED_ID, "CopyStructPtrByFieldName", entity.Name)
+                err = _recover.GetRecoverError(r, _err.ERR_UNDEFINED_ID, "CopyStruct", entity.Name)
             }
         }()
 
@@ -65,12 +65,19 @@ func (entity *Entity) CopyStruct(fromStruct *Object, toStruct *Object, outFields
                         toFieldName := toRowType.Field(i).Name
                         fromFieldRV := fromRow.FieldByName(toFieldName)
                         if fromFieldRV.IsValid() {
+
+                            // Пустые интерфейсы не копируем
+                            if fromFieldRV.Kind() == reflect.Interface && fromFieldRV.IsNil() {
+                                continue
+                            }
+
                             // Если типы можно присваивать
                             //if reflect.TypeOf(toFieldRV.Interface()) == reflect.TypeOf(fromFieldRV.Interface()) { // Если типы точно совпадают
                             if reflect.TypeOf(fromFieldRV).AssignableTo(reflect.TypeOf(toFieldRV)) {
                                 toFieldRV.Set(fromFieldRV)
                             } else {
-                                return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s', field '%s' - deep struct copy error: Incompatible Struct fields type, inFieldType='%s', outFieldType='%s'", entity.Name, toFieldName, reflect.TypeOf(fromFieldRV.Interface()).String(), reflect.TypeOf(toFieldRV.Interface()).String())).PrintfError()
+                                return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s', field '%s' - deep struct copy error: Incompatible Struct fields type, inFieldType='%s', outFieldType='%s'", entity.Name, toFieldName, fromFieldRV.String(), toFieldRV.String())).PrintfError()
+                                //return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s', field '%s' - deep struct copy error: Incompatible Struct fields type, inFieldType='%s', outFieldType='%s'", entity.Name, toFieldName, reflect.TypeOf(fromFieldRV.Interface()).String(), reflect.TypeOf(toFieldRV.Interface()).String())).PrintfError()
                             }
                         }
                     }
