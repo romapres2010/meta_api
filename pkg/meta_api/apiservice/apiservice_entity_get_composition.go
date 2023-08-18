@@ -37,14 +37,19 @@ func (s *Service) getComposition(ctx context.Context, requestID uint64, row *_me
 
 		_log.Debug("Reference: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
-		if optionsRef, err = s.parseQueryOptions(requestID, toEntity, compositionField, row.Options.QueryOptionsDown); err != nil {
-			return false, nil, nil, err
-		}
-
 		// Сформируем список критериев для поиска по ключу - порядок полей должен совпадать
 		keyArgs, err = row.ReferenceFieldsValue(reference)
 		if err != nil {
 			return false, nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s', Composition '%s' - error get fields value", row.Entity.Name, reference.Name))
+		}
+
+		// По пустому ключу не ищем
+		if _meta.ArgsAllEmpty(keyArgs) {
+			return false, nil, nil, nil
+		}
+
+		if optionsRef, err = s.parseQueryOptions(requestID, toEntity, compositionField, row.Options.QueryOptionsDown); err != nil {
+			return false, nil, nil, err
 		}
 
 		// Найти в cache или считать из внешнего сервиса

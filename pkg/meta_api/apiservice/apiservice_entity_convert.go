@@ -17,17 +17,15 @@ import (
 )
 
 // ConvertMarshal преобразовать между сущностями
-func (s *Service) ConvertMarshal(ctx context.Context, entityName string, inBuf []byte, inFormat string, inQueryOptions _meta.QueryOptions) (outBuf []byte, outFormat string, err error) {
+func (s *Service) ConvertMarshal(ctx context.Context, entityName string, inBuf []byte, inFormat string, queryOptions _meta.QueryOptions) (outBuf []byte, outFormat string, err error) {
 	requestID := _ctx.FromContextHTTPRequestID(ctx) // RequestID передается через context
 
 	if s != nil && s.storageMap != nil && entityName != "" {
 
 		var entity *_meta.Entity
 		var options *_meta.Options
-		var inFields _meta.FieldsMap
 		var fromObject *_meta.Object
 		var outObject *_meta.Object
-		var queryOptions = inQueryOptions.Copy()
 
 		tic := time.Now()
 
@@ -68,9 +66,9 @@ func (s *Service) ConvertMarshal(ctx context.Context, entityName string, inBuf [
 
 		{ // для ссылочных полей добавим ограничение - считывать только ключи
 			var refKeyFields []string
-			refFieldsName := queryOptions[s.cfg.QueryOption.Fields]
+			refFieldsName := options.QueryOptionsDown[s.cfg.QueryOption.FieldsFull]
 			// Добавить только поля ключей
-			for _, field := range inFields {
+			for _, field := range options.Fields {
 				if ref := field.Reference(); ref != nil {
 					if ref.ToKey() != nil {
 						// Для каждого поля-ссылки добавить ссылочную сущность и поля этой сущности
@@ -80,7 +78,9 @@ func (s *Service) ConvertMarshal(ctx context.Context, entityName string, inBuf [
 					}
 				}
 			}
-			queryOptions[s.cfg.QueryOption.Fields] = refFieldsName + strings.Join(refKeyFields, ",")
+			if len(refKeyFields) > 0 {
+				options.QueryOptionsDown[s.cfg.QueryOption.FieldsFull] = refFieldsName + strings.Join(refKeyFields, ",")
+			}
 		} // для ссылочных полей добавим ограничение - считывать только ключи
 
 		if options.MultiRow {

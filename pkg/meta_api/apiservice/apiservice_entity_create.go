@@ -17,18 +17,15 @@ import (
 )
 
 // CreateMarshal создать строку во внешнем сервисе
-func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []byte, inFormat string, inQueryOptions _meta.QueryOptions) (outBuf []byte, outFormat string, err error) {
+func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []byte, inFormat string, queryOptions _meta.QueryOptions) (outBuf []byte, outFormat string, err error) {
 	requestID := _ctx.FromContextHTTPRequestID(ctx) // RequestID передается через context
 
 	if s != nil && s.storageMap != nil && entityName != "" {
 
 		var entity *_meta.Entity
 		var options *_meta.Options
-		var inFields _meta.FieldsMap
 		var inObject *_meta.Object
 		var outObject *_meta.Object
-		var queryOptions = inQueryOptions.Copy()
-		//var queryOptions = inQueryOptions
 
 		tic := time.Now()
 
@@ -65,9 +62,9 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
 
 		{ // для ссылочных полей добавим ограничение - считывать только ключи
 			var refKeyFields []string
-			refFieldsName := queryOptions[s.cfg.QueryOption.Fields]
+			refFieldsName := options.QueryOptionsDown[s.cfg.QueryOption.FieldsFull]
 			// Добавить только поля ключей
-			for _, field := range inFields {
+			for _, field := range options.Fields {
 				if ref := field.Reference(); ref != nil {
 					if ref.ToKey() != nil {
 						// Для каждого поля-ссылки добавить ссылочную сущность и поля этой сущности
@@ -77,7 +74,9 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
 					}
 				}
 			}
-			queryOptions[s.cfg.QueryOption.Fields] = refFieldsName + strings.Join(refKeyFields, ",")
+			if len(refKeyFields) > 0 {
+				options.QueryOptionsDown[s.cfg.QueryOption.FieldsFull] = refFieldsName + strings.Join(refKeyFields, ",")
+			}
 		} // для ссылочных полей добавим ограничение - считывать только ключи
 
 		if options.MultiRow {
@@ -159,7 +158,6 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entit
 		for i := 0; i < rowsInValueLen; i++ {
 			var rowOut *_meta.Object
 
-			//rowInPtrValue := rowsInValue.Index(i).Addr() // указатель на текущую структуру
 			rowInPtrValue := rowsInValue.Index(i) // указатель на текущую структуру
 
 			rowIn := rowsIn.NewFromRV(rowInPtrValue, false)
@@ -172,16 +170,6 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entit
 				if options.EmbedError && rowOut != nil {
 					// добавляем в slice структуру из указателя - ошибки встроены
 					rowsOutValue.Set(reflect.Append(rowsOutValue, reflect.Indirect(rowOut.RV)))
-
-					////rowOutType := reflect.TypeOf(reflect.Indirect(reflect.ValueOf(rowOut)).Interface()) // тип структуры в ответе
-					//if rowOut.StructType.AssignableTo(rowsOut.StructType) {
-					//	// добавляем в slice структуру из указателя - ошибки встроены
-					//	rowsOutValue.Set(reflect.Append(rowsOutValue, reflect.Indirect(rowOut.Value)))
-					//	//rowsOutValue.Set(reflect.Append(rowsOutValue, reflect.Indirect(reflect.ValueOf(rowOut))))
-					//} else {
-					//	// ошибка программы - не верный тип возврата
-					//	return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s'- createMultiUnsafe error: Incompatible Struct fields type, rowOut.StructType='%s', rowsOut.StructType='%s'", entity.Name, rowOut.StructType.String(), rowsOut.StructType.String())).PrintfError()
-					//}
 				} else {
 					// Ошибки не встраиваем
 					errors.Append(requestID, err) // накапливаем ошибки
