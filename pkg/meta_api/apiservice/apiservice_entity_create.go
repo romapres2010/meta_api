@@ -39,7 +39,7 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
 			return nil, inFormat, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity with name '%s' does not exists", entityName)).PrintfError()
 		}
 
-		if options, err = s.parseQueryOptions(requestID, entity, nil, queryOptions); err != nil {
+		if options, err = s.parseQueryOptions(requestID, entity, nil, queryOptions, nil); err != nil {
 			return nil, inFormat, err
 		}
 

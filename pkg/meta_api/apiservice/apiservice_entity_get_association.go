@@ -48,7 +48,7 @@ func (s *Service) getAssociation(ctx context.Context, requestID uint64, row *_me
 			return false, nil, nil, nil
 		}
 
-		if optionsRef, err = s.parseQueryOptions(requestID, toEntity, associationField, row.Options.QueryOptionsDown); err != nil {
+		if optionsRef, err = s.parseQueryOptions(requestID, toEntity, associationField, row.Options.QueryOptionsDown, row.Options.Global); err != nil {
 			return false, nil, nil, err
 		}
 

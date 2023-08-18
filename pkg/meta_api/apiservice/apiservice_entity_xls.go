@@ -39,7 +39,7 @@ func (s *Service) XlsMarshal(ctx context.Context, entityName string, queryOption
 		//    return nil, err
 		//}
 
-		if processOptions, err = s.parseQueryOptions(requestID, entity, nil, queryOptions); err != nil {
+		if processOptions, err = s.parseQueryOptions(requestID, entity, nil, queryOptions, nil); err != nil {
 			return nil, err
 		}
 

@@ -10,7 +10,7 @@ import (
 	_meta "github.com/romapres2010/meta_api/pkg/common/meta"
 )
 
-func (s *Service) parseQueryOptions(requestID uint64, entity *_meta.Entity, referenceField *_meta.Field, queryOptions _meta.QueryOptions) (opt *_meta.Options, err error) {
+func (s *Service) parseQueryOptions(requestID uint64, entity *_meta.Entity, referenceField *_meta.Field, queryOptions _meta.QueryOptions, gopt *_meta.GlobalOptions) (opt *_meta.Options, err error) {
 	if s != nil && entity != nil && queryOptions != nil {
 
 		var (
@@ -28,6 +28,16 @@ func (s *Service) parseQueryOptions(requestID uint64, entity *_meta.Entity, refe
 		opt = &_meta.Options{}
 		opt.Entity = entity
 		opt.QueryOptions = queryOptions
+
+		// Разберем глобальные опции
+		if gopt == nil {
+			opt.Global = &_meta.GlobalOptions{}
+			if err := s.parseGlobalOptions(requestID, entity, queryOptions, opt.Global); err != nil {
+				return nil, err
+			}
+		} else {
+			opt.Global = gopt // глобальные опции пришли на вход разобранными
+		}
 
 		{ // Создаем копию опций для reference, в которой выполним подмену части значений
 			if len(queryOptions) > 0 {
@@ -330,6 +340,75 @@ func (s *Service) parseQueryOptionsGlobal(requestID uint64, queryOptions _meta.Q
 		return nil
 	}
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && queryOptions != nil {}", []interface{}{s, queryOptions}).PrintfError()
+}
+
+func (s *Service) parseGlobalOptions(requestID uint64, entity *_meta.Entity, queryOptions _meta.QueryOptions, gopt *_meta.GlobalOptions) (err error) {
+	if s != nil && queryOptions != nil && gopt != nil && entity != nil {
+
+		var (
+			skipCacheOption       = queryOptions[s.cfg.QueryOption.SkipCacheFull]        // принудительно считать из внешнего источника
+			useCacheOption        = queryOptions[s.cfg.QueryOption.UseCacheFull]         // принудительно использовать кеширование - имеет приоритет над skip_cache
+			embedErrorOption      = queryOptions[s.cfg.QueryOption.EmbedErrorFull]       // встраивать отдельные типы некритичных ошибок в текст ответа
+			validateOption        = queryOptions[s.cfg.QueryOption.ValidateFull]         // выполнять валидация данных
+			txExternalOption      = queryOptions[s.cfg.QueryOption.TxExternalFull]       // идентификатор внешней транзакции
+			ignoreExtraField      = queryOptions[s.cfg.QueryOption.IgnoreExtraFieldFull] // игнорировать лишние поля в параметрах запроса
+			nameFormatOption      = queryOptions[s.cfg.QueryOption.NameFormatFull]       // формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
+			outFormatOption       = queryOptions[s.cfg.QueryOption.OutFormatFull]        // формат вывода результата 'json', 'yaml', 'xml', 'xsl'
+			outTraceOption        = queryOptions[s.cfg.QueryOption.OutTraceFull]         // вывод трассировки
+			multiRowOption        = queryOptions[s.cfg.QueryOption.MultiRowFull]         // признак многострочной обработки
+			staticFilteringOption = queryOptions[s.cfg.QueryOption.StaticFilteringFull]  // признак статической фильтрации
+		)
+
+		_log.Debug("START: requestID", requestID)
+
+		{ // формат в котором заданы поля
+			// Если не задано, то формат берем из запроса, иначе "name"
+			if nameFormatOption == "" {
+				nameFormatOption = "name" // по умолчанию в именах полей
+			}
+
+			switch nameFormatOption {
+			case "json", "xml", "yaml", "xls", "name":
+				gopt.NameFormat = nameFormatOption
+			default:
+				return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, fmt.Sprintf("Allowed only query parameter '%s'='json', 'yaml', 'xml', 'xsl', 'name'", s.cfg.QueryOption.NameFormat)).PrintfError()
+			}
+		} // формат в котором заданы поля
+
+		{ // формат вывода результата
+			switch outFormatOption {
+			case "json", "xml", "yaml", "xls":
+				gopt.OutFormat = outFormatOption
+			default:
+				return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, fmt.Sprintf("Allowed only query parameter '%s'='json', 'yaml', 'xml', 'xsl'", s.cfg.QueryOption.OutFormat)).PrintfError()
+			}
+		} // формат вывода результата
+
+		// Кеширование может быть запрещено на уровне отдельного запроса или для сущности в целом, принудительно включение кеширование для отдельного запроса имеет приоритет
+		gopt.UseCache = !(skipCacheOption == "true" || entity.SkipCache) || useCacheOption == "true"
+
+		gopt.IgnoreExtraField = ignoreExtraField == "true"
+
+		gopt.EmbedError = embedErrorOption == "true"
+
+		gopt.MultiRow = multiRowOption == "true"
+
+		gopt.StaticFiltering = staticFilteringOption == "true"
+
+		gopt.OutTrace = outTraceOption == "true"
+
+		gopt.Validate = validateOption == "true" // валидация по умолчанию выключена
+
+		// идентификатор внешней транзакции
+		if txExternalOption != "" {
+			if gopt.TxExternal, err = strconv.ParseUint(txExternalOption, 10, 64); err != nil {
+				return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Query parameter '%s' is incorrect uinteger '%s'", s.cfg.QueryOption.TxExternal, txExternalOption))
+			}
+		}
+
+		return nil
+	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && queryOptions != nil && gopt != nil && entity != nil {}", []interface{}{s, queryOptions, gopt, entity}).PrintfError()
 }
 
 // constructFieldsMap сформировать набор полей для ограничения возвращаемых полей
