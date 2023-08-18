@@ -83,7 +83,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
 				// Скопируем только те поля, которые нужные в ответе
 				if err = toEntity.CopyMapToStruct(compositionSliceRowRV.Interface(), compositionRow, optionsRef.Fields); err != nil {
 
-					if row.Options.EmbedError { // Если ошибки встраиваем
+					if row.Options.Global.EmbedError { // Если ошибки встраиваем
 
 						localErrors := _err.Errors{}
 						localErrors.Append(requestID, err)
@@ -110,7 +110,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
 						localErrors := _err.Errors{}
 						if err = s.processPrePut(ctx, requestID, nil, compositionRow, action, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
 							//return nil, nil, err
-							if !row.Options.EmbedError {
+							if !row.Options.Global.EmbedError {
 								// Не встраиваем ошибки - накапливаем
 								//errLocal := _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("processPrePut error - Entity '%s', PK['%s'], Composition '%s'", row.Entity.Name, _meta.ArgsToString("','", compositionRow.PKValue()...), compositionField.Name))
 								errors.AppendErrors(requestID, localErrors)

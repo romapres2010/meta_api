@@ -75,7 +75,7 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *
 				// Ожидаем получить на вход *map[string]interface{} - скопируем только те поля, которые нужные в ответе
 				if err = toEntity.CopyMapToStruct(reflect.Indirect(reflect.Indirect(associationFieldRV)).Interface(), associationRow, optionsRef.Fields); err != nil {
 					// Если ошибки встраиваем
-					if row.Options.EmbedError && associationRow != nil {
+					if row.Options.Global.EmbedError && associationRow != nil {
 						localErrors := _err.Errors{}
 						localErrors.Append(requestID, err)
 

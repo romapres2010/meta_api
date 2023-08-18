@@ -67,26 +67,26 @@ func (s *Service) GetMarshal(ctx context.Context, entityName string, inFormat st
 		// сформируем ответ, возможно с уже встроенной ошибкой
 		if outObject != nil {
 			var errInner error
-			outBuf, errInner = s.marshal(requestID, outObject.Value, "Get", entityName, options.OutFormat)
+			outBuf, errInner = s.marshal(requestID, outObject.Value, "Get", entityName, options.Global.OutFormat)
 			if errInner != nil {
 				_log.Debug("ERROR - marshal: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
 				return false, nil, inFormat, errInner
 			} else {
 				if exists {
 					_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
-					return true, outBuf, options.OutFormat, nil
+					return true, outBuf, options.Global.OutFormat, nil
 				} else {
 					_log.Debug("ERROR EMBEDDED: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
-					return false, outBuf, options.OutFormat, err
+					return false, outBuf, options.Global.OutFormat, err
 				}
 			}
 		} else {
 			if err != nil {
 				_log.Debug("ERROR: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
-				return false, nil, options.OutFormat, err
+				return false, nil, options.Global.OutFormat, err
 			} else {
 				_log.Debug("SUCCESS - NOT FOUND: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
-				return false, nil, options.OutFormat, nil
+				return false, nil, options.Global.OutFormat, nil
 			}
 		}
 	}
@@ -129,11 +129,11 @@ func (s *Service) Get(ctx context.Context, requestID uint64, entity *_meta.Entit
 					if err = s.processPost(requestID, nil, rowOut, _meta.EXPR_ACTION_POST_GET, &mess, &localErrors); err != nil {
 						return false, nil, err
 					} else {
-						if !options.EmbedError { // Не встраиваем ошибки в тело данных
+						if !options.Global.EmbedError { // Не встраиваем ошибки в тело данных
 							errors.AppendErrors(requestID, localErrors)
 
 							if mess.HasAnyError() {
-								mesErrors := mess.GetMessages().Errors(options.OutTrace, 3) // Соберем сообщения в набор ошибок
+								mesErrors := mess.GetMessages().Errors(options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
 								errors.AppendErrors(requestID, mesErrors)
 							}
 						}
@@ -182,7 +182,7 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, entity *_meta
 		{ // Извлечь из cache или внешнего источника
 			var rowResult *_meta.Object
 
-			if options.UseCache {
+			if options.Global.UseCache {
 				// Найти в cache или считать из внешнего сервиса все поля
 				// Найденная запись будет заблокирована на чтение до завершения текущей операции
 				exists, rowResult, err = s.getCache(ctx, requestID, entity, options, key, keyArgs...)
@@ -234,7 +234,7 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, entity *_meta
 
 							// Все ошибки накапливаем общем массиве
 							if mess.HasAnyError() {
-								mesErrors := mess.GetMessages().Errors(options.OutTrace, 3) // Соберем сообщения в набор ошибок
+								mesErrors := mess.GetMessages().Errors(options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
 								errors.AppendErrors(requestID, mesErrors)
 							}
 
@@ -256,7 +256,7 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, entity *_meta
 			_log.Debug("ERROR: requestID, entityName, keyName, keyArgs, duration", requestID, entity.Name, key.Name, keyArgs, time.Now().Sub(tic))
 			resultErr := errors.Error(requestID, fmt.Sprintf("Get Single Entity '%s' - ERROR", entity.Name))
 
-			if !options.EmbedError {
+			if !options.Global.EmbedError {
 				_log.Debug("ERROR: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
 				return false, nil, resultErr // возвращаем обобщенную ошибку
 			} else {
@@ -329,7 +329,7 @@ func (s *Service) getCache(ctx context.Context, requestID uint64, entity *_meta.
 		_log.Debug("START: requestID, entityName, keyName, keyArgs", requestID, entity.Name, key.Name, keyArgs)
 
 		// Ищем в cache - там содержится полный набор полей
-		if cacheHit, rowOut, err = s.cacheGetRowUnsafeByKey(entity, key, options.KeepLock, keyArgs...); cacheHit {
+		if cacheHit, rowOut, err = s.cacheGetRowUnsafeByKey(entity, key, options.Global.KeepLock, keyArgs...); cacheHit {
 			//_log.Info("START - found in cache: requestID, entityName, keyName, keyArgs, object.PtrValue", requestID, entity.Name, key.Name, keyArgs, &rowOut.PtrValue)
 			return true, rowOut, nil
 			//} else {
@@ -391,7 +391,7 @@ func (s *Service) getExternal(ctx context.Context, requestID uint64, entity *_me
 		}
 
 		// Запрос во внешний сервис
-		exists, err = strg.Get(ctx, requestID, options.TxExternal, rowOut, key, keyArgs...)
+		exists, err = strg.Get(ctx, requestID, options.Global.TxExternal, rowOut, key, keyArgs...)
 		if err != nil {
 			return false, nil, err
 		}

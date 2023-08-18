@@ -48,14 +48,14 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
 			return nil, inFormat, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name)).PrintfError()
 		}
 
-		if options.MultiRow {
+		if options.Global.MultiRow {
 			// Распарсить многострочный запрос - список полей для JSON вернется только те, что в запросе
-			if inObject, err = s.unmarshalMulti(requestID, entity, options, inBuf, inFormat, options.IgnoreExtraField); err != nil {
+			if inObject, err = s.unmarshalMulti(requestID, entity, options, inBuf, inFormat, options.Global.IgnoreExtraField); err != nil {
 				return nil, inFormat, err
 			}
 		} else {
 			// Распарсить однострочный запрос - список полей полный для сущности
-			if inObject, err = s.unmarshalSingle(requestID, entity, options, inBuf, inFormat, options.IgnoreExtraField); err != nil {
+			if inObject, err = s.unmarshalSingle(requestID, entity, options, inBuf, inFormat, options.Global.IgnoreExtraField); err != nil {
 				return nil, inFormat, err
 			}
 		}
@@ -69,7 +69,7 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
 					if ref.ToKey() != nil {
 						// Для каждого поля-ссылки добавить ссылочную сущность и поля этой сущности
 						for _, toKeyField := range ref.ToKey().Fields() {
-							refKeyFields = append(refKeyFields, ref.GetTagName(options.NameFormat, true)+"."+toKeyField.GetTagName(options.NameFormat, true))
+							refKeyFields = append(refKeyFields, ref.GetTagName(options.Global.NameFormat, true)+"."+toKeyField.GetTagName(options.Global.NameFormat, true))
 						}
 					}
 				}
@@ -79,7 +79,7 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
 			}
 		} // для ссылочных полей добавим ограничение - считывать только ключи
 
-		if options.MultiRow {
+		if options.Global.MultiRow {
 			// создать строки во внешнем сервисе - поддерживается встраивание ошибок в исходный запрос
 			if outObject, err = s.createMultiUnsafe(ctx, requestID, entity, options, inObject); err != nil {
 				if outObject == nil { // структуры с встроенной ошибкой нет - возвращаем просто ошибки
@@ -98,13 +98,13 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
 		// сформируем ответ, возможно с уже встроенной ошибкой
 		if outObject != nil {
 			var errInner error
-			outBuf, errInner = s.marshal(requestID, outObject.Value, "Create", entityName, options.OutFormat)
+			outBuf, errInner = s.marshal(requestID, outObject.Value, "Create", entityName, options.Global.OutFormat)
 			if errInner != nil {
 				_log.Debug("ERROR - marshal: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
 				return nil, inFormat, errInner
 			} else {
 				_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
-				return outBuf, options.OutFormat, err
+				return outBuf, options.Global.OutFormat, err
 			}
 		} else {
 			_log.Debug("ERROR: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
@@ -167,7 +167,7 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entit
 			if rowOut, err = s.createSingleUnsafe(ctx, requestID, entity, options, rowIn); err != nil {
 
 				// Если ошибки встраиваем, то добавить структуру ответа в общий список
-				if options.EmbedError && rowOut != nil {
+				if options.Global.EmbedError && rowOut != nil {
 					// добавляем в slice структуру из указателя - ошибки встроены
 					rowsOutValue.Set(reflect.Append(rowsOutValue, reflect.Indirect(rowOut.RV)))
 				} else {
@@ -231,7 +231,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 
 				// Все ошибки накапливаем общем массиве
 				if mess.HasAnyError() {
-					mesErrors := mess.GetMessages().Errors(options.OutTrace, 3) // Соберем сообщения в набор ошибок
+					mesErrors := mess.GetMessages().Errors(options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
 					errors.AppendErrors(requestID, mesErrors)
 				}
 			}
@@ -266,7 +266,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 
 			// Все ошибки накапливаем общем массиве
 			if mess.HasAnyError() {
-				localErrors := mess.GetMessages().Errors(options.OutTrace, 3) // Соберем сообщения в набор ошибок
+				localErrors := mess.GetMessages().Errors(options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
 				errors.AppendErrors(requestID, localErrors)
 			}
 		} // Проверка ключей
@@ -275,7 +275,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 			if len(errors) == 0 {
 				var rowResult *_meta.Object
 
-				if options.UseCache {
+				if options.Global.UseCache {
 					// При использовании кэша будут созданы и возвращены все поля
 					if rowResult, err = s.createCacheSingle(ctx, requestID, entity, options, rowIn); err != nil {
 						errors.Append(requestID, err)
@@ -330,7 +330,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 
 						// Все ошибки накапливаем общем массиве
 						if mess.HasAnyError() {
-							mesErrors := mess.GetMessages().Errors(options.OutTrace, 3) // Соберем сообщения в набор ошибок
+							mesErrors := mess.GetMessages().Errors(options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
 							errors.AppendErrors(requestID, mesErrors)
 						}
 					}
@@ -349,7 +349,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 			_log.Debug("ERROR: requestID, entityName, duration, errors", requestID, entity.Name, time.Now().Sub(tic), errors)
 			resultErr := errors.Error(requestID, fmt.Sprintf("Create Single Entity '%s' - ERROR", entity.Name))
 
-			if !options.EmbedError {
+			if !options.Global.EmbedError {
 				return nil, resultErr // возвращаем обобщенную ошибку
 			} else {
 				if rowOut != nil {
@@ -451,7 +451,7 @@ func (s *Service) createExternalSingle(ctx context.Context, requestID uint64, en
 		}
 
 		// создать строку и получить назад указанные поля из БД
-		if err = strg.Create(ctx, requestID, options.TxExternal, rowIn, rowOut); err != nil {
+		if err = strg.Create(ctx, requestID, options.Global.TxExternal, rowIn, rowOut); err != nil {
 			return nil, err
 		}
 

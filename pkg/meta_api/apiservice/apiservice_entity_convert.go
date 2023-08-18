@@ -52,14 +52,14 @@ func (s *Service) ConvertMarshal(ctx context.Context, entityName string, inBuf [
 		//	return nil, inFormat, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name)).PrintfError()
 		//}
 
-		if options.MultiRow {
+		if options.Global.MultiRow {
 			// Распарсить многострочный запрос в формате FromEntity
-			if fromObject, err = s.unmarshalMulti(requestID, options.FromEntity, options, inBuf, inFormat, options.IgnoreExtraField); err != nil {
+			if fromObject, err = s.unmarshalMulti(requestID, options.FromEntity, options, inBuf, inFormat, options.Global.IgnoreExtraField); err != nil {
 				return nil, inFormat, err
 			}
 		} else {
 			// Распарсить однострочный запрос в формате FromEntity
-			if fromObject, err = s.unmarshalSingle(requestID, options.FromEntity, options, inBuf, inFormat, options.IgnoreExtraField); err != nil {
+			if fromObject, err = s.unmarshalSingle(requestID, options.FromEntity, options, inBuf, inFormat, options.Global.IgnoreExtraField); err != nil {
 				return nil, inFormat, err
 			}
 		}
@@ -73,7 +73,7 @@ func (s *Service) ConvertMarshal(ctx context.Context, entityName string, inBuf [
 					if ref.ToKey() != nil {
 						// Для каждого поля-ссылки добавить ссылочную сущность и поля этой сущности
 						for _, toKeyField := range ref.ToKey().Fields() {
-							refKeyFields = append(refKeyFields, ref.GetTagName(options.NameFormat, true)+"."+toKeyField.GetTagName(options.NameFormat, true))
+							refKeyFields = append(refKeyFields, ref.GetTagName(options.Global.NameFormat, true)+"."+toKeyField.GetTagName(options.Global.NameFormat, true))
 						}
 					}
 				}
@@ -83,7 +83,7 @@ func (s *Service) ConvertMarshal(ctx context.Context, entityName string, inBuf [
 			}
 		} // для ссылочных полей добавим ограничение - считывать только ключи
 
-		if options.MultiRow {
+		if options.Global.MultiRow {
 			// конвертировать массив строк
 			if outObject, err = s.convertMultiUnsafe(ctx, requestID, entity, options, fromObject); err != nil {
 				if outObject == nil { // структуры с встроенной ошибкой нет - возвращаем просто ошибки
@@ -102,13 +102,13 @@ func (s *Service) ConvertMarshal(ctx context.Context, entityName string, inBuf [
 		// сформируем ответ, возможно с уже встроенной ошибкой
 		if outObject != nil {
 			var errInner error
-			outBuf, errInner = s.marshal(requestID, outObject.Value, "Convert", entityName, options.OutFormat)
+			outBuf, errInner = s.marshal(requestID, outObject.Value, "Convert", entityName, options.Global.OutFormat)
 			if errInner != nil {
 				_log.Debug("ERROR - marshal: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
 				return nil, inFormat, errInner
 			} else {
 				_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
-				return outBuf, options.OutFormat, err
+				return outBuf, options.Global.OutFormat, err
 			}
 		} else {
 			_log.Debug("ERROR: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
@@ -164,7 +164,7 @@ func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, enti
 				if rowOut, err = s.convertSingleUnsafe(ctx, requestID, entity, options, rowFrom); err != nil {
 
 					// Если ошибки встраиваем, то добавить структуру ответа в общий список
-					if options.EmbedError && rowOut != nil {
+					if options.Global.EmbedError && rowOut != nil {
 						// добавляем в slice структуру из указателя - ошибки встроены
 						rowsOutRV.Set(reflect.Append(rowsOutRV, rowOut.RV))
 					} else {
@@ -254,7 +254,7 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, ent
 
 				// Все ошибки накапливаем общем массиве
 				if mess.HasAnyError() {
-					mesErrors := mess.GetMessages().Errors(options.OutTrace, 3) // Соберем сообщения в набор ошибок
+					mesErrors := mess.GetMessages().Errors(options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
 					errors.AppendErrors(requestID, mesErrors)
 				}
 			}
@@ -376,7 +376,7 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, ent
 			_log.Debug("ERROR: requestID, entityName, duration, errors", requestID, entity.Name, time.Now().Sub(tic), errors)
 			resultErr := errors.Error(requestID, fmt.Sprintf("Create Single Entity '%s' - ERROR", entity.Name))
 
-			if !options.EmbedError {
+			if !options.Global.EmbedError {
 				return nil, resultErr // возвращаем обобщенную ошибку
 			} else {
 				if rowOut != nil {

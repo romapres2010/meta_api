@@ -59,26 +59,26 @@ func (s *Service) SelectMarshal(ctx context.Context, entityName string, inFormat
 		// сформируем ответ, возможно с уже встроенной ошибкой
 		if outObject != nil {
 			var errInner error
-			outBuf, errInner = s.marshal(requestID, outObject.Value, "Select", entityName, options.OutFormat)
+			outBuf, errInner = s.marshal(requestID, outObject.Value, "Select", entityName, options.Global.OutFormat)
 			if errInner != nil {
 				_log.Debug("ERROR - marshal: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
 				return false, nil, inFormat, errInner
 			} else {
 				if exists {
 					_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
-					return true, outBuf, options.OutFormat, nil
+					return true, outBuf, options.Global.OutFormat, nil
 				} else {
 					_log.Debug("ERROR EMBEDDED: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
-					return false, outBuf, options.OutFormat, err
+					return false, outBuf, options.Global.OutFormat, err
 				}
 			}
 		} else {
 			if err != nil {
 				_log.Debug("ERROR: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
-				return false, nil, options.OutFormat, err
+				return false, nil, options.Global.OutFormat, err
 			} else {
 				_log.Debug("SUCCESS - NOT FOUND: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
-				return false, nil, options.OutFormat, nil
+				return false, nil, options.Global.OutFormat, nil
 			}
 		}
 
@@ -118,11 +118,11 @@ func (s *Service) Select(ctx context.Context, requestID uint64, entity *_meta.En
 					if err = s.processPost(requestID, nil, rowsOut, _meta.EXPR_ACTION_POST_GET, &mess, &localErrors); err != nil {
 						return false, nil, err
 					} else {
-						if !processOptions.EmbedError { // Не встраиваем ошибки в тело данных
+						if !processOptions.Global.EmbedError { // Не встраиваем ошибки в тело данных
 							errors.AppendErrors(requestID, localErrors)
 
 							if mess.HasAnyError() {
-								mesErrors := mess.GetMessages().Errors(processOptions.OutTrace, 3) // Соберем сообщения в набор ошибок
+								mesErrors := mess.GetMessages().Errors(processOptions.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
 								errors.AppendErrors(requestID, mesErrors)
 							}
 						}
@@ -232,11 +232,11 @@ func (s *Service) selectUnsafe(ctx context.Context, requestID uint64, entity *_m
 							if err = s.processGet(ctx, requestID, nil, row, action, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
 								return false, nil, err
 							} else {
-								if !processOptions.EmbedError { // Не встраиваем ошибки в тело данных
+								if !processOptions.Global.EmbedError { // Не встраиваем ошибки в тело данных
 									errors.AppendErrors(requestID, localErrors)
 
 									if mess.HasAnyError() {
-										mesErrors := mess.GetMessages().Errors(processOptions.OutTrace, 3) // Соберем сообщения в набор ошибок
+										mesErrors := mess.GetMessages().Errors(processOptions.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
 										errors.AppendErrors(requestID, mesErrors)
 									}
 								}
@@ -331,7 +331,7 @@ func (s *Service) selectExternal(ctx context.Context, requestID uint64, entity *
 		}
 
 		// Запрос во внешний сервис - массив срок с пагинацией
-		exists, err = strg.Select(ctx, requestID, processOptions.TxExternal, rowsOut, key, keyArgs...)
+		exists, err = strg.Select(ctx, requestID, processOptions.Global.TxExternal, rowsOut, key, keyArgs...)
 		if err != nil {
 			return false, nil, err
 		}
