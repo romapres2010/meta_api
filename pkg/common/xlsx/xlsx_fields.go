@@ -85,6 +85,10 @@ func inspectStructFields(value reflect.Value, doCascade bool) (fields []*Field) 
                 fieldType: fieldType,
             }
 
+            if fieldValue.Kind() == reflect.Interface && fieldValue.IsNil() {
+                continue
+            }
+
             fieldValueInterface := fieldValue.Interface()
 
             if doCascade {
@@ -144,6 +148,10 @@ func inspectStructLevel(value reflect.Value) (level int) {
             fieldValue := reflect.Indirect(valueIndirect.FieldByIndex(fieldType.Index))
 
             if !fieldValue.IsValid() {
+                continue
+            }
+
+            if fieldValue.Kind() == reflect.Interface && fieldValue.IsNil() {
                 continue
             }
 
