@@ -526,7 +526,7 @@ func FromContextOptionsCache(ctx context.Context) OptionsCache {
 }
 
 func (s *Service) WithOptionsCache(ctx context.Context) context.Context {
-	optionCache := make(map[string]*_meta.Options)
+	optionCache := make(OptionsCache)
 	return context.WithValue(ctx, optionsCacheKey, optionCache)
 }
 
