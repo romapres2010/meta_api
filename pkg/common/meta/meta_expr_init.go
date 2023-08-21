@@ -333,9 +333,9 @@ func (ex *Expr) init(entity *Entity, field *Field) (err error) {
 			for _, fieldName := range ex.FieldsName {
 				if exField := ex.entity.fieldByNameUnsafe(fieldName); exField != nil {
 
-					if exField.Status != STATUS_ENABLED {
-						return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - field '%s' must be enabled", ex.entity.Name, baseFieldName, ex.Name, fieldName))
-					}
+					//if exField.Status != STATUS_ENABLED {
+					//	return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - field '%s' must be enabled", ex.entity.Name, baseFieldName, ex.Name, fieldName))
+					//}
 
 					if _, ok := ex.fieldsMap[exField.Name]; ok {
 						return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s']  - duplicate field '%s'", ex.entity.Name, baseFieldName, ex.Name, fieldName))

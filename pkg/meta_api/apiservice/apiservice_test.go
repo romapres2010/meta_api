@@ -2,7 +2,6 @@ package apiservice
 
 import (
 	"context"
-	"github.com/romapres2010/meta_api/pkg/common/meta"
 	"os"
 	"testing"
 	"time"
@@ -11,6 +10,7 @@ import (
 
 	_err "github.com/romapres2010/meta_api/pkg/common/error"
 	_log "github.com/romapres2010/meta_api/pkg/common/logger"
+	_meta "github.com/romapres2010/meta_api/pkg/common/meta"
 	_metrics "github.com/romapres2010/meta_api/pkg/common/metrics"
 
 	apicacheservice "github.com/romapres2010/meta_api/pkg/meta_api/cacheristretto"
@@ -93,13 +93,13 @@ func (cfg *GlobalConfig) LoadYamlConfig(fileName string) error {
 
 type RowTestCase struct {
 	EntityName   string
-	QueryOptions meta.QueryOptions
+	QueryOptions _meta.QueryOptions
 	RowData      string
 }
 
 var CreateRowTestCase1 = RowTestCase{
 	EntityName: "Asset",
-	QueryOptions: meta.QueryOptions{
+	QueryOptions: _meta.QueryOptions{
 		"[fields]":             "ExternalId",
 		"[from_entity]":        "Asset",
 		"[skip_cache]":         "false",
@@ -288,7 +288,7 @@ func BenchmarkConvertMarshal(b *testing.B) {
 
 var ConvertRowTestCase1 = RowTestCase{
 	EntityName: "Asset",
-	QueryOptions: meta.QueryOptions{
+	QueryOptions: _meta.QueryOptions{
 		//"[fields]":             "ExternalId",
 		"[from_entity]":        "Asset",
 		"[skip_cache]":         "false",
@@ -310,7 +310,7 @@ var ConvertRowTestCase1 = RowTestCase{
 
 var ConvertRowTestCase2 = RowTestCase{
 	EntityName: "Asset",
-	QueryOptions: meta.QueryOptions{
+	QueryOptions: _meta.QueryOptions{
 		//"[fields]":             "ExternalId",
 		"[from_entity]":        "Asset",
 		"[skip_cache]":         "false",

@@ -33,6 +33,10 @@ func (s *Service) processFieldsExpressions(requestID uint64, rowIn *_meta.Object
 		for _, expr := range row.Entity.FieldsExpr() {
 			if expr.Field() != nil {
 
+				if expr.Status != _meta.STATUS_ENABLED {
+					continue
+				}
+
 				// Лишние поля не считаем
 				if restrict {
 					if _, ok := row.Fields[expr.Field().Name]; !ok {

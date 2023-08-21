@@ -190,6 +190,10 @@ func (ex *Expr) CheckAction(action ExprAction) bool {
 func (ex *Expr) Run(externalId uint64, env interface{}) (interface{}, error) {
 	if ex != nil && ex.entity != nil && ex.program != nil {
 
+		if ex.Status != STATUS_ENABLED {
+			return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Expression '%s' Code=['%s'] - was not ENABLED", ex.entity.Name, ex.Name, ex.Code))
+		}
+
 		if !ex.isInit {
 			return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Expression '%s' Code=['%s'] - is not init", ex.entity.Name, ex.Name, ex.Code))
 		}
