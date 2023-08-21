@@ -1,6 +1,7 @@
 package apiservice
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 	"strings"
@@ -10,8 +11,13 @@ import (
 	_meta "github.com/romapres2010/meta_api/pkg/common/meta"
 )
 
-func (s *Service) parseQueryOptions(requestID uint64, entity *_meta.Entity, referenceField *_meta.Field, queryOptions _meta.QueryOptions, gopt *_meta.GlobalOptions) (opt *_meta.Options, err error) {
+func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, key string, entity *_meta.Entity, referenceField *_meta.Field, queryOptions _meta.QueryOptions, gopt *_meta.GlobalOptions) (opt *_meta.Options, err error) {
 	if s != nil && entity != nil {
+
+		// Ищем в cache
+		if opt = s.GetOption(ctx, key); opt != nil {
+			return opt, nil
+		}
 
 		var (
 			referenceName        string
@@ -26,14 +32,13 @@ func (s *Service) parseQueryOptions(requestID uint64, entity *_meta.Entity, refe
 		opt.Entity = entity
 		opt.QueryOptions = queryOptions
 		opt.Global = gopt // глобальные опции пришли на вход разобранными
-		//opt.QueryOptionsDown = make(_meta.QueryOptions)
 
 		// Не чего формировать
 		if queryOptions == nil {
 			return opt, err
 		}
 
-		// Разберем глобальные опции
+		// Разберем глобальные опции один раз, если он пришел пустым на вход
 		if gopt == nil {
 			opt.Global = &_meta.GlobalOptions{}
 			if err := s.parseGlobalOptions(requestID, entity, queryOptions, opt.Global); err != nil {
@@ -252,6 +257,9 @@ func (s *Service) parseQueryOptions(requestID uint64, entity *_meta.Entity, refe
 				}
 			}
 		} // Сформируем правила фильтрации Composition
+
+		// Поместим в cache
+		s.SetOption(ctx, key, opt)
 
 		return opt, nil
 	}

@@ -22,6 +22,7 @@ func (s *Service) ConvertMarshal(ctx context.Context, entityName string, inBuf [
 
 	if s != nil && s.storageMap != nil && entityName != "" {
 
+		var localCtx = s.WithOptionsCache(ctx) // Создадим новый контекст и встроим в него OptionsCache
 		var entity *_meta.Entity
 		var options *_meta.Options
 		var fromObject *_meta.Object
@@ -39,7 +40,7 @@ func (s *Service) ConvertMarshal(ctx context.Context, entityName string, inBuf [
 			return nil, inFormat, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity with name '%s' does not exists", entityName)).PrintfError()
 		}
 
-		if options, err = s.parseQueryOptions(requestID, entity, nil, queryOptions, nil); err != nil {
+		if options, err = s.parseQueryOptions(localCtx, requestID, entity.Name, entity, nil, queryOptions, nil); err != nil {
 			return nil, inFormat, err
 		}
 
@@ -85,14 +86,14 @@ func (s *Service) ConvertMarshal(ctx context.Context, entityName string, inBuf [
 
 		if options.Global.MultiRow {
 			// конвертировать массив строк
-			if outObject, err = s.convertMultiUnsafe(ctx, requestID, entity, options, fromObject); err != nil {
+			if outObject, err = s.convertMultiUnsafe(localCtx, requestID, entity, options, fromObject); err != nil {
 				if outObject == nil { // структуры с встроенной ошибкой нет - возвращаем просто ошибки
 					return nil, inFormat, err
 				}
 			}
 		} else {
 			// конвертировать строку
-			if outObject, err = s.convertSingleUnsafe(ctx, requestID, entity, options, fromObject); err != nil {
+			if outObject, err = s.convertSingleUnsafe(localCtx, requestID, entity, options, fromObject); err != nil {
 				if outObject == nil { // структуры с встроенной ошибкой нет - возвращаем просто ошибки
 					return nil, inFormat, err
 				}

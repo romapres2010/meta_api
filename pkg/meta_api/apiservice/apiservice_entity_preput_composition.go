@@ -57,7 +57,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
 				return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s', Composition '%s' - error get fields value", row.Entity.Name, reference.Name))
 			}
 
-			if optionsRef, err = s.parseQueryOptions(requestID, toEntity, compositionField, row.Options.QueryOptionsDown, row.Options.Global); err != nil {
+			if optionsRef, err = s.parseQueryOptions(ctx, requestID, row.Entity.Name+"."+toEntity.Name, toEntity, compositionField, row.Options.QueryOptionsDown, row.Options.Global); err != nil {
 				return nil, nil, err
 			}
 

@@ -19,10 +19,11 @@ func (s *Service) XlsMarshal(ctx context.Context, entityName string, queryOption
 	var requestID = _ctx.FromContextHTTPRequestID(ctx) // RequestID передается через context
 
 	if s != nil && s.storageMap != nil && entityName != "" {
+
+		var localCtx = s.WithOptionsCache(ctx) // Создадим новый контекст и встроим в него OptionsCache
 		var tic = time.Now()
-		//var queryOptionsParse *QueryOptionsParse
 		var entity *_meta.Entity
-		var processOptions *_meta.Options
+		var options *_meta.Options
 		var rowsOutPtr interface{}
 
 		_log.Debug("START: requestID, entityName", requestID, entityName)
@@ -35,15 +36,11 @@ func (s *Service) XlsMarshal(ctx context.Context, entityName string, queryOption
 			return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity with name '%s' does not exists", entityName)).PrintfError()
 		}
 
-		//if queryOptionsParse, processOptions, err = s.parseQueryOptions(ctx, requestID, entityName, "xls", queryOptions); err != nil {
-		//    return nil, err
-		//}
-
-		if processOptions, err = s.parseQueryOptions(requestID, entity, nil, queryOptions, nil); err != nil {
+		if options, err = s.parseQueryOptions(localCtx, requestID, entity.Name, entity, nil, queryOptions, nil); err != nil {
 			return nil, err
 		}
 
-		if _, rowsOutPtr, err = s.Select(ctx, requestID, processOptions.Entity, processOptions, processOptions.CascadeUp, processOptions.CascadeDown, nil); err != nil {
+		if _, rowsOutPtr, err = s.Select(localCtx, requestID, options.Entity, options, options.CascadeUp, options.CascadeDown, nil); err != nil {
 			return nil, err
 		}
 

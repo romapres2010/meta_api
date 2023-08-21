@@ -22,6 +22,7 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
 
 	if s != nil && s.storageMap != nil && entityName != "" {
 
+		var localCtx = s.WithOptionsCache(ctx) // Создадим новый контекст и встроим в него OptionsCache
 		var entity *_meta.Entity
 		var options *_meta.Options
 		var inObject *_meta.Object
@@ -39,7 +40,7 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
 			return nil, inFormat, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity with name '%s' does not exists", entityName)).PrintfError()
 		}
 
-		if options, err = s.parseQueryOptions(requestID, entity, nil, queryOptions, nil); err != nil {
+		if options, err = s.parseQueryOptions(localCtx, requestID, entity.Name, entity, nil, queryOptions, nil); err != nil {
 			return nil, inFormat, err
 		}
 
@@ -81,14 +82,14 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
 
 		if options.Global.MultiRow {
 			// создать строки во внешнем сервисе - поддерживается встраивание ошибок в исходный запрос
-			if outObject, err = s.createMultiUnsafe(ctx, requestID, entity, options, inObject); err != nil {
+			if outObject, err = s.createMultiUnsafe(localCtx, requestID, entity, options, inObject); err != nil {
 				if outObject == nil { // структуры с встроенной ошибкой нет - возвращаем просто ошибки
 					return nil, inFormat, err
 				}
 			}
 		} else {
 			// создать строку во внешнем сервисе
-			if outObject, err = s.createSingleUnsafe(ctx, requestID, entity, options, inObject); err != nil {
+			if outObject, err = s.createSingleUnsafe(localCtx, requestID, entity, options, inObject); err != nil {
 				if outObject == nil { // структуры с встроенной ошибкой нет - возвращаем просто ошибки
 					return nil, inFormat, err
 				}

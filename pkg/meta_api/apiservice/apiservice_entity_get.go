@@ -19,6 +19,7 @@ func (s *Service) GetMarshal(ctx context.Context, entityName string, inFormat st
 
 	if s != nil && s.storageMap != nil && entityName != "" {
 
+		var localCtx = s.WithOptionsCache(ctx) // Создадим новый контекст и встроим в него OptionsCache
 		var entity *_meta.Entity
 		var options *_meta.Options
 		var outObject *_meta.Object
@@ -35,7 +36,7 @@ func (s *Service) GetMarshal(ctx context.Context, entityName string, inFormat st
 			return false, nil, inFormat, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity with name '%s' does not exists", entityName)).PrintfError()
 		}
 
-		if options, err = s.parseQueryOptions(requestID, entity, nil, queryOptions, nil); err != nil {
+		if options, err = s.parseQueryOptions(localCtx, requestID, entity.Name, entity, nil, queryOptions, nil); err != nil {
 			return false, nil, inFormat, err
 		}
 
@@ -53,7 +54,7 @@ func (s *Service) GetMarshal(ctx context.Context, entityName string, inFormat st
 		}
 
 		// Найти в cache или считать из внешнего сервиса
-		if exists, outObject, err = s.Get(ctx, requestID, entity, options, options.CascadeUp, options.CascadeDown, entity.PKKey(), keyArgs...); err != nil {
+		if exists, outObject, err = s.Get(localCtx, requestID, entity, options, options.CascadeUp, options.CascadeDown, entity.PKKey(), keyArgs...); err != nil {
 			if outObject == nil { // структуры с встроенной ошибкой нет - возвращаем просто ошибки
 				return false, nil, inFormat, err
 			}

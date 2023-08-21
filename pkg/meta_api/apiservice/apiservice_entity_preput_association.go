@@ -45,7 +45,7 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *
 		// Проверим, что есть данные для копирования
 		if associationFieldRV.IsValid() && !associationFieldRV.IsNil() && !associationFieldRV.IsZero() {
 
-			if optionsRef, err = s.parseQueryOptions(requestID, toEntity, associationField, row.Options.QueryOptionsDown, row.Options.Global); err != nil {
+			if optionsRef, err = s.parseQueryOptions(ctx, requestID, row.Entity.Name+"."+toEntity.Name, toEntity, associationField, row.Options.QueryOptionsDown, row.Options.Global); err != nil {
 				return nil, nil, err
 			}
 

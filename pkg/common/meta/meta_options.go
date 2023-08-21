@@ -17,6 +17,7 @@ func (opt *QueryOptions) Copy() (out QueryOptions) {
 
 // Options опции расчета
 type Options struct {
+	Key              string               // Ключ, используются для поиска в cache, формат EntityName.EntityName.
 	Entity           *Entity              // Обрабатываемая сущность
 	FromEntity       *Entity              // Сущность из которой конвертировать
 	CascadeUp        int                  // [cascade_up] сколько уровней вверх по FK
