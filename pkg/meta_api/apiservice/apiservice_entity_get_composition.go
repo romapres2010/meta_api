@@ -48,7 +48,7 @@ func (s *Service) getComposition(ctx context.Context, requestID uint64, row *_me
 			return false, nil, nil, nil
 		}
 
-		if optionsRef, err = s.parseQueryOptions(ctx, requestID, row.Entity.Name+"."+toEntity.Name, toEntity, compositionField, row.Options.QueryOptionsDown, row.Options.Global); err != nil {
+		if optionsRef, err = s.parseQueryOptions(ctx, requestID, row.Options.Key+"."+toEntity.Name, toEntity, compositionField, row.Options.QueryOptionsDown, row.Options.Global); err != nil {
 			return false, nil, nil, err
 		}
 
