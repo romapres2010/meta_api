@@ -626,9 +626,10 @@ func (stmt *defaultStmt) _fetch(dataSet *DataSet) error {
 	if err != nil {
 		return err
 	}
-	if stmt.connection.connOption.Lob > 0 {
-		return stmt.decodePrim(dataSet)
-	}
+	//if stmt.connection.connOption.Lob > 0 {
+	//
+	//}
+	return stmt.decodePrim(dataSet)
 	return nil
 }
 func (stmt *defaultStmt) queryLobPrefetch(exeOp int, dataSet *DataSet) error {
@@ -2128,10 +2129,21 @@ func (stmt *Stmt) useNamedParameters() error {
 	}
 	var parCollection = make([]ParameterInfo, 0, len(names))
 	for x := 0; x < len(names); x++ {
+		// search if name is repeated
+		repeated := false
+		for y := x - 1; y >= 0; y-- {
+			if names[y] == names[x] {
+				repeated = true
+				//parCollection[x].Flag = 0x80
+				break
+			}
+		}
 		found := false
 		for _, par := range stmt.Pars {
 			if par.Name == names[x] {
-				parCollection = append(parCollection, par)
+				if !repeated {
+					parCollection = append(parCollection, par)
+				}
 				found = true
 				break
 			}
@@ -2139,12 +2151,7 @@ func (stmt *Stmt) useNamedParameters() error {
 		if !found {
 			return fmt.Errorf("parameter %s is not defined in parameter list", names[x])
 		}
-		for y := x - 1; y >= 0; y-- {
-			if names[y] == names[x] {
-				parCollection[x].Flag = 0x80
-				break
-			}
-		}
+
 	}
 	stmt.Pars = parCollection
 	return nil
@@ -2229,7 +2236,7 @@ func (stmt *Stmt) setParam(pos int, par ParameterInfo) {
 	}
 }
 
-// addParam create new parameter and append it to stmt.Pars
+// addParam
 func (stmt *Stmt) addParam(name string, val driver.Value, size int, direction ParameterDirection) error {
 	par, err := stmt.NewParam(name, val, size, direction)
 	if err != nil {

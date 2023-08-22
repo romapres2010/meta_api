@@ -4,9 +4,10 @@ import (
 	"bytes"
 	"time"
 
-	"encoding/json"
 	"encoding/xml"
 	"gopkg.in/yaml.v3"
+
+	"github.com/bytedance/sonic"
 
 	_err "github.com/romapres2010/meta_api/pkg/common/error"
 	_log "github.com/romapres2010/meta_api/pkg/common/logger"
@@ -32,7 +33,8 @@ func (s *Service) marshal(requestID uint64, val any, operation, name string, for
 		//}
 		//buf = bytesBuf.Bytes()
 
-		if buf, err = json.Marshal(val); err != nil {
+		//if buf, err = json.Marshal(val); err != nil {
+		if buf, err = sonic.ConfigFastest.Marshal(val); err != nil {
 			myerr = _err.WithCauseTyped(_err.ERR_JSON_MARSHAL_ERROR, requestID, err, val).PrintfError()
 			return nil, myerr
 		}
