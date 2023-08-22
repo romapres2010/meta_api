@@ -13,31 +13,31 @@ Document Path:          /app/system/entities/AssetClass/3113ad70-7114-1112-59a3-
 Document Length:        Variable
 
 Concurrency Level:      8
-Time taken for tests:   4.320 seconds
+Time taken for tests:   4.428 seconds
 Complete requests:      100000
 Failed requests:        0
 Keep-Alive requests:    100000
-Total transferred:      56005013 bytes
+Total transferred:      56000000 bytes
 HTML transferred:       36500000 bytes
-Requests per second:    23149.79 [#/sec] (mean)
-Time per request:       0.346 [ms] (mean)
-Time per request:       0.043 [ms] (mean, across all concurrent requests)
-Transfer rate:          12661.17 [Kbytes/sec] received
+Requests per second:    22582.40 [#/sec] (mean)
+Time per request:       0.354 [ms] (mean)
+Time per request:       0.044 [ms] (mean, across all concurrent requests)
+Transfer rate:          12349.75 [Kbytes/sec] received
 
 Connection Times (ms)
               min  mean[+/-sd] median   max
 Connect:        0    0   0.0      0       1
-Processing:     0    0   1.7      0      17
-Waiting:        0    0   1.6      0      14
-Total:          0    0   1.7      0      17
+Processing:     0    0   1.6      0      16
+Waiting:        0    0   1.5      0      13
+Total:          0    0   1.6      0      16
 
 Percentage of the requests served within a certain time (ms)
   50%      0
   66%      0
   75%      0
   80%      0
-  90%      0
+  90%      1
   95%      1
   98%     10
   99%     10
- 100%     17 (longest request)
+ 100%     16 (longest request)
