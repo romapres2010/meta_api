@@ -13,7 +13,7 @@ import (
 )
 
 // constructSqlSelect сформировать sql для запроса на основании параметров внешнего запроса
-func (s *Storage) constructSqlSelect(requestID uint64, entity *_meta.Entity, outFields _meta.FieldsMap, options *_meta.Options, useDirectSql bool, key *_meta.Key, keyArgs ...interface{}) (sqlFull string, sqlArgs []interface{}, err error) {
+func (s *Storage) constructSqlSelect(requestID uint64, entity *_meta.Entity, outFields _meta.FieldsMap, options *_meta.Options, key *_meta.Key, keyArgs ...interface{}) (sqlFull string, sqlArgs []interface{}, err error) {
 	if s != nil && s.service != nil && entity != nil && options != nil {
 		_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
@@ -34,7 +34,7 @@ func (s *Storage) constructSqlSelect(requestID uint64, entity *_meta.Entity, out
 			offsetOption     = options.DbOffset
 			nameFormatOption = options.Global.NameFormat
 			restrict         = outFields != nil && len(outFields) > 0
-			directFrom       = useDirectSql && entity.DbStorage.DirectSqlSelect != ""
+			directFrom       = entity.DbStorage.DirectSqlSelect != ""
 			parameterChar    string
 		)
 
@@ -53,14 +53,14 @@ func (s *Storage) constructSqlSelect(requestID uint64, entity *_meta.Entity, out
 			nameFormatOption = "name"
 		}
 
-		if entity.DbStorage.TableName == "" {
-			err = _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' has not defined 'db.object_name'", entity.Name)).PrintfError()
-			return "", nil, err
-		}
-
 		if directFrom {
 			sqlTable = "(" + entity.DbStorage.DirectSqlSelect + ") AS " + entity.Name
 		} else {
+			if entity.DbStorage.TableName == "" {
+				err = _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' has not defined 'db.table_name'", entity.Name)).PrintfError()
+				return "", nil, err
+			}
+
 			if entity.DbStorage.SchemaName != "" {
 				sqlTable = entity.DbStorage.SchemaName + "." + entity.DbStorage.TableName
 			} else {
@@ -117,7 +117,7 @@ func (s *Storage) constructSqlSelect(requestID uint64, entity *_meta.Entity, out
 						if keyFieldDbColumnName != "" {
 							wheresKey = append(wheresKey, strings.Join([]string{keyFieldDbColumnName, "=", parameterChar, strconv.Itoa(argCnt)}, ""))
 							//sqlArgs = append(sqlArgs, keyArgs[i])
-							sqlArgs = append(sqlArgs, _meta.ArgToString(keyArgs[i]))
+							sqlArgs = append(sqlArgs, _meta.ArgToString(keyArgs[i])) // в Oracle не работает UUID -> string
 							argCnt++
 						} else {
 							return "", nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' Key '%s' field '%s' - 'db.column_name' was not defined", entity.Name, key.Name, field.Name))
@@ -237,7 +237,7 @@ func (s *Storage) constructSqlSelect(requestID uint64, entity *_meta.Entity, out
 
 		sqlFull = strings.Join([]string{sqlFrom, sqlWhere, sqlOrder, sqlOffset, sqlLimit}, " ")
 
-		_log.Debug("SUCCESS: requestID, entityName, duration, sqlFull, args", requestID, entity.Name, time.Now().Sub(tic), sqlFull, sqlArgs)
+		_log.Debug("SUCCESS: requestID, entityName, sqlFull, args, duration", requestID, entity.Name, sqlFull, sqlArgs, time.Now().Sub(tic))
 
 		return sqlFull, sqlArgs, err
 	}

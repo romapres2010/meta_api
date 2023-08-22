@@ -412,8 +412,6 @@ func (s *Service) Process(ignoreBufPool bool, method string, w http.ResponseWrit
 	_log.Debug("Set HTTP response status: requestID, Status", requestID, http.StatusText(status))
 	w.WriteHeader(status)
 
-	//_metrics.IncHTTPRequestsDurationVec(r.RequestURI, r.Method, "BEFORE WRITE", time.Now().Sub(tic))
-
 	// Записываем тело ответа
 	if responseBuf != nil && len(responseBuf) > 0 {
 		_log.Debug("Writing HTTP response body: requestID, len(body)", requestID, len(responseBuf))
@@ -429,7 +427,6 @@ func (s *Service) Process(ignoreBufPool bool, method string, w http.ResponseWrit
 	}
 
 	// Добавим метрики
-	//_metrics.IncHTTPRequestsDurationVec(r.RequestURI, r.Method, "FINAL", time.Now().Sub(tic))
 	_metrics.IncHTTPRequestsDurationVec(r.RequestURI, r.Method, time.Now().Sub(tic))
 
 	return nil
