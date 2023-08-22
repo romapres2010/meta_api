@@ -42,7 +42,7 @@ package apiservice
 //                filterCodeFull := "filter(" + qopt.Entity.Name + ", {" + qopt.FilterCode + "})"
 //
 //                // Создадим и инициируем выражение фильтрации
-//                popt.FilterExpr, err = _meta.NewExpr(qopt.Entity, nil, _meta.STATUS_ENABLED, "Filter inside get", _meta.EXPR_FILTER, _meta.EXPR_ACTION_INSIDE_GET, filterCodeFull, nil, true)
+//                popt.FilterPreExpr, err = _meta.NewExpr(qopt.Entity, nil, _meta.STATUS_ENABLED, "Filter inside get", _meta.EXPR_FILTER, _meta.EXPR_ACTION_INSIDE_GET, filterCodeFull, nil, true)
 //                if err != nil {
 //                    return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - error prepare filter rule filterCodeFull='%s'", qopt.Entity.Name, filterCodeFull)).PrintfError()
 //                }
@@ -61,11 +61,11 @@ package apiservice
 //                        return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - error prepare filter rule for Composition '%s', filterCode='%s'", qopt.Entity.Name, compositionName, filterCodeFull)).PrintfError()
 //                    }
 //
-//                    if popt.FilterRefExprs == nil {
-//                        popt.FilterRefExprs = make(map[*_meta.Reference]*_meta.Expr)
+//                    if popt.FilterPostRefExprs == nil {
+//                        popt.FilterPostRefExprs = make(map[*_meta.Reference]*_meta.Expr)
 //                    }
 //
-//                    popt.FilterRefExprs[composition] = expr
+//                    popt.FilterPostRefExprs[composition] = expr
 //                }
 //            }
 //        } // Обработаем дополнительные условия фильтрации Composition

@@ -225,7 +225,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 			}
 
 			// В ходе предобработки нужно вычислить поля, перед их вставкой
-			if err = s.processGet(ctx, requestID, nil, rowIn, _meta.EXPR_ACTION_PUT, 1, 0, &mess, &localErrors); err != nil {
+			if err = s.processGet(ctx, requestID, nil, rowIn, _meta.EXPR_ACTION_PUT, 1, 0, rowIn.Options.Global.Validate, true, &mess, &localErrors); err != nil {
 				return nil, err
 			} else {
 				errors.AppendErrors(requestID, localErrors)
@@ -291,6 +291,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 
 							// TODO - вынести в общий блок rowInPtr и rowResultPtr
 							if options.Fields != nil {
+
 								// Сформировать выходную структуру с нужным составом полей
 								if rowOut, err = s.newRowRestrict(requestID, entity, options); err != nil {
 									errors.Append(requestID, err)
@@ -300,6 +301,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 										errors.Append(requestID, err)
 									}
 								}
+
 							} else {
 								rowOut = rowResult // копировать структуры не нужно
 							}
@@ -323,7 +325,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 					localErrors := _err.Errors{}
 
 					// Пост обработка только для полей, которые нужно возвращать
-					if err = s.processGet(ctx, requestID, rowIn, rowOut, _meta.EXPR_ACTION_GET, 1, 0, &mess, &localErrors); err != nil {
+					if err = s.processGet(ctx, requestID, rowIn, rowOut, _meta.EXPR_ACTION_GET, 1, 0, rowOut.Options.Global.Validate, true, &mess, &localErrors); err != nil {
 						// TODO - если ошибки после создания?? откат транзакции?
 						return nil, err
 					} else {

@@ -16,7 +16,8 @@
     "tag": {
         "json": "division",
         "xml": "division",
-        "xls": "Подразделение"
+        "xls": "Подразделение",
+		"xls_sheet": "Подразделение"
     },
     "modify": {
         "update_restrict": true,
@@ -46,6 +47,28 @@
                 "xml": "child_division>division",
                 "xls": "Подразделение - потомок (заголовок)",
                 "xls_sheet": "Потомок (лист)"
+            }
+        },
+		{
+            "status": "ENABLED",
+            "name": "Positions",
+            "required": false,
+            "to_entity": "Positions",
+            "to_key": "PK",
+            "type": "Association",
+            "fields": [
+                "ContactPositionId"
+            ],
+            "validate_rule": "",
+            "alias": {
+                "display_name": "Positions",
+                "full_name": "Positions (Должность)"
+            },
+            "db_storage": {},
+            "tag": {
+                "json": "positions,omitempty",
+                "xml": "positions",
+                "xls": "Должность"
             }
         }
     ],
@@ -385,7 +408,20 @@
                 "xml": "contact_position_id",
                 "xls": "-"
             },
-            "modify": {}
+            "modify": {},
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'ContactPositionId' from association 'Positions'",
+                    "type": "Calculate",
+                    "action": "PRE_PUT",
+                    "code": "ContactPositionId != nil ? ContactPositionId : (Positions?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "ContactPositionId",
+                        "Positions"
+                    ]
+                }
+            ]
         }
     ]
 }

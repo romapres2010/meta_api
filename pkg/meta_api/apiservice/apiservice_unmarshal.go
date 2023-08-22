@@ -1,6 +1,7 @@
 package apiservice
 
 import (
+	"encoding/json"
 	"fmt"
 	"reflect"
 	"time"
@@ -27,8 +28,19 @@ func (s *Service) unmarshal(requestID uint64, buf []byte, val any, operation, na
 	switch format {
 	case "json":
 		//if err = json.Unmarshal(buf, val); err != nil {
-		if err = sonic.ConfigFastest.Unmarshal(buf, val); err != nil {
-			return _err.WithCauseTyped(_err.ERR_JSON_UNMARSHAL_ERROR, requestID, err).PrintfError()
+		if err = sonic.ConfigDefault.Unmarshal(buf, val); err != nil {
+			// Если JSON валидный, но не того формата -
+			if sonic.ConfigDefault.Valid(buf) {
+				// сформируем пример сообщения для вывода в ошибки
+				valJson, _ := json.MarshalIndent(val, "", "    ")
+				outMes := fmt.Sprintf("{\"message\": \"Incorrect JSON format\"," + "\n\"expected_json\": " + string(valJson) + ", \n\"received_json\":" + string(buf) + "}")
+				return _err.WithCauseTyped(_err.ERR_JSON_UNMARSHAL_ERROR, requestID, err, outMes).PrintfError()
+			} else {
+				// сформируем пример сообщения для вывода в ошибки
+				valJson, _ := json.MarshalIndent(val, "", "    ")
+				outMes := fmt.Sprintf("{\"message\": \"Can not parse JSON\"," + "\n\"expected_json\": " + string(valJson) + "}")
+				return _err.WithCauseTyped(_err.ERR_JSON_UNMARSHAL_ERROR, requestID, err, outMes).PrintfError()
+			}
 		}
 	case "xml":
 		if err = xml.Unmarshal(buf, val); err != nil {

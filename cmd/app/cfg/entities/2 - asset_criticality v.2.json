@@ -16,12 +16,38 @@
     "tag": {
         "json": "asset_criticality",
         "xml": "asset_criticality",
-        "xls": "Критичность объекта контроля"
+        "xls": "Критичность объекта контроля",
+		"xls_sheet": "Критичность объекта контроля"
     },
     "modify": {
         "update_restrict": true,
         "delete_restrict": true
     },
+	"references": [
+        
+        {
+            "status": "ENABLED",
+            "name": "WorkGroup",
+            "required": false,
+            "to_entity": "WorkGroup",
+            "to_key": "PK",
+            "type": "Association",
+            "fields": [
+                "WorkGroupId"
+            ],
+            "validate_rule": "",
+            "alias": {
+                "display_name": "Work Group",
+                "full_name": "Work Group (Рабочая группа)"
+            },
+            "db_storage": {},
+            "tag": {
+                "json": "work_group,omitempty",
+                "xml": "work_group",
+                "xls": "Рабочая группа"
+            }
+        }
+	],
     "fields": [
         {
             "status": "ENABLED",
@@ -43,7 +69,20 @@
                 "xml": "work_group_id",
                 "xls": "Id рабочей группы",
                 "sql": ",type:uuid"
-            }
+            },
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'WorkGroupId' from association 'WorkGroup'",
+                    "type": "Calculate",
+                    "action": "PRE_PUT",
+                    "code": "WorkGroupId != nil ? WorkGroupId : (WorkGroup?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "WorkGroupId",
+                        "WorkGroup"
+                    ]
+                }
+            ]
         }
     ]
 }

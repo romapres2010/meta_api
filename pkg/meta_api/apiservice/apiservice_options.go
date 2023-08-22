@@ -238,6 +238,7 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, key s
 				{ // Сформируем правила фильтрации Composition
 					for optName, optVal := range queryOptions {
 						if len(optVal) != 0 {
+
 							// Если поле начинается с '[filter', то трактуем как доп параметры фильтрации Composition
 							if strings.HasPrefix(optName, delimiterStartFilter) {
 
@@ -251,11 +252,12 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, key s
 									compositionName = strings.TrimPrefix(compositionName, referenceName)
 
 									if compositionName == "" {
-										// Если после "." ни чего нет, то это означает фильтрацию текущего объекта
+
+										// Если после "." ни чего нет, то это означает фильтрацию текущего объекта - POST
 										filterCodeFull := "filter(" + opt.Entity.Name + ", {" + optVal + "})"
 
 										// Создадим и инициируем выражение фильтрации
-										opt.FilterExpr, err = _meta.NewExpr(opt.Entity, nil, _meta.STATUS_ENABLED, "Filter inside get", _meta.EXPR_FILTER, _meta.EXPR_ACTION_INSIDE_GET, filterCodeFull, nil, true)
+										opt.FilterPreExpr, err = _meta.NewExpr(opt.Entity, nil, _meta.STATUS_ENABLED, "Filter inside get Entity", _meta.EXPR_FILTER, _meta.EXPR_ACTION_INSIDE_GET, filterCodeFull, nil, true)
 										if err != nil {
 											return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - error prepare filter rule filterCodeFull='%s'", opt.Entity.Name, filterCodeFull)).PrintfError()
 										}
@@ -273,23 +275,34 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, key s
 												return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - error prepare filter rule for Composition '%s', filterCode='%s'", opt.Entity.Name, compositionName, filterCodeFull)).PrintfError()
 											}
 
-											if opt.FilterRefExprs == nil {
-												opt.FilterRefExprs = make(map[*_meta.Reference]*_meta.Expr)
+											if opt.FilterPostRefExprs == nil {
+												opt.FilterPostRefExprs = make(map[*_meta.Reference]*_meta.Expr)
 											}
 
-											opt.FilterRefExprs[composition] = expr
+											opt.FilterPostRefExprs[composition] = expr
 
 										} else {
 											// Не существует такой Composition
 											return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - does not have Composition with name '%s', urlOption='%s=%s'", entity.Name, compositionName, optName, optVal)).PrintfError()
 										}
 									} else {
+
 										// относится к подчиненным объектам - пробросим через рекурсию на уровень ниже
 										optFilterName := delimiterStartFilter + "." + compositionName + delimiterEnd // Сформируем правила для фильтрации
 										if opt.QueryOptionsDown == nil {
 											opt.QueryOptionsDown = make(_meta.QueryOptions)
 										}
 										opt.QueryOptionsDown[optFilterName] = optVal
+									}
+								} else {
+
+									// после [filter] без точек указана Post фильтрация всей сущности
+									filterCodeFull := "filter(" + opt.Entity.Name + ", {" + optVal + "})"
+
+									// Создадим и инициируем выражение фильтрации
+									opt.FilterPostExpr, err = _meta.NewExpr(opt.Entity, nil, _meta.STATUS_ENABLED, "Filter post get Entity", _meta.EXPR_FILTER, _meta.EXPR_ACTION_POST_GET, filterCodeFull, nil, true)
+									if err != nil {
+										return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - error prepare filter rule filterCodeFull='%s'", opt.Entity.Name, filterCodeFull)).PrintfError()
 									}
 								}
 							}

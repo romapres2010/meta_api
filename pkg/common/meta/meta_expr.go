@@ -23,6 +23,7 @@ type ExprAction string
 const (
 	EXPR_ACTION_ALL        ExprAction = "ALL"
 	EXPR_ACTION_GET        ExprAction = "GET"        // Срабатывает POST_GET и INSIDE_GET
+	EXPR_ACTION_POST_FETCH ExprAction = "POST_FETCH" // Срабатывает сразу после извлечения одной строки из источника хранения
 	EXPR_ACTION_INSIDE_GET ExprAction = "INSIDE_GET" // Срабатывает в самом конце извлечение полного дерева сущностей
 	EXPR_ACTION_POST_GET   ExprAction = "POST_GET"   // Срабатывает после извлечения данных из кэша или внешнего источника по данной сущности
 	EXPR_ACTION_PUT        ExprAction = "PUT"
@@ -179,8 +180,14 @@ func (ex *Expr) CheckAction(action ExprAction) bool {
 			} else {
 				return true
 			}
+		} else if action == EXPR_ACTION_POST_FETCH {
+			if !(ex.Action == EXPR_ACTION_POST_FETCH) {
+				return false
+			} else {
+				return true
+			}
 		} else {
-			_err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - incorrect action type. Allowed only 'PUT', 'GET', 'INSIDE_GET', 'POST_GET'", ex.entity.Name)).PrintfError()
+			_err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - incorrect action type. Allowed only 'PUT', 'GET', 'INSIDE_GET', 'POST_GET', 'POST_FETCH'", ex.entity.Name)).PrintfError()
 			return false
 		}
 	}

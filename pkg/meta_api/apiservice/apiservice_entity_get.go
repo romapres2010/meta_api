@@ -127,7 +127,7 @@ func (s *Service) Get(ctx context.Context, requestID uint64, entity *_meta.Entit
 					mess := _mes.Messages{}
 					localErrors := _err.Errors{}
 
-					if err = s.processPost(requestID, nil, rowOut, _meta.EXPR_ACTION_POST_GET, &mess, &localErrors); err != nil {
+					if err = s.processPostGet(requestID, rowOut, _meta.EXPR_ACTION_POST_GET, &mess, &localErrors); err != nil {
 						return false, nil, err
 					} else {
 						if !options.Global.EmbedError { // Не встраиваем ошибки в тело данных
@@ -191,20 +191,22 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, entity *_meta
 					errors.Append(requestID, err)
 				} else {
 					if exists && rowResult != nil {
-						if options.Fields != nil {
-							// Сформировать выходную структуру
-							if rowOut, err = s.newRowRestrict(requestID, entity, options); err != nil {
-								errors.Append(requestID, err)
-							} else {
-								// Скопируем только те поля, которые нужные в ответе
-								_log.Debug("Deep CopyField Struct: entityName", entity.Name)
-								if err = entity.CopyStruct(rowResult, rowOut, options.Fields); err != nil {
-									errors.Append(requestID, err)
-								}
-							}
+						//if options.Fields != nil {
+						// TODO - копировать при извлечении нужно всегда, чтобы не менялись данные в cache
+
+						// Сформировать выходную структуру
+						if rowOut, err = s.newRowRestrict(requestID, entity, options); err != nil {
+							errors.Append(requestID, err)
 						} else {
-							rowOut = rowResult // копировать структуры не нужно
+							// Скопируем только те поля, которые нужные в ответе
+							_log.Debug("Deep CopyField Struct: entityName", entity.Name)
+							if err = entity.CopyStruct(rowResult, rowOut, options.Fields); err != nil {
+								errors.Append(requestID, err)
+							}
 						}
+						//} else {
+						//	rowOut = rowResult // копировать структуры не нужно
+						//}
 					}
 				}
 			} else {
@@ -219,6 +221,33 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, entity *_meta
 			}
 		} // Извлечь из cache или внешнего источника
 
+		{ // После извлечения - вычисления, валидация, без каскадной обработки
+			if len(errors) == 0 {
+				if exists {
+					if rowOut != nil {
+						mess := _mes.Messages{}
+						localErrors := _err.Errors{}
+
+						// Пост обработка только для полей, которые нужно возвращать
+						if err = s.processGet(ctx, requestID, nil, rowOut, _meta.EXPR_ACTION_POST_FETCH, 0, 0, false, true, &mess, &localErrors); err != nil {
+							return false, nil, err
+						} else {
+							errors.AppendErrors(requestID, localErrors)
+
+							// Все ошибки накапливаем общем массиве
+							if mess.HasAnyError() {
+								mesErrors := mess.GetMessages().Errors(options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
+								errors.AppendErrors(requestID, mesErrors)
+							}
+						}
+					} else {
+						// ситуация крайне странная
+						return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowOut != nil {}", []interface{}{rowOut}).PrintfError()
+					}
+				}
+			}
+		} // После извлечения - вычисления, валидация, без каскадной обработки
+
 		{ // Постобработка - каскадная обработка, вычисления, валидация
 			if len(errors) == 0 {
 				if exists {
@@ -227,7 +256,7 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, entity *_meta
 						localErrors := _err.Errors{}
 
 						// Пост обработка только для полей, которые нужно возвращать
-						if err = s.processGet(ctx, requestID, nil, rowOut, _meta.EXPR_ACTION_INSIDE_GET, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
+						if err = s.processGet(ctx, requestID, nil, rowOut, _meta.EXPR_ACTION_INSIDE_GET, cascadeUp, cascadeDown, rowOut.Options.Global.Validate, true, &mess, &localErrors); err != nil {
 							// TODO - подумать место, где разблокировать
 							return false, nil, err
 						} else {

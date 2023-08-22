@@ -149,6 +149,7 @@ func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, enti
 		if rowsOut, err = s.newSliceRestrict(requestID, entity, options, 0, rowsFromRVLen); err != nil {
 			return nil, err
 		}
+
 		// Собственно slice, в который будем вставлять
 		rowsOutRV := reflect.Indirect(rowsOut.RV)
 
@@ -182,10 +183,10 @@ func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, enti
 		{ // Если в опциях есть динамическая фильтрация, то отработаем ее
 			if rowsFromRVLen > 0 {
 				if rowsOut != nil {
-					if expr := rowsOut.Options.FilterExpr; expr != nil {
+					if expr := rowsOut.Options.FilterPreExpr; expr != nil {
 						// Только выражения, которые применимы к типу запроса
 						if expr.CheckAction(action) {
-							if rowsOutFiltering, err := s.processSliceFiltering(requestID, expr, rowsOut); err != nil {
+							if rowsOutFiltering, err := s.processRowsFiltering(requestID, expr, rowsOut); err != nil {
 								return nil, err
 							} else {
 								// Переопределим после фильтрации

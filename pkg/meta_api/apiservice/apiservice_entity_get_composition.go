@@ -48,7 +48,7 @@ func (s *Service) getComposition(ctx context.Context, requestID uint64, row *_me
 			return false, nil, nil, nil
 		}
 
-		if optionsRef, err = s.parseQueryOptions(ctx, requestID, row.Options.Key+"."+toEntity.Name, toEntity, compositionField, row.Options.QueryOptionsDown, row.Options.Global); err != nil {
+		if optionsRef, err = s.parseQueryOptions(ctx, requestID, row.Options.Key+".composition."+toEntity.Name, toEntity, compositionField, row.Options.QueryOptionsDown, row.Options.Global); err != nil {
 			return false, nil, nil, err
 		}
 
@@ -138,26 +138,17 @@ func (s *Service) processGetComposition(ctx context.Context, requestID uint64, r
 
 			if exists && compositionRows != nil {
 
-				//compositionRowsPtrRV := reflect.ValueOf(&compositionRows.Val) // приведем структуру к тиму указателя на произвольный интерфейс
-				//compositionRowsPtrRV := reflect.ValueOf(compositionRows.PtrValue) // приведем структуру к тиму указателя на произвольный интерфейс
-				//compositionRowsPtrRV := compositionRows.RV
-
 				// Если типы можно присваивать
-				//if reflect.TypeOf(compositionRowsPtrRV.Interface()).AssignableTo(compositionField.ReflectType()) {
-				//if reflect.TypeOf(compositionRows.PtrValue).AssignableTo(compositionField.ReflectType()) {
-				//if reflect.TypeOf(compositionRowsPtrRV).AssignableTo(compositionField.ReflectType()) {
 				if reflect.TypeOf(compositionRows.Value).AssignableTo(compositionField.ReflectType()) {
 
 					_log.Debug("Reference Composition - Entity FOUND: requestID, entityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
-					//compositionFieldRV.Set(compositionRowsPtrRV) // Встроим ссылку на slice в структуру
 					compositionFieldRV.Set(compositionRows.RV) // Встроим ссылку на slice в структуру
 
 					// Сохранить объект как reference на поле
 					if err = row.SetCompositionUnsafe(compositionField, compositionRows); err != nil {
 						return err
 					}
-					//row.SetCompositionUnsafe(compositionField, compositionRows) // Сохранить объект как reference на поле
 
 					{ // Добавить себя в реверсивную ссылку Composition-Association
 						if toReference := reference.ToReference(); toReference != nil {
@@ -192,12 +183,10 @@ func (s *Service) processGetComposition(ctx context.Context, requestID uint64, r
 										}
 
 										associationFieldRV.Set(rowAssociation.RV) // Встроим ссылку на структуру в структуру
-										//associationFieldRV.Set(reflect.ValueOf(rowAssociation.PtrValue)) // Встроим ссылку на структуру в структуру
 										// Сохранить копию текущей строки как Association на поле
 										if err = rowComposition.SetAssociationUnsafe(associationField, rowAssociation); err != nil {
 											return err
 										}
-										//rowComposition.SetAssociationUnsafe(associationField, rowAssociation) // Сохранить копию текущей строки как Association на поле
 									}
 								} else {
 									return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition ='%s' - FromEntityName '%s', ToReference '%s' empty field pointer", row.Entity.Name, reference.Name, toEntity.Name, toReference.Name))

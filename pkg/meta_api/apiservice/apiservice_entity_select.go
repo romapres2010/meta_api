@@ -111,7 +111,7 @@ func (s *Service) Select(ctx context.Context, requestID uint64, entity *_meta.En
 					mess := _mes.Messages{}
 					localErrors := _err.Errors{}
 
-					if err = s.processPost(requestID, nil, rowsOut, _meta.EXPR_ACTION_POST_GET, &mess, &localErrors); err != nil {
+					if err = s.processPostGet(requestID, rowsOut, _meta.EXPR_ACTION_POST_GET, &mess, &localErrors); err != nil {
 						return false, nil, err
 					} else {
 						if !processOptions.Global.EmbedError { // Не встраиваем ошибки в тело данных
@@ -129,6 +129,32 @@ func (s *Service) Select(ctx context.Context, requestID uint64, entity *_meta.En
 				}
 			}
 		} // Постобработка - каскадная обработка, вычисления, валидация
+
+		{ // Если в опциях есть динамическая POST фильтрация, то отработаем ее
+			if exists {
+				if rowsOut != nil {
+					if expr := rowsOut.Options.FilterPostExpr; expr != nil {
+						// Только выражения, которые применимы к типу запроса
+						if expr.CheckAction(_meta.EXPR_ACTION_POST_GET) {
+							if rowsOutFiltering, err := s.processRowsFiltering(requestID, expr, rowsOut); err != nil {
+								return false, nil, err
+							} else {
+								// Переопределим после фильтрации
+								if rowsOutFiltering != nil { // Фильтрация может удалить все строки
+									rowsOut = rowsOutFiltering
+								} else {
+									exists = false
+									rowsOut = nil
+								}
+							}
+						}
+					}
+				} else {
+					// ситуация крайне странная
+					return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowsOut != nil {}", []interface{}{rowsOut}).PrintfError()
+				}
+			}
+		} // Если в опциях есть динамическая POST фильтрация, то отработаем ее
 
 		_metrics.IncMetaCountVec("Select", entity.Name)
 		_metrics.AddMetaDurationVec("Select", entity.Name, time.Now().Sub(tic))
@@ -151,7 +177,6 @@ func (s *Service) selectUnsafe(ctx context.Context, requestID uint64, entity *_m
 
 		tic := time.Now()
 		errors := _err.Errors{}
-		action := _meta.EXPR_ACTION_INSIDE_GET
 
 		_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
@@ -191,13 +216,42 @@ func (s *Service) selectUnsafe(ctx context.Context, requestID uint64, entity *_m
 			//}
 		} // Извлечь из cache или внешнего источника
 
-		{ // Если в опциях есть динамическая фильтрация, то отработаем ее
+		{ // После извлечения - вычисления, валидация, без каскадной обработки
+			if len(errors) == 0 {
+				if exists {
+					if rowsOut != nil {
+						for _, row := range rowsOut.Objects {
+							mess := _mes.Messages{}
+							localErrors := _err.Errors{}
+
+							if err = s.processGet(ctx, requestID, nil, row, _meta.EXPR_ACTION_POST_FETCH, 0, 0, false, true, &mess, &localErrors); err != nil {
+								return false, nil, err
+							} else {
+								if !processOptions.Global.EmbedError { // Не встраиваем ошибки в тело данных
+									errors.AppendErrors(requestID, localErrors)
+
+									if mess.HasAnyError() {
+										mesErrors := mess.GetMessages().Errors(processOptions.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
+										errors.AppendErrors(requestID, mesErrors)
+									}
+								}
+							}
+						}
+					} else {
+						// ситуация крайне странная
+						return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowsOut != nil {}", []interface{}{rowsOut}).PrintfError()
+					}
+				}
+			}
+		} // После извлечения - вычисления, валидация, без каскадной обработки
+
+		{ // Если в опциях есть динамическая PRE фильтрация, то отработаем ее
 			if exists {
 				if rowsOut != nil {
-					if expr := rowsOut.Options.FilterExpr; expr != nil {
+					if expr := rowsOut.Options.FilterPreExpr; expr != nil {
 						// Только выражения, которые применимы к типу запроса
-						if expr.CheckAction(action) {
-							if rowsOutFiltering, err := s.processSliceFiltering(requestID, expr, rowsOut); err != nil {
+						if expr.CheckAction(_meta.EXPR_ACTION_INSIDE_GET) {
+							if rowsOutFiltering, err := s.processRowsFiltering(requestID, expr, rowsOut); err != nil {
 								return false, nil, err
 							} else {
 								// Переопределим после фильтрации
@@ -215,17 +269,17 @@ func (s *Service) selectUnsafe(ctx context.Context, requestID uint64, entity *_m
 					return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowsOut != nil {}", []interface{}{rowsOut}).PrintfError()
 				}
 			}
-		} // Если в опциях есть динамическая фильтрация, то отработаем ее
+		} // Если в опциях есть динамическая PRE фильтрация, то отработаем ее
 
 		{ // Постобработка - каскадная обработка, вычисления, валидация
 			if len(errors) == 0 {
 				if exists {
 					if rowsOut != nil {
-						for _, row := range rowsOut.Objects {
+						for _, rowOut := range rowsOut.Objects {
 							mess := _mes.Messages{}
 							localErrors := _err.Errors{}
 
-							if err = s.processGet(ctx, requestID, nil, row, action, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
+							if err = s.processGet(ctx, requestID, nil, rowOut, _meta.EXPR_ACTION_INSIDE_GET, cascadeUp, cascadeDown, rowOut.Options.Global.Validate, true, &mess, &localErrors); err != nil {
 								return false, nil, err
 							} else {
 								if !processOptions.Global.EmbedError { // Не встраиваем ошибки в тело данных
@@ -337,9 +391,11 @@ func (s *Service) selectExternal(ctx context.Context, requestID uint64, entity *
 				rowsOutRV := reflect.Indirect(rowsOut.RV)
 				rowsOutRVLen := rowsOutRV.Len()
 				for i := 0; i < rowsOutRVLen; i++ {
+
 					rowOutPtrRV := rowsOutRV.Index(i) // указатель на текущую структуру
 					rowOut := rowsOut.NewFromRV(rowOutPtrRV, false)
 					rowsOut.AppendObject(rowOut)
+
 				}
 			} else {
 				// ситуация крайне странная

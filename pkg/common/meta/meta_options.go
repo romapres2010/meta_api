@@ -17,22 +17,23 @@ func (opt *QueryOptions) Copy() (out QueryOptions) {
 
 // Options опции расчета
 type Options struct {
-	Key              string               // Ключ, используются для поиска в cache, формат EntityName.EntityName.
-	Entity           *Entity              // Обрабатываемая сущность
-	FromEntity       *Entity              // Сущность из которой конвертировать
-	CascadeUp        int                  // [cascade_up] сколько уровней вверх по FK
-	CascadeDown      int                  // [cascade_down] сколько уровней вниз по FK
-	DbOrder          string               // [db_order] последовательность сортировки строк в ответе
-	DbWhere          string               // [db_where] фраза where для встраивания в запрос
-	DbLimit          string               // [db_limit] ограничение на выборку данных в запросе
-	DbOffset         string               // [db_offset] сдвиг строки, с которой начать выводить данные в запросе
-	DbFieldsWhere    map[string]string    // Доп фильтрация по полям
-	Fields           FieldsMap            // Ограничение на обрабатываемые поля
-	FilterExpr       *Expr                // правило фильтрации текущего объекта
-	FilterRefExprs   map[*Reference]*Expr // правила фильтрации вложенных Reference
-	QueryOptions     QueryOptions         // опции запроса
-	QueryOptionsDown QueryOptions         // опции запроса для проброса ниже
-	Global           *GlobalOptions       // глобальные опции расчета
+	Key                string               // Ключ, используются для поиска в cache, формат EntityName.EntityName.
+	Entity             *Entity              // Обрабатываемая сущность
+	FromEntity         *Entity              // Сущность из которой конвертировать
+	CascadeUp          int                  // [cascade_up] сколько уровней вверх по FK
+	CascadeDown        int                  // [cascade_down] сколько уровней вниз по FK
+	DbOrder            string               // [db_order] последовательность сортировки строк в ответе
+	DbWhere            string               // [db_where] фраза where для встраивания в запрос
+	DbLimit            string               // [db_limit] ограничение на выборку данных в запросе
+	DbOffset           string               // [db_offset] сдвиг строки, с которой начать выводить данные в запросе
+	DbFieldsWhere      map[string]string    // Доп фильтрация по полям
+	Fields             FieldsMap            // Ограничение на обрабатываемые поля
+	FilterPreExpr      *Expr                // Правило фильтрации текущего slice в начале обработки (до вычисления всех полей)
+	FilterPostExpr     *Expr                // Правило фильтрации текущего slice в конце обработки (после вычисления всех полей и выполнения всех внутренних фильтраций)
+	FilterPostRefExprs map[*Reference]*Expr // Правила фильтрации вложенных Composition в конце обработки
+	QueryOptions       QueryOptions         // опции запроса
+	QueryOptionsDown   QueryOptions         // опции запроса для проброса ниже
+	Global             *GlobalOptions       // глобальные опции расчета
 }
 
 // GlobalOptions глобальные опции расчета

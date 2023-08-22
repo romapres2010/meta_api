@@ -14,7 +14,8 @@
     "tag": {
         "json": "user_",
         "xml": "user_",
-        "xls": "Пользователи"
+        "xls": "Пользователи",
+		"xls_sheet": "Пользователи"
     },
     "modify": {
         "update_restrict": true,
@@ -300,7 +301,20 @@
                 "xml": "division_id",
                 "xls": "Id подразделения",
                 "sql": ",type:uuid"
-            }
+            },
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'DivisionId' from association 'Division'",
+                    "type": "Calculate",
+                    "action": "PRE_PUT",
+                    "code": "DivisionId != nil ? DivisionId : (Division?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "DivisionId",
+                        "Division"
+                    ]
+                }
+            ]
         },
         {
             "status": "ENABLED",
@@ -343,7 +357,20 @@
                 "xml": "position_id",
                 "xls": "Id должности",
                 "sql": ",type:uuid"
-            }
+            },
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'PositionId' from association 'Positions'",
+                    "type": "Calculate",
+                    "action": "PRE_PUT",
+                    "code": "PositionId != nil ? PositionId : (Positions?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "PositionId",
+                        "Positions"
+                    ]
+                }
+            ]
         },
         {
             "status": "ENABLED",

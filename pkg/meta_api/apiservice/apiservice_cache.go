@@ -265,10 +265,10 @@ func (s *Service) PopulateEntityCache(ctx context.Context, entity *_meta.Entity)
 	if s != nil && s.cache != nil && entity != nil {
 		var tic = time.Now()
 
-		_, _, err = s.selectCache(ctx, 0, entity, nil, nil, nil, nil)
-		if err != nil {
-			return err
-		}
+		//_, _, err = s.selectCache(ctx, 0, entity, nil, nil, nil, nil)
+		//if err != nil {
+		//	return err
+		//}
 
 		_log.Info("SUCCESS: entityName, duration", entity.Name, time.Now().Sub(tic))
 	}

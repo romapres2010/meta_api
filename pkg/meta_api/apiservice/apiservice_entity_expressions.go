@@ -170,8 +170,8 @@ func (s *Service) processCompositionFiltering(requestID uint64, expr *_meta.Expr
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil  && row != nil && row.Entity != nil && compositionRowsIn != nil && compositionRowsIn.IsSlice && composition != nil {}", []interface{}{s, row, compositionRowsIn, composition}).PrintfError()
 }
 
-// processSliceFiltering - отфильтровать и вернуть новый набор строк
-func (s *Service) processSliceFiltering(requestID uint64, expr *_meta.Expr, rowsIn *_meta.Object) (rowsOut *_meta.Object, err error) {
+// processRowsFiltering - отфильтровать и вернуть новый набор строк
+func (s *Service) processRowsFiltering(requestID uint64, expr *_meta.Expr, rowsIn *_meta.Object) (rowsOut *_meta.Object, err error) {
 	if s != nil && rowsIn != nil && rowsIn.Entity != nil {
 
 		tic := time.Now()
@@ -180,7 +180,7 @@ func (s *Service) processSliceFiltering(requestID uint64, expr *_meta.Expr, rows
 		defer func() {
 			r := recover()
 			if r != nil {
-				err = _recover.GetRecoverError(r, requestID, "processSliceFiltering", rowsIn.Entity.Name)
+				err = _recover.GetRecoverError(r, requestID, "processRowsFiltering", rowsIn.Entity.Name)
 			}
 		}()
 
@@ -221,7 +221,7 @@ func (s *Service) constructFilteredSlice(requestID uint64, rowsFiltered interfac
 		defer func() {
 			r := recover()
 			if r != nil {
-				err = _recover.GetRecoverError(r, requestID, "processSliceFiltering", rowsIn.Entity.Name)
+				err = _recover.GetRecoverError(r, requestID, "processRowsFiltering", rowsIn.Entity.Name)
 			}
 		}()
 
