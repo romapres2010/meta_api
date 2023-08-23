@@ -328,3 +328,56 @@ var ConvertRowTestCase2 = RowTestCase{
 	},
 	RowData: ConvertRowTestCase2Data,
 }
+
+// INTEL_DISABLE_EXT=ALL go.exe test -benchmem -run=^$ -bench ^BenchmarkSelectMarshal github.com/romapres2010/meta_api/pkg/meta_api/apiservice -count 5 -v
+func BenchmarkSelectMarshal(b *testing.B) {
+
+	// Инициализируем БД для теста
+	if apiService == nil {
+		if err := initApiService(configFile); err != nil {
+			return
+		}
+	}
+
+	b.ResetTimer()
+	b.SetBytes(200000)
+	b.SetParallelism(2)
+
+	b.RunParallel(func(pb *testing.PB) {
+		for pb.Next() { // The loop body is executed b.N times total across all goroutines
+			//b.StopTimer()
+			//// случайным образом выбираем PK
+			//par := tests.args[rand.Intn(deptsPKlen)].Deptno
+			//b.StartTimer()
+
+			_, _, _, _ = apiService.SelectMarshal(context.Background(), SelectRowTestCase1.EntityName, "json", SelectRowTestCase1.QueryOptions)
+			//_, _, _ = apiService.ConvertMarshal(nil, ConvertRowTestCase2.EntityName, []byte(ConvertRowTestCase2.RowData), "json", ConvertRowTestCase2.QueryOptions)
+			//if err != nil {
+			//	b.Errorf("\n CreateMarshalt() - error apiService.CreateMarshalt(d.Deptno), param: %v/n %v", CreateRowTestCase1, fmt.Sprintf("%+v", err))
+			//	return
+			//}
+		}
+	})
+}
+
+var SelectRowTestCase1 = RowTestCase{
+	EntityName: "AssetFilter",
+	QueryOptions: _meta.QueryOptions{
+		//"[fields]":             "ExternalId",
+		"[from_entity]":        "Asset",
+		"[skip_cache]":         "false",
+		"[use_cache]":          "true",
+		"[embed_error]":        "true",
+		"[cascade_up]":         "1",
+		"[cascade_down]":       "3",
+		"[name_format]":        "name",
+		"[out_format]":         "json",
+		"[out_trace]":          "false",
+		"[ignore_extra_field]": "true",
+		"[db_order]":           "",
+		"[validate]":           "true",
+		"[multi_row]":          "true",
+		"[filter.]":            ".IsParent",
+	},
+	RowData: ConvertRowTestCase1Data,
+}

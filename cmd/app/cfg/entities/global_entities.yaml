@@ -52,6 +52,10 @@ definition:
         source: File
         format: json
         source_file: "6.1 - assert_filter v.2.json"
+    -   name:   AssetOracle
+        source: File
+        format: json
+        source_file: "6 - AssertOracle v.2.json"
     -   name:   Users
         source: File
         format: json

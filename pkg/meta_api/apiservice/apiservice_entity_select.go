@@ -221,12 +221,15 @@ func (s *Service) selectUnsafe(ctx context.Context, requestID uint64, entity *_m
 				if exists {
 					if rowsOut != nil {
 						for _, row := range rowsOut.Objects {
+							// TODO - вынести за пределы цикла
 							mess := _mes.Messages{}
 							localErrors := _err.Errors{}
 
 							if err = s.processGet(ctx, requestID, nil, row, _meta.EXPR_ACTION_POST_FETCH, 0, 0, false, true, &mess, &localErrors); err != nil {
 								return false, nil, err
 							} else {
+								// TODO - вынести за пределы цикла
+
 								if !processOptions.Global.EmbedError { // Не встраиваем ошибки в тело данных
 									errors.AppendErrors(requestID, localErrors)
 
@@ -276,12 +279,15 @@ func (s *Service) selectUnsafe(ctx context.Context, requestID uint64, entity *_m
 				if exists {
 					if rowsOut != nil {
 						for _, rowOut := range rowsOut.Objects {
+							// TODO - вынести за пределы цикла
 							mess := _mes.Messages{}
 							localErrors := _err.Errors{}
 
 							if err = s.processGet(ctx, requestID, nil, rowOut, _meta.EXPR_ACTION_INSIDE_GET, cascadeUp, cascadeDown, rowOut.Options.Global.Validate, true, &mess, &localErrors); err != nil {
 								return false, nil, err
 							} else {
+								// TODO - вынести за пределы цикла
+
 								if !processOptions.Global.EmbedError { // Не встраиваем ошибки в тело данных
 									errors.AppendErrors(requestID, localErrors)
 
