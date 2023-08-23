@@ -3,7 +3,6 @@ package apiservice
 import (
 	"context"
 	"fmt"
-	_metrics "github.com/romapres2010/meta_api/pkg/common/metrics"
 	"reflect"
 	"time"
 
@@ -12,6 +11,7 @@ import (
 	_log "github.com/romapres2010/meta_api/pkg/common/logger"
 	_mes "github.com/romapres2010/meta_api/pkg/common/message"
 	_meta "github.com/romapres2010/meta_api/pkg/common/meta"
+	_metrics "github.com/romapres2010/meta_api/pkg/common/metrics"
 )
 
 // SelectMarshal извлечь данные и преобразовать в JSON / XML / YAML / XLS
