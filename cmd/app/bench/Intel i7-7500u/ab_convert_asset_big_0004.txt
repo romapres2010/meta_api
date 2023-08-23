@@ -13,34 +13,34 @@ Document Path:          /app/system/entities/convert/Asset/json?[out_format]=jso
 Document Length:        Variable
 
 Concurrency Level:      4
-Time taken for tests:   211.680 seconds
+Time taken for tests:   159.339 seconds
 Complete requests:      1000
 Failed requests:        0
 Keep-Alive requests:    0
-Total transferred:      7869569000 bytes
+Total transferred:      7869571000 bytes
 Total body sent:        7869695000
 HTML transferred:       7869421000 bytes
-Requests per second:    4.72 [#/sec] (mean)
-Time per request:       846.721 [ms] (mean)
-Time per request:       211.680 [ms] (mean, across all concurrent requests)
-Transfer rate:          36305.34 [Kbytes/sec] received
-                        36305.92 kb/s sent
-                        72611.26 kb/s total
+Requests per second:    6.28 [#/sec] (mean)
+Time per request:       637.356 [ms] (mean)
+Time per request:       159.339 [ms] (mean, across all concurrent requests)
+Transfer rate:          48231.33 [Kbytes/sec] received
+                        48232.09 kb/s sent
+                        96463.42 kb/s total
 
 Connection Times (ms)
               min  mean[+/-sd] median   max
-Connect:        0    0   1.3      0      16
-Processing:   367  845 153.6    809    1790
-Waiting:      336  802 147.5    770    1774
-Total:        367  845 153.5    809    1790
+Connect:        0    0   1.1      0      11
+Processing:   327  636  75.8    625     923
+Waiting:      295  596  67.1    590     899
+Total:        327  636  75.8    625     923
 
 Percentage of the requests served within a certain time (ms)
-  50%    809
-  66%    860
-  75%    901
-  80%    930
-  90%   1045
-  95%   1149
-  98%   1274
-  99%   1410
- 100%   1790 (longest request)
+  50%    625
+  66%    653
+  75%    681
+  80%    695
+  90%    735
+  95%    779
+  98%    832
+  99%    866
+ 100%    923 (longest request)
