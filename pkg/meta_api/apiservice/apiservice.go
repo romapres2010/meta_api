@@ -53,6 +53,7 @@ type QueryOptionConfig struct {
 	MultiRow         string `yaml:"multi_row" json:"multi_row"`                   // [multi_row] признак многострочной обработки
 	Filter           string `yaml:"filter" json:"filter"`                         // [filter] признак  фильтрации
 	StaticFiltering  string `yaml:"static_filtering" json:"static_filtering"`     // [static_filtering] признак статической фильтрации
+	Persist          string `yaml:"persist" json:"persist"`                       // [persist] признак, что отправлять данные в хранилище
 	DbOrder          string `yaml:"db_order" json:"db_order"`                     // [db_order] последовательность сортировки строк в ответе
 	DbWhere          string `yaml:"db_where" json:"db_where"`                     // [db_where] фраза where для встраивания в запрос
 	DbLimit          string `yaml:"db_limit" json:"db_limit"`                     // [db_limit] ограничение на выборку данных в запросе
@@ -77,6 +78,7 @@ type QueryOptionConfig struct {
 	MultiRowFull         string `yaml:"-" json:"-"`
 	FilterFull           string `yaml:"-" json:"-"`
 	StaticFilteringFull  string `yaml:"-" json:"-"`
+	PersistFull          string `yaml:"-" json:"-"`
 	DbOrderFull          string `yaml:"-" json:"-"`
 	DbWhereFull          string `yaml:"-" json:"-"`
 	DbLimitFull          string `yaml:"-" json:"-"`
@@ -123,6 +125,7 @@ func (cfg *QueryOptionConfig) init() {
 		cfg.MultiRowFull = delimiterStart + cfg.MultiRow + delimiterEnd
 		cfg.FilterFull = delimiterStart + cfg.Filter + delimiterEnd
 		cfg.StaticFilteringFull = delimiterStart + cfg.StaticFiltering + delimiterEnd
+		cfg.PersistFull = delimiterStart + cfg.Persist + delimiterEnd
 		cfg.DbOrderFull = delimiterStart + cfg.DbOrder + delimiterEnd
 		cfg.DbWhereFull = delimiterStart + cfg.DbWhere + delimiterEnd
 		cfg.DbOffsetFull = delimiterStart + cfg.DbOffset + delimiterEnd

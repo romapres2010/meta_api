@@ -52,6 +52,15 @@ func ArgToString(arg interface{}) string {
 	}
 }
 
+// ArgNotEmpty - аргумент пуст
+func ArgNotEmpty(arg interface{}) bool {
+	val := reflect.ValueOf(arg)
+	if val.IsValid() && !val.IsZero() {
+		return true
+	}
+	return false
+}
+
 // ArgsAllEmpty - все аргументы пустые
 func ArgsAllEmpty(args []interface{}) bool {
 	if len(args) == 0 {

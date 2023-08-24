@@ -49,5 +49,6 @@ type GlobalOptions struct {
 	OutTrace         bool   // [out_trace] вывод трассировки
 	MultiRow         bool   // [multi_row] признак многострочной обработки
 	StaticFiltering  bool   // [filter] признак статической фильтрации
+	Persist          bool   // [persist] признак, что отправлять данные в хранилище
 	KeepLock         bool   // признак блокировать данные в cache
 }

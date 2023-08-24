@@ -115,10 +115,16 @@ func (s *Storage) constructSqlSelect(requestID uint64, entity *_meta.Entity, out
 					for i, field := range key.Fields() {
 						keyFieldDbColumnName := field.DbStorage.ColumnName
 						if keyFieldDbColumnName != "" {
-							wheresKey = append(wheresKey, strings.Join([]string{keyFieldDbColumnName, "=", parameterChar, strconv.Itoa(argCnt)}, ""))
-							//sqlArgs = append(sqlArgs, keyArgs[i])
-							sqlArgs = append(sqlArgs, _meta.ArgToString(keyArgs[i])) // в Oracle не работает UUID -> string
-							argCnt++
+							if _meta.ArgNotEmpty(keyArgs[i]) {
+								// не пустой аргумент
+								wheresKey = append(wheresKey, strings.Join([]string{keyFieldDbColumnName, "=", parameterChar, strconv.Itoa(argCnt)}, ""))
+								sqlArgs = append(sqlArgs, keyArgs[i])
+								//sqlArgs = append(sqlArgs, _meta.ArgToString(keyArgs[i])) // в Oracle не работает UUID -> string
+								argCnt++
+							} else {
+								// пустой аргумент
+								wheresKey = append(wheresKey, strings.Join([]string{keyFieldDbColumnName, " IS NULL"}, ""))
+							}
 						} else {
 							return "", nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' Key '%s' field '%s' - 'db.column_name' was not defined", entity.Name, key.Name, field.Name))
 						}

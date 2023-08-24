@@ -28,7 +28,10 @@ func (s *Service) unmarshal(requestID uint64, buf []byte, val any, operation, na
 	switch format {
 	case "json":
 		//if err = json.Unmarshal(buf, val); err != nil {
-		if err = sonic.ConfigDefault.Unmarshal(buf, val); err != nil {
+		sonicConfig := sonic.Config{
+			DisallowUnknownFields: true,
+		}.Froze()
+		if err = sonicConfig.Unmarshal(buf, val); err != nil {
 			// Если JSON валидный, но не того формата -
 			if sonic.ConfigDefault.Valid(buf) {
 				// сформируем пример сообщения для вывода в ошибки

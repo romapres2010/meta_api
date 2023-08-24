@@ -3,6 +3,7 @@ package apiservice
 import (
 	"context"
 	"fmt"
+	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
 	"reflect"
 	"time"
 
@@ -90,6 +91,14 @@ func (s *Service) Select(ctx context.Context, requestID uint64, entity *_meta.En
 		errors := _err.Errors{}
 
 		_log.Debug("START: requestID, entityName", requestID, entity.Name)
+
+		// Функция восстановления после паники в reflect
+		defer func() {
+			if r := recover(); r != nil {
+				rowsOut = nil
+				err = _recover.GetRecoverError(r, requestID, "Select", entity.Name)
+			}
+		}()
 
 		// Разрешено ли запрашивать
 		if entity.Modify.RetrieveRestrict {

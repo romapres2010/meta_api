@@ -13,9 +13,9 @@ import (
 
 type OptionsCache map[string]*_meta.Options
 
-type key int
+type optionsCacheKeType int
 
-const optionsCacheKey key = 3
+const optionsCacheKey optionsCacheKeType = 3
 
 // FromContextOptionsCache extracts the OptionsCache from ctx, if present.
 func FromContextOptionsCache(ctx context.Context) OptionsCache {
@@ -335,6 +335,7 @@ func (s *Service) parseGlobalOptions(requestID uint64, entity *_meta.Entity, que
 			outTraceOption        = queryOptions[s.cfg.QueryOption.OutTraceFull]         // вывод трассировки
 			multiRowOption        = queryOptions[s.cfg.QueryOption.MultiRowFull]         // признак многострочной обработки
 			staticFilteringOption = queryOptions[s.cfg.QueryOption.StaticFilteringFull]  // признак статической фильтрации
+			persistOption         = queryOptions[s.cfg.QueryOption.PersistFull]          // признак, что отправлять данные в хранилище
 		)
 
 		_log.Debug("START: requestID", requestID)
@@ -372,6 +373,8 @@ func (s *Service) parseGlobalOptions(requestID uint64, entity *_meta.Entity, que
 		gopt.MultiRow = multiRowOption == "true"
 
 		gopt.StaticFiltering = staticFilteringOption == "true"
+
+		gopt.Persist = persistOption == "true"
 
 		gopt.OutTrace = outTraceOption == "true"
 

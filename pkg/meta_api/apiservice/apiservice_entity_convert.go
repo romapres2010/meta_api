@@ -132,7 +132,7 @@ func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, enti
 		defer func() {
 			if r := recover(); r != nil {
 				rowsOut = nil
-				err = _recover.GetRecoverError(r, _err.ERR_UNDEFINED_ID, "convertMultiUnsafe", entity.Name)
+				err = _recover.GetRecoverError(r, requestID, "convertMultiUnsafe", entity.Name)
 			}
 		}()
 
@@ -155,15 +155,13 @@ func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, enti
 
 		{ // Конвертировать все строки из исходного в целевой набор
 			for i := 0; i < rowsFromRVLen; i++ {
-				var rowOut *_meta.Object
-
 				rowFromPtrRV := rowsFromRV.Index(i) // указатель на текущий элемент массива
 
 				rowFrom := rowsFrom.NewFromRV(rowFromPtrRV, false)
 				rowsFrom.AppendObject(rowFrom)
 
 				// конвертировать строку
-				if rowOut, err = s.convertSingleUnsafe(ctx, requestID, entity, options, rowFrom); err != nil {
+				if rowOut, err := s.convertSingleUnsafe(ctx, requestID, entity, options, rowFrom); err != nil {
 
 					// Если ошибки встраиваем, то добавить структуру ответа в общий список
 					if options.Global.EmbedError && rowOut != nil {
@@ -249,7 +247,7 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, ent
 			}
 
 			// В ходе предобработки нужно вычислить поля, перед их вставкой
-			if err = s.processPrePut(ctx, requestID, nil, rowFrom, _meta.EXPR_ACTION_PRE_PUT, -1, -1, &mess, &localErrors); err != nil {
+			if err = s.processPrePut(ctx, requestID, nil, rowFrom, _meta.EXPR_ACTION_PRE_PUT, -1, -1, rowFrom.Options.Global.Validate, true, &mess, &localErrors); err != nil {
 				return nil, err
 			} else {
 				errors.AppendErrors(requestID, localErrors)

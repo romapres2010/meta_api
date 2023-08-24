@@ -13,7 +13,7 @@ import (
 	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
-func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *_meta.Object, compositionField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int) (compositionRows *_meta.Object, keyArgs []interface{}, err error) {
+func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *_meta.Object, compositionField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (compositionRows *_meta.Object, keyArgs []interface{}, err error) {
 	if s != nil && row != nil && row.Entity != nil && compositionField != nil && row.Options != nil {
 
 		// Функция восстановления после паники в reflect
@@ -108,7 +108,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
 					{ // Рекурсивная обработка каскадно
 						mess := _mes.Messages{}
 						localErrors := _err.Errors{}
-						if err = s.processPrePut(ctx, requestID, nil, compositionRow, action, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
+						if err = s.processPrePut(ctx, requestID, nil, compositionRow, action, cascadeUp, cascadeDown, validate, calculate, &mess, &localErrors); err != nil {
 							//return nil, nil, err
 							if !row.Options.Global.EmbedError {
 								// Не встраиваем ошибки - накапливаем
@@ -150,7 +150,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
 	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil && row.Entity != nil && compositionField != nil && row.Options != nil {}", []interface{}{s, row, compositionField}).PrintfError()
 }
 
-func (s *Service) processPrePutComposition(ctx context.Context, requestID uint64, row *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
+func (s *Service) processPrePutComposition(ctx context.Context, requestID uint64, row *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, mess *_mes.Messages) (err error) {
 	if s != nil && s.storageMap != nil && row != nil && row.Entity != nil {
 
 		// Функция восстановления после паники в reflect
@@ -212,7 +212,7 @@ func (s *Service) processPrePutComposition(ctx context.Context, requestID uint64
 			}
 
 			// Найдем строку через ссылочное поле compositionField
-			compositionRows, keyArgs, err := s.prePutComposition(ctx, requestID, row, compositionField, action, cascadeUp, cascadeDown)
+			compositionRows, keyArgs, err := s.prePutComposition(ctx, requestID, row, compositionField, action, cascadeUp, cascadeDown, validate, calculate)
 			if err != nil {
 				return err
 			}

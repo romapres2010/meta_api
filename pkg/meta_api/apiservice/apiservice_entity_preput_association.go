@@ -13,7 +13,7 @@ import (
 	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
-func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *_meta.Object, associationField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int) (associationRow *_meta.Object, keyArgs []interface{}, err error) {
+func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *_meta.Object, associationField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (associationRow *_meta.Object, keyArgs []interface{}, err error) {
 	if s != nil && row != nil && row.Entity != nil && associationField != nil && row.Options != nil {
 
 		// Функция восстановления после паники в reflect
@@ -105,7 +105,7 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *
 				mess := _mes.Messages{}
 				localErrors := _err.Errors{}
 				// TODO - обработать ошибки от рекурсии
-				if err = s.processPrePut(ctx, requestID, nil, associationRow, action, cascadeUp, cascadeDown, &mess, &localErrors); err != nil {
+				if err = s.processPrePut(ctx, requestID, nil, associationRow, action, cascadeUp, cascadeDown, validate, calculate, &mess, &localErrors); err != nil {
 					return nil, nil, err
 				}
 			} // Рекурсивная обработка каскадно
@@ -122,7 +122,7 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *
 	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil && row.Entity != nil  && associationField != nil && row.Options != nil {}", []interface{}{s, row, associationField}).PrintfError()
 }
 
-func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64, row *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, mess *_mes.Messages) (err error) {
+func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64, row *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, mess *_mes.Messages) (err error) {
 	if s != nil && row != nil && row.Entity != nil && row.Options != nil {
 
 		// Функция восстановления после паники в reflect
@@ -184,7 +184,7 @@ func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64
 			}
 
 			// Сформируем строку через ссылочное поле associationField
-			associationRow, keyArgs, err := s.prePutAssociation(ctx, requestID, row, associationField, action, cascadeUp, cascadeDown)
+			associationRow, keyArgs, err := s.prePutAssociation(ctx, requestID, row, associationField, action, cascadeUp, cascadeDown, validate, calculate)
 			if err != nil {
 				return err
 			}

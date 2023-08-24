@@ -128,14 +128,14 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entit
 		defer func() {
 			if r := recover(); r != nil {
 				rowsOut = nil
-				err = _recover.GetRecoverError(r, _err.ERR_UNDEFINED_ID, "createMultiUnsafe", entity.Name)
+				err = _recover.GetRecoverError(r, requestID, "createMultiUnsafe", entity.Name)
 			}
 		}()
 
-		// На вход получаем только указатели на slice
-		if rowsIn.RV.Kind() != reflect.Ptr || reflect.Indirect(rowsIn.RV).Kind() != reflect.Slice {
-			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowsIn.Value must to be pointer to slice", []interface{}{rowsIn.RV.Kind().String(), reflect.Indirect(rowsIn.RV).Kind().String()}).PrintfError()
-		}
+		//// На вход получаем только указатели на slice
+		//if rowsIn.RV.Kind() != reflect.Ptr || reflect.Indirect(rowsIn.RV).Kind() != reflect.Slice {
+		//	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowsIn.Value must to be pointer to slice", []interface{}{rowsIn.RV.Kind().String(), reflect.Indirect(rowsIn.RV).Kind().String()}).PrintfError()
+		//}
 
 		// Разрешено ли запрашивать
 		if entity.Modify.CreateRestrict {
@@ -152,34 +152,33 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entit
 		}
 
 		// Собственно slice, в который будем вставлять
-		rowsOutValue := reflect.Indirect(rowsOut.RV)
+		rowsOutRV := reflect.Indirect(rowsOut.RV)
 
 		// TODO - создавать в рамках одной транзакции ???
-		// Обработаем все строки во входной структуре
-		for i := 0; i < rowsInValueLen; i++ {
-			var rowOut *_meta.Object
+		{ // Обработаем все строки во входной структуре
+			for i := 0; i < rowsInValueLen; i++ {
+				rowInPtrValue := rowsInValue.Index(i) // указатель на текущую структуру
 
-			rowInPtrValue := rowsInValue.Index(i) // указатель на текущую структуру
+				rowIn := rowsIn.NewFromRV(rowInPtrValue, false)
+				rowsIn.AppendObject(rowIn)
 
-			rowIn := rowsIn.NewFromRV(rowInPtrValue, false)
-			rowsIn.AppendObject(rowIn)
+				// создать строку во внешнем сервисе
+				if rowOut, err := s.createSingleUnsafe(ctx, requestID, entity, options, rowIn); err != nil {
 
-			// создать строку во внешнем сервисе
-			if rowOut, err = s.createSingleUnsafe(ctx, requestID, entity, options, rowIn); err != nil {
-
-				// Если ошибки встраиваем, то добавить структуру ответа в общий список
-				if options.Global.EmbedError && rowOut != nil {
-					// добавляем в slice структуру из указателя - ошибки встроены
-					rowsOutValue.Set(reflect.Append(rowsOutValue, reflect.Indirect(rowOut.RV)))
+					// Если ошибки встраиваем, то добавить структуру ответа в общий список
+					if options.Global.EmbedError && rowOut != nil {
+						// добавляем в slice структуру из указателя - ошибки встроены
+						rowsOutRV.Set(reflect.Append(rowsOutRV, rowOut.RV))
+					} else {
+						// Ошибки не встраиваем
+						errors.Append(requestID, err) // накапливаем ошибки
+					}
 				} else {
-					// Ошибки не встраиваем
-					errors.Append(requestID, err) // накапливаем ошибки
+					// Успешная обработка - добавляем в slice структуру из указателя
+					rowsOutRV.Set(reflect.Append(rowsOutRV, rowOut.RV))
 				}
-			} else {
-				// Успешная обработка - добавляем в slice структуру из указателя
-				rowsOutValue.Set(reflect.Append(rowsOutValue, reflect.Indirect(rowOut.RV)))
 			}
-		}
+		} // Обработаем все строки во входной структуре
 
 		_metrics.IncMetaCountVec("CreateMulti", entity.Name)
 		_metrics.AddMetaDurationVec("CreateMulti", entity.Name, time.Now().Sub(tic))
@@ -225,22 +224,23 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 			}
 
 			// В ходе предобработки нужно вычислить поля, перед их вставкой
-			if err = s.processGet(ctx, requestID, nil, rowIn, _meta.EXPR_ACTION_PUT, 1, 0, rowIn.Options.Global.Validate, true, &mess, &localErrors); err != nil {
+			//if err = s.processGet(ctx, requestID, nil, rowIn, _meta.EXPR_ACTION_PUT, 1, 0, rowIn.Options.Global.Validate, true, &mess, &localErrors); err != nil {
+			if err = s.processPrePut(ctx, requestID, nil, rowIn, _meta.EXPR_ACTION_PRE_PUT, -1, -1, rowIn.Options.Global.Validate, true, &mess, &localErrors); err != nil {
 				return nil, err
 			} else {
+				//if !options.Global.EmbedError { // Если не встраиваем, то обработаем на текущем уровне
+				// TODO - ошибки встраиваются дважды внутри обработки и вне ее
 				errors.AppendErrors(requestID, localErrors)
-
 				// Все ошибки накапливаем общем массиве
 				if mess.HasAnyError() {
 					mesErrors := mess.GetMessages().Errors(options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
 					errors.AppendErrors(requestID, mesErrors)
 				}
+				//}
 			}
-
 		} // Предобработка - каскадная обработка, вычисления, валидация
 
-		// TODO - Добавить признак по каким ключам проверять
-		{ // Проверка ключей
+		{ // Проверка ключей PK, UK
 			mess := _mes.Messages{}
 
 			for _, key := range entity.Keys {
@@ -270,79 +270,85 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 				localErrors := mess.GetMessages().Errors(options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
 				errors.AppendErrors(requestID, localErrors)
 			}
-		} // Проверка ключей
+		} // Проверка ключей PK, UK
 
-		{ // Поместить данные в cache или внешнего источника
-			if len(errors) == 0 {
-				var rowResult *_meta.Object
+		// Если требуется сохранение
+		if rowIn.Options.Global.Persist {
+			{ // Поместить данные в cache или внешнего источника
+				if len(errors) == 0 {
+					var rowResult *_meta.Object
 
-				if options.Global.UseCache {
-					// При использовании кэша будут созданы и возвращены все поля
-					if rowResult, err = s.createCacheSingle(ctx, requestID, entity, options, rowIn); err != nil {
-						errors.Append(requestID, err)
-					} else {
-						if rowResult != nil {
-							// TODO - перенести после завершения транзакции, иначе в кэш невалидные записи
+					if options.Global.UseCache {
+						// При использовании кэша будут созданы и возвращены все поля
+						if rowResult, err = s.createCacheSingle(ctx, requestID, entity, options, rowIn); err != nil {
+							errors.Append(requestID, err)
+						} else {
+							if rowResult != nil {
+								// TODO - перенести после завершения транзакции, иначе в кэш невалидные записи
 
-							// Разблокировать запись в кэш
-							//if keepLock {
-							//	rowResult.Unlock()
-							//}
+								// Разблокировать запись в кэш
+								//if keepLock {
+								//	rowResult.Unlock()
+								//}
 
-							// TODO - вынести в общий блок rowInPtr и rowResultPtr
-							if options.Fields != nil {
+								// TODO - вынести в общий блок rowInPtr и rowResultPtr
+								if options.Fields != nil {
 
-								// Сформировать выходную структуру с нужным составом полей
-								if rowOut, err = s.newRowRestrict(requestID, entity, options); err != nil {
-									errors.Append(requestID, err)
-								} else {
-									// Скопируем только те поля, которые нужные в ответе
-									if err = entity.CopyStruct(rowResult, rowOut, options.Fields); err != nil {
+									// Сформировать выходную структуру с нужным составом полей
+									if rowOut, err = s.newRowRestrict(requestID, entity, options); err != nil {
 										errors.Append(requestID, err)
+									} else {
+										// Скопируем только те поля, которые нужные в ответе
+										if err = entity.CopyStruct(rowResult, rowOut, options.Fields); err != nil {
+											errors.Append(requestID, err)
+										}
 									}
-								}
 
-							} else {
-								rowOut = rowResult // копировать структуры не нужно
+								} else {
+									rowOut = rowResult // копировать структуры не нужно
+								}
 							}
 						}
-					}
-				} else {
-					// При прямом создании возвращаются только запрошенные поля копировать не нужно
-					if rowResult, err = s.createExternalSingle(ctx, requestID, entity, options, rowIn); err != nil {
-						errors.Append(requestID, err)
 					} else {
-						rowOut = rowResult // копировать структуры не нужно, так как возвращаются только нужные поля
-					}
-				}
-			}
-		} // Поместить данные в cache или внешнего источника
-
-		{ // Постобработка - каскадная обработка, вычисления, валидация
-			if len(errors) == 0 {
-				if rowOut != nil {
-					mess := _mes.Messages{}
-					localErrors := _err.Errors{}
-
-					// Пост обработка только для полей, которые нужно возвращать
-					if err = s.processGet(ctx, requestID, rowIn, rowOut, _meta.EXPR_ACTION_GET, 1, 0, rowOut.Options.Global.Validate, true, &mess, &localErrors); err != nil {
-						// TODO - если ошибки после создания?? откат транзакции?
-						return nil, err
-					} else {
-						errors.AppendErrors(requestID, localErrors)
-
-						// Все ошибки накапливаем общем массиве
-						if mess.HasAnyError() {
-							mesErrors := mess.GetMessages().Errors(options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
-							errors.AppendErrors(requestID, mesErrors)
+						// При прямом создании возвращаются только запрошенные поля копировать не нужно
+						if rowResult, err = s.createExternalSingle(ctx, requestID, entity, options, rowIn); err != nil {
+							errors.Append(requestID, err)
+						} else {
+							rowOut = rowResult // копировать структуры не нужно, так как возвращаются только нужные поля
 						}
 					}
-				} else {
-					// ситуация крайне странная
-					return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowOut != nil {}", []interface{}{rowOut}).PrintfError()
 				}
-			}
-		} // Постобработка - каскадная обработка, вычисления, валидация
+			} // Поместить данные в cache или внешнего источника
+
+			{ // Постобработка - каскадная обработка, вычисления, валидация
+				if len(errors) == 0 {
+					if rowOut != nil {
+						mess := _mes.Messages{}
+						localErrors := _err.Errors{}
+
+						// Пост обработка только для полей, которые нужно возвращать
+						if err = s.processGet(ctx, requestID, rowIn, rowOut, _meta.EXPR_ACTION_GET, 1, 0, rowOut.Options.Global.Validate, true, &mess, &localErrors); err != nil {
+							// TODO - если ошибки после создания?? откат транзакции?
+							return nil, err
+						} else {
+							errors.AppendErrors(requestID, localErrors)
+
+							// Все ошибки накапливаем общем массиве
+							if mess.HasAnyError() {
+								mesErrors := mess.GetMessages().Errors(options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
+								errors.AppendErrors(requestID, mesErrors)
+							}
+						}
+					} else {
+						// ситуация крайне странная
+						return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowOut != nil {}", []interface{}{rowOut}).PrintfError()
+					}
+				}
+			} // Постобработка - каскадная обработка, вычисления, валидация
+		} else {
+			// Сохранение не требуется - транслируем назад подготовленные и провалидированные данные
+			rowOut = rowIn
+		}
 
 		_metrics.IncMetaCountVec("CreateSingle", entity.Name)
 		_metrics.AddMetaDurationVec("CreateSingle", entity.Name, time.Now().Sub(tic))
