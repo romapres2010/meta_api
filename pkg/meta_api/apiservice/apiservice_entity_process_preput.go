@@ -12,13 +12,16 @@ import (
 )
 
 // processPrePut - перед выполнение Put, после разбора marshaling
-func (s *Service) processPrePut(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, mess *_mes.Messages, errors *_err.Errors) (err error) {
+func (s *Service) processPrePut(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (err error) {
 
 	if s != nil && rowOut != nil && rowOut.Entity != nil && rowOut.Options != nil {
 
+		mess := &_mes.Messages{}
+		errors := _err.Errors{}
 		tic := time.Now()
+
 		_log.Debug("START: requestID, rowOut.EntityName", requestID, rowOut.Entity.Name)
-		//_log.Debug("START: requestID, rowOut.EntityName, PKValue()", requestID, rowOut.Entity.Name, _meta.ArgsToString("','", rowOut.PKValue()...))
+		//_log.Info("START: requestID, rowOut.EntityName, PKValue()", requestID, rowOut.Entity.Name, _meta.ArgsToString("','", rowOut.PKValue()...))
 
 		// Обрабатываем только структуры
 		if rowOut.IsSlice {
@@ -48,7 +51,6 @@ func (s *Service) processPrePut(ctx context.Context, requestID uint64, rowIn *_m
 				}
 			}
 
-			// TODO - в какой момент вызывать валидацию
 			// Валидация данных
 			if validate && s.validator != nil {
 				if err = s.validator.ValidateObject(requestID, rowOut, mess); err != nil {
@@ -56,21 +58,20 @@ func (s *Service) processPrePut(ctx context.Context, requestID uint64, rowIn *_m
 				}
 			}
 
-			if len(*errors) > 0 || mess.HasAnyError() {
+			if len(errors) > 0 || mess.HasAnyError() {
 				_log.Debug("ERROR: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), errors)
 
+				if mess.HasAnyError() {
+					mesErrors := mess.GetMessages().Errors(rowOut.Options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
+					errors.AppendErrors(requestID, mesErrors)
+				}
+
 				if rowOut.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
-
-					if mess.HasAnyError() {
-						mesErrors := mess.GetMessages().Errors(rowOut.Options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
-						errors.AppendErrors(requestID, mesErrors)
-					}
-
-					if err = rowOut.SetErrorValue(errors); err != nil {
+					if err = rowOut.SetErrorValue(&errors); err != nil {
 						errors.Append(requestID, err)
 					}
 				} else {
-					return errors.Error(requestID, fmt.Sprintf("processPrePut error - Entity '%s', PK['%s']", rowOut.Entity.Name, _meta.ArgsToString("','", rowOut.PKValue()...)))
+					return errors.Error(requestID, fmt.Sprintf("Process PrePut error - Entity '%s', Keys[%s]", rowOut.Entity.Name, rowOut.KeysValueString()))
 				}
 			} else {
 				_log.Debug("SUCCESS: requestID, rowOut.EntityName, duration", requestID, rowOut.Entity.Name, time.Now().Sub(tic))

@@ -10,7 +10,6 @@ import (
 	_ctx "github.com/romapres2010/meta_api/pkg/common/ctx"
 	_err "github.com/romapres2010/meta_api/pkg/common/error"
 	_log "github.com/romapres2010/meta_api/pkg/common/logger"
-	_mes "github.com/romapres2010/meta_api/pkg/common/message"
 	_meta "github.com/romapres2010/meta_api/pkg/common/meta"
 	_metrics "github.com/romapres2010/meta_api/pkg/common/metrics"
 	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
@@ -238,8 +237,8 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, ent
 		//}
 
 		{ // Предобработка - каскадная обработка, вычисления, валидация
-			mess := _mes.Messages{}
-			localErrors := _err.Errors{}
+			//mess := _mes.Messages{}
+			//localErrors := _err.Errors{}
 
 			// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
 			if err = rowFrom.SetXmlNameValueFromTag(); err != nil {
@@ -247,16 +246,18 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, ent
 			}
 
 			// В ходе предобработки нужно вычислить поля, перед их вставкой
-			if err = s.processPrePut(ctx, requestID, nil, rowFrom, _meta.EXPR_ACTION_PRE_PUT, -1, -1, rowFrom.Options.Global.Validate, true, &mess, &localErrors); err != nil {
+			//if err = s.processPrePut(ctx, requestID, nil, rowFrom, _meta.EXPR_ACTION_PRE_PUT, -1, -1, rowFrom.Options.Global.Validate, true, &mess, &localErrors); err != nil {
+			if err = s.processPrePut(ctx, requestID, nil, rowFrom, _meta.EXPR_ACTION_PRE_PUT, -1, -1, rowFrom.Options.Global.Validate, true); err != nil {
 				return nil, err
 			} else {
-				errors.AppendErrors(requestID, localErrors)
-
-				// Все ошибки накапливаем общем массиве
-				if mess.HasAnyError() {
-					mesErrors := mess.GetMessages().Errors(options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
-					errors.AppendErrors(requestID, mesErrors)
-				}
+				errors.Append(requestID, err)
+				//errors.AppendErrors(requestID, localErrors)
+				//
+				//// Все ошибки накапливаем общем массиве
+				//if mess.HasAnyError() {
+				//	mesErrors := mess.GetMessages().Errors(options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
+				//	errors.AppendErrors(requestID, mesErrors)
+				//}
 			}
 		} // Предобработка - каскадная обработка, вычисления, валидация
 

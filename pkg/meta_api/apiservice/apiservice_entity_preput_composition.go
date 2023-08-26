@@ -80,6 +80,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
 					return nil, nil, err
 				}
 
+				// TODO - на вход могут прийти структуры - сделать по аналогии с Association
 				// Скопируем только те поля, которые нужные в ответе
 				if err = toEntity.CopyMapToStruct(compositionSliceRowRV.Interface(), compositionRow, optionsRef.Fields); err != nil {
 
@@ -99,21 +100,16 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
 					} else {
 
 						// Не встраиваем ошибки - добавляем информацию для локализации и накапливаем ошибки
-						errLocal := _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("CopyMapToStruct error - Entity '%s', PK['%s'], Composition '%s'", row.Entity.Name, _meta.ArgsToString("','", compositionRow.PKValue()...), compositionField.Name))
+						errLocal := _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("CopyMapToStruct error - Entity '%s', Keys[%s], Composition '%s'", row.Entity.Name, compositionRow.KeysValueString(), compositionField.Name))
 						errors.Append(requestID, errLocal)
 					}
 
 				} else {
 
 					{ // Рекурсивная обработка каскадно
-						mess := _mes.Messages{}
-						localErrors := _err.Errors{}
-						if err = s.processPrePut(ctx, requestID, nil, compositionRow, action, cascadeUp, cascadeDown, validate, calculate, &mess, &localErrors); err != nil {
-							//return nil, nil, err
+						if err = s.processPrePut(ctx, requestID, nil, compositionRow, action, cascadeUp, cascadeDown, validate, calculate); err != nil {
 							if !row.Options.Global.EmbedError {
-								// Не встраиваем ошибки - накапливаем
-								//errLocal := _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("processPrePut error - Entity '%s', PK['%s'], Composition '%s'", row.Entity.Name, _meta.ArgsToString("','", compositionRow.PKValue()...), compositionField.Name))
-								errors.AppendErrors(requestID, localErrors)
+								errors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
 							}
 						}
 					} // Рекурсивная обработка каскадно
@@ -136,7 +132,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
 
 			if len(errors) > 0 {
 				_log.Debug("ERROR: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
-				return nil, nil, errors.Error(requestID, fmt.Sprintf("prePutComposition error - Entity '%s', Composition '%s'", row.Entity.Name, compositionField.Name))
+				return nil, nil, errors.Error(requestID, fmt.Sprintf("Process PrePut Composition error - Entity '%s', Composition '%s'", row.Entity.Name, compositionField.Name))
 			} else {
 				_log.Debug("SUCCESS: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
 				return compositionRows, keyArgs, nil

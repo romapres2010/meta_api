@@ -215,28 +215,16 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 		}
 
 		{ // Предобработка - каскадная обработка, вычисления, валидация
-			mess := _mes.Messages{}
-			localErrors := _err.Errors{}
-
 			// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
 			if err = rowIn.SetXmlNameValueFromTag(); err != nil {
 				errors.Append(requestID, err)
 			}
 
 			// В ходе предобработки нужно вычислить поля, перед их вставкой
-			//if err = s.processGet(ctx, requestID, nil, rowIn, _meta.EXPR_ACTION_PUT, 1, 0, rowIn.Options.Global.Validate, true, &mess, &localErrors); err != nil {
-			if err = s.processPrePut(ctx, requestID, nil, rowIn, _meta.EXPR_ACTION_PRE_PUT, -1, -1, rowIn.Options.Global.Validate, true, &mess, &localErrors); err != nil {
+			if err = s.processPrePut(ctx, requestID, nil, rowIn, _meta.EXPR_ACTION_PRE_PUT, -1, -1, rowIn.Options.Global.Validate, true); err != nil {
 				return nil, err
 			} else {
-				//if !options.Global.EmbedError { // Если не встраиваем, то обработаем на текущем уровне
-				// TODO - ошибки встраиваются дважды внутри обработки и вне ее
-				errors.AppendErrors(requestID, localErrors)
-				// Все ошибки накапливаем общем массиве
-				if mess.HasAnyError() {
-					mesErrors := mess.GetMessages().Errors(options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
-					errors.AppendErrors(requestID, mesErrors)
-				}
-				//}
+				errors.Append(requestID, err)
 			}
 		} // Предобработка - каскадная обработка, вычисления, валидация
 

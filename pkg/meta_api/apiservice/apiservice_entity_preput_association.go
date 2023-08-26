@@ -33,6 +33,7 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *
 		reference := associationField.Reference()
 		toEntity := reference.ToEntity()
 		toKey := reference.ToKey()
+		errors := _err.Errors{}
 
 		_log.Debug("Reference: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
@@ -86,9 +87,9 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *
 
 					} else {
 						// Ошибки не встраиваем
-						//errors.Append(requestID, err) // накапливаем ошибки
-						errLocal := _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("CopyMapToStruct error - Entity '%s', PK['%s'], Association '%s'", row.Entity.Name, _meta.ArgsToString("','", associationRow.PKValue()...), associationField.Name))
-						return nil, nil, errLocal
+						errors.Append(requestID, err) // накапливаем ошибки
+						//errLocal := _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("CopyMapToStruct error - Entity '%s', PK['%s'], Association '%s'", row.Entity.Name, _meta.ArgsToString("','", associationRow.PKValue()...), associationField.Name))
+						//return nil, nil, errLocal
 					}
 				} else {
 					if associationRow != nil {
@@ -102,17 +103,20 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *
 			}
 
 			{ // Рекурсивная обработка каскадно
-				mess := _mes.Messages{}
-				localErrors := _err.Errors{}
-				// TODO - обработать ошибки от рекурсии
-				if err = s.processPrePut(ctx, requestID, nil, associationRow, action, cascadeUp, cascadeDown, validate, calculate, &mess, &localErrors); err != nil {
-					return nil, nil, err
+				if err = s.processPrePut(ctx, requestID, nil, associationRow, action, cascadeUp, cascadeDown, validate, calculate); err != nil {
+					if !row.Options.Global.EmbedError {
+						errors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
+					}
 				}
 			} // Рекурсивная обработка каскадно
 
-			_log.Debug("SUCCESS: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
-
-			return associationRow, keyArgs, nil
+			if len(errors) > 0 {
+				_log.Debug("ERROR: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
+				return nil, nil, errors.Error(requestID, fmt.Sprintf("Process PrePut Association error - Entity '%s', Association '%s'", row.Entity.Name, associationField.Name))
+			} else {
+				_log.Debug("SUCCESS: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
+				return associationRow, keyArgs, nil
+			}
 
 		} else {
 			// Данных нет, обрабатывать не чего

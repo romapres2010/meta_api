@@ -2,6 +2,7 @@ package apiservice
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	_err "github.com/romapres2010/meta_api/pkg/common/error"
@@ -57,16 +58,17 @@ func (s *Service) processGet(ctx context.Context, requestID uint64, rowIn *_meta
 			if len(*errors) > 0 || mess.HasAnyError() {
 				_log.Debug("ERROR: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), errors)
 
+				if mess.HasAnyError() {
+					mesErrors := mess.GetMessages().Errors(rowOut.Options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
+					errors.AppendErrors(requestID, mesErrors)
+				}
+
 				if rowOut.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
-
-					if mess.HasAnyError() {
-						mesErrors := mess.GetMessages().Errors(rowOut.Options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
-						errors.AppendErrors(requestID, mesErrors)
-					}
-
 					if err = rowOut.SetErrorValue(errors); err != nil {
 						errors.Append(requestID, err)
 					}
+				} else {
+					return errors.Error(requestID, fmt.Sprintf("Process Get error - Entity '%s', Keys[%s]", rowOut.Entity.Name, rowOut.KeysValueString()))
 				}
 			} else {
 				_log.Debug("SUCCESS: requestID, rowOut.EntityName, duration", requestID, rowOut.Entity.Name, time.Now().Sub(tic))

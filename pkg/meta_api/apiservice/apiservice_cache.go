@@ -128,7 +128,7 @@ func (s *Service) cacheSetRowUnsafeByKey(key *_meta.Key, row *_meta.Object) (err
 				}
 			}()
 
-			keyArgs, err := row.Entity.KeyFieldsValue(key, row)
+			keyArgs, err := row.KeyFieldsValue(key)
 			if err != nil {
 				return _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s', Key '%s' - error get fields value", row.Entity.Name, key.Name))
 			}
