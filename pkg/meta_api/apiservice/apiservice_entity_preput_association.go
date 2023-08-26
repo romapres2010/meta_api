@@ -103,7 +103,7 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *
 			}
 
 			{ // Рекурсивная обработка каскадно
-				if err = s.processPrePut(ctx, requestID, nil, associationRow, action, cascadeUp, cascadeDown, validate, calculate); err != nil {
+				if err = s.processPrePut(ctx, requestID, associationRow, action, cascadeUp, cascadeDown, validate, calculate); err != nil {
 					if !row.Options.Global.EmbedError {
 						errors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
 					}

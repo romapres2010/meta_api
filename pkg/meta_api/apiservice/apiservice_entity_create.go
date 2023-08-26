@@ -221,7 +221,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 			}
 
 			// В ходе предобработки нужно вычислить поля, перед их вставкой
-			if err = s.processPrePut(ctx, requestID, nil, rowIn, _meta.EXPR_ACTION_PRE_PUT, -1, -1, rowIn.Options.Global.Validate, true); err != nil {
+			if err = s.processPrePut(ctx, requestID, rowIn, _meta.EXPR_ACTION_PRE_PUT, -1, -1, rowIn.Options.Global.Validate, true); err != nil {
 				return nil, err
 			} else {
 				errors.Append(requestID, err)
