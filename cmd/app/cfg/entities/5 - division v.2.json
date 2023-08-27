@@ -414,7 +414,7 @@
                     "status": "ENABLED",
                     "name": "Get 'ContactPositionId' from association 'Positions'",
                     "type": "Calculate",
-                    "action": "PRE_PUT",
+                    "action": "POST_MARSHAL",
                     "code": "ContactPositionId != nil ? ContactPositionId : (Positions?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "ContactPositionId",

@@ -267,7 +267,7 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, ent
 				errors.Append(requestID, err)
 			} else {
 				// Скопируем только те поля, которые нужные в ответе
-				if err = entity.CopyStruct(rowFrom, rowOut, options.Fields); err != nil {
+				if err = entity.CopyObjectStruct(rowFrom, rowOut, options.Fields); err != nil {
 					errors.Append(requestID, err)
 				}
 			}
@@ -326,7 +326,7 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, ent
 		//                        errors.Append(requestID, err)
 		//                    } else {
 		//                        // Скопируем только те поля, которые нужные в ответе
-		//                        if err = entity.CopyStruct(rowResult, rowOut, outFields); err != nil {
+		//                        if err = entity.CopyObjectStruct(rowResult, rowOut, outFields); err != nil {
 		//                            errors.Append(requestID, err)
 		//                        }
 		//                    }
@@ -397,7 +397,7 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, ent
 						return nil, err
 					} else {
 						// Скопируем только те поля, которые нужные в ответе
-						if err = entity.CopyStruct(rowFrom, rowInRestrict, options.Fields); err != nil {
+						if err = entity.CopyObjectStruct(rowFrom, rowInRestrict, options.Fields); err != nil {
 							return nil, err
 						}
 						return rowInRestrict, resultErr // возвращаем входной объект со встроенной ошибкой и обобщенную ошибку
@@ -480,7 +480,7 @@ func (s *Service) convertExternalSingle(ctx context.Context, requestID uint64, e
 
 		//if entityIn == entity {
 		//	// Скопируем только те поля, которые нужные в ответе
-		//	if err = entity.CopyStruct(rowFrom, rowOut, outFields); err != nil {
+		//	if err = entity.CopyObjectStruct(rowFrom, rowOut, outFields); err != nil {
 		//		return nil, err
 		//	}
 		//}

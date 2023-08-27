@@ -10,8 +10,8 @@ import (
 	_meta "github.com/romapres2010/meta_api/pkg/common/meta"
 )
 
-// processPostGet - рекурсивная пост обработка, включая валидацию и вычисление полей
-func (s *Service) processPostGet(requestID uint64, objectOut *_meta.Object, action _meta.ExprAction, mess *_mes.Messages, errors *_err.Errors) (err error) {
+// processPost - рекурсивная пост обработка, включая валидацию и вычисление полей
+func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action _meta.ExprAction, validate bool, calculate bool, filter bool, mess *_mes.Messages, errors *_err.Errors) (err error) {
 	if s != nil && objectOut != nil && objectOut.Entity != nil && objectOut.Options != nil {
 
 		tic := time.Now()
@@ -24,7 +24,7 @@ func (s *Service) processPostGet(requestID uint64, objectOut *_meta.Object, acti
 
 			for _, rowOut := range rowsOut.Objects {
 				localErrors := _err.Errors{}
-				if err = s.processPostGet(requestID, rowOut, action, mess, &localErrors); err != nil {
+				if err = s.processPost(requestID, rowOut, action, validate, calculate, filter, mess, &localErrors); err != nil {
 					errors.Append(requestID, err)
 				} else {
 					if !objectOut.Options.Global.EmbedError { // Не встраиваем ошибки в тело данных
@@ -36,7 +36,7 @@ func (s *Service) processPostGet(requestID uint64, objectOut *_meta.Object, acti
 			// Обработать ошибку - встраивать в slice некуда
 			if len(*errors) > 0 || mess.HasAnyError() {
 				_log.Debug("ERROR: requestID, entityName, duration, errors", requestID, objectOut.Entity.Name, time.Now().Sub(tic), errors)
-				return errors.Error(requestID, fmt.Sprintf("processPostGet '%s' - ERROR", objectOut.Entity.Name))
+				return errors.Error(requestID, fmt.Sprintf("processPost '%s' - ERROR", objectOut.Entity.Name))
 			} else {
 				_log.Debug("SUCCESS: requestID, entityName, duration", requestID, objectOut.Entity.Name, time.Now().Sub(tic))
 				return nil
@@ -47,21 +47,25 @@ func (s *Service) processPostGet(requestID uint64, objectOut *_meta.Object, acti
 			rowOut := objectOut // обработка одного объекта - struct
 
 			// Вычисляемые поля
-			if err = s.processFieldsExpressions(requestID, nil, rowOut, action, mess); err != nil {
-				errors.Append(requestID, err)
+			if calculate {
+				if err = s.processFieldsExpressions(requestID, nil, rowOut, action, mess); err != nil {
+					errors.Append(requestID, err)
+				}
 			}
 
 			// Валидация данных
-			if objectOut.Options.Global.Validate && s.validator != nil {
-				if err = s.validator.ValidateObject(requestID, rowOut, mess); err != nil {
-					errors.Append(requestID, err)
+			if validate {
+				if objectOut.Options.Global.Validate && s.validator != nil {
+					if err = s.validator.ValidateObject(requestID, rowOut, mess); err != nil {
+						errors.Append(requestID, err)
+					}
 				}
 			}
 
 			// Обработать Association
 			for _, associationRow := range rowOut.AssociationMap {
 				localErrors := _err.Errors{}
-				if err = s.processPostGet(requestID, associationRow, action, mess, &localErrors); err != nil {
+				if err = s.processPost(requestID, associationRow, action, validate, calculate, filter, mess, &localErrors); err != nil {
 					errors.Append(requestID, err)
 				} else {
 					if !objectOut.Options.Global.EmbedError { // Не встраиваем ошибки в тело данных
@@ -73,7 +77,7 @@ func (s *Service) processPostGet(requestID uint64, objectOut *_meta.Object, acti
 			// Обработать Composition
 			for composition, compositionRows := range rowOut.CompositionMap {
 				localErrors := _err.Errors{}
-				if err = s.processPostGet(requestID, compositionRows, action, mess, &localErrors); err != nil {
+				if err = s.processPost(requestID, compositionRows, action, validate, calculate, filter, mess, &localErrors); err != nil {
 					errors.Append(requestID, err)
 				} else {
 					if !objectOut.Options.Global.EmbedError { // Не встраиваем ошибки в тело данных
@@ -81,52 +85,54 @@ func (s *Service) processPostGet(requestID uint64, objectOut *_meta.Object, acti
 					}
 				}
 
-				// Выполним статическую фильтрацию, встроенную в Meta
-				if objectOut.Options.Global.StaticFiltering {
-					for _, expr := range composition.Exprs {
+				if filter {
+					// Выполним статическую фильтрацию, встроенную в Meta
+					if objectOut.Options.Global.StaticFiltering {
+						for _, expr := range composition.Exprs {
 
-						// Только выражения, которые применимы к типу запроса
-						if !expr.CheckAction(action) {
-							continue
-						}
+							// Только выражения, которые применимы к типу запроса
+							if !expr.CheckAction(action) {
+								continue
+							}
 
-						// Фильтрация Composition
-						//if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, rowOut, compositionRows, composition, mess); err != nil {
-						if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, rowOut, compositionRows, composition); err != nil {
-							errors.Append(requestID, err)
-						} else {
-							if compositionRowsOut != nil {
-								// Переопределим текущую Composition после фильтрации
-								rowOut.CompositionMap[composition] = compositionRowsOut
+							// Фильтрация Composition
+							//if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, rowOut, compositionRows, composition, mess); err != nil {
+							if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, rowOut, compositionRows, composition); err != nil {
+								errors.Append(requestID, err)
 							} else {
-								// Пустой набор после фильтрации - удаляем Composition
-								delete(rowOut.CompositionMap, composition)
+								if compositionRowsOut != nil {
+									// Переопределим текущую Composition после фильтрации
+									rowOut.CompositionMap[composition] = compositionRowsOut
+								} else {
+									// Пустой набор после фильтрации - удаляем Composition
+									delete(rowOut.CompositionMap, composition)
+								}
 							}
 						}
 					}
-				}
 
-				// Если в опциях есть динамическая фильтрация, то отработаем ее
-				if objectOut.Options.FilterPostRefExprs != nil {
+					// Если в опциях есть динамическая фильтрация, то отработаем ее
+					if objectOut.Options.FilterPostRefExprs != nil {
 
-					// Если определено выражение для расчета composition - выполним его
-					if expr, ok := objectOut.Options.FilterPostRefExprs[composition]; ok {
+						// Если определено выражение для расчета composition - выполним его
+						if expr, ok := objectOut.Options.FilterPostRefExprs[composition]; ok {
 
-						// Только выражения, которые применимы к типу запроса
-						if !expr.CheckAction(action) {
-							continue
-						}
+							// Только выражения, которые применимы к типу запроса
+							if !expr.CheckAction(action) {
+								continue
+							}
 
-						// Фильтрация Composition
-						if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, rowOut, compositionRows, composition); err != nil {
-							errors.Append(requestID, err)
-						} else {
-							if compositionRowsOut != nil {
-								// Переопределим текущую Composition после фильтрации
-								rowOut.CompositionMap[composition] = compositionRowsOut
+							// Фильтрация Composition
+							if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, rowOut, compositionRows, composition); err != nil {
+								errors.Append(requestID, err)
 							} else {
-								// Пустой набор после фильтрации - удаляем Composition
-								delete(rowOut.CompositionMap, composition)
+								if compositionRowsOut != nil {
+									// Переопределим текущую Composition после фильтрации
+									rowOut.CompositionMap[composition] = compositionRowsOut
+								} else {
+									// Пустой набор после фильтрации - удаляем Composition
+									delete(rowOut.CompositionMap, composition)
+								}
 							}
 						}
 					}
@@ -148,7 +154,7 @@ func (s *Service) processPostGet(requestID uint64, objectOut *_meta.Object, acti
 						return err
 					}
 				} else {
-					return errors.Error(requestID, fmt.Sprintf("processPostGet '%s' - ERROR", objectOut.Entity.Name))
+					return errors.Error(requestID, fmt.Sprintf("processPost '%s' - ERROR", objectOut.Entity.Name))
 				}
 			} else {
 				_log.Debug("SUCCESS: requestID, entityName, duration", requestID, objectOut.Entity.Name, time.Now().Sub(tic))

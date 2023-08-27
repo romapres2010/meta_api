@@ -28,30 +28,36 @@ func (s *Service) processPrePut(ctx context.Context, requestID uint64, row *_met
 			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if row.IsSlice {}", []interface{}{s, row}).PrintfError()
 		} else {
 
-			// Обработать FK M:1 - при отрицательном cascadeUp - обрабатываем все уровни без ограничений
-			if len(row.Entity.AssociationMap()) > 0 && (cascadeUp > 0 || cascadeUp < 0) {
-				//  уровень уменьшаем на 1, 0 - означает только себя
-				if err = s.processPrePutAssociation(ctx, requestID, row, action, cascadeUp-1, cascadeDown-1, validate, calculate, mess); err != nil {
-					//if err = s.processPrePutAssociation(ctx, requestID, row, action, cascadeUp-1, 0, validate, calculate, mess); err != nil {
-					errors.Append(requestID, err)
-				}
-			}
-
-			// Обработать FK 1:M - при отрицательном cascadeDown - обрабатываем все уровни без ограничений
-			if len(row.Entity.CompositionMap()) > 0 && (cascadeDown > 0 || cascadeDown < 0) {
-				//  уровень уменьшаем на 1, 0 - означает только себя
-				if err = s.processPrePutComposition(ctx, requestID, row, action, cascadeUp-1, cascadeDown-1, validate, calculate, mess); err != nil {
-					//if err = s.processPrePutComposition(ctx, requestID, row, action, 0, cascadeDown-1, validate, calculate, mess); err != nil {
-					errors.Append(requestID, err)
-				}
-			}
-
 			// Вычисляемые поля
 			if calculate {
 				if err = s.processFieldsExpressions(requestID, nil, row, action, mess); err != nil {
 					errors.Append(requestID, err)
 				}
 			}
+
+			// Обработать FK M:1 - при отрицательном cascadeUp - обрабатываем все уровни без ограничений
+			if len(row.Entity.AssociationMap()) > 0 && (cascadeUp > 0 || cascadeUp < 0) {
+				//  уровень уменьшаем на 1, 0 - означает только себя
+				if err = s.processPrePutAssociation(ctx, requestID, row, action, cascadeUp-1, cascadeDown-1, validate, calculate, mess); err != nil {
+					errors.Append(requestID, err)
+				}
+			}
+
+			// TODO - в композиции сохраняется копия на родителя без тегов - последующие вычисления не подхватываются с
+			// Обработать FK 1:M - при отрицательном cascadeDown - обрабатываем все уровни без ограничений
+			if len(row.Entity.CompositionMap()) > 0 && (cascadeDown > 0 || cascadeDown < 0) {
+				//  уровень уменьшаем на 1, 0 - означает только себя
+				if err = s.processPrePutComposition(ctx, requestID, row, action, cascadeUp-1, cascadeDown-1, validate, calculate, mess); err != nil {
+					errors.Append(requestID, err)
+				}
+			}
+
+			//// Вычисляемые поля
+			//if calculate {
+			//	if err = s.processFieldsExpressions(requestID, nil, row, action, mess); err != nil {
+			//		errors.Append(requestID, err)
+			//	}
+			//}
 
 			// Валидация данных
 			if validate && s.validator != nil {
@@ -78,6 +84,7 @@ func (s *Service) processPrePut(ctx context.Context, requestID uint64, row *_met
 			} else {
 				_log.Debug("SUCCESS: requestID, row.EntityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
 			}
+
 			return nil
 		}
 	}

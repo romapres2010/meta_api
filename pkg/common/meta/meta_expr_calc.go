@@ -62,7 +62,7 @@ func (ex *Expr) CalculateField(externalId uint64, row *Object) (output interface
 		}
 
 		// Установим поле по результатам расчета
-		if err = row.SetFieldValue(ex.field, reflect.ValueOf(output)); err != nil {
+		if err = row.SetFieldRV(ex.field, reflect.ValueOf(output)); err != nil {
 			return nil, err
 		}
 

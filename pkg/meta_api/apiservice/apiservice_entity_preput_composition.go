@@ -33,6 +33,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
 		reference := compositionField.Reference()
 		toEntity := reference.ToEntity()
 		toKey := reference.ToKey()
+		mess := &_mes.Messages{}
 		errors := _err.Errors{}
 
 		_log.Debug("Reference: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
@@ -83,34 +84,15 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
 				// TODO - на вход могут прийти структуры - сделать по аналогии с Association
 				// Скопируем только те поля, которые нужные в ответе
 				if err = toEntity.CopyMapToStruct(compositionSliceRowRV.Interface(), compositionRow, optionsRef.Fields); err != nil {
-
-					if row.Options.Global.EmbedError { // Если ошибки встраиваем
-
-						localErrors := _err.Errors{}
-						localErrors.Append(requestID, err)
-
-						// Встроить ошибки
-						if err = compositionRow.SetErrorValue(&localErrors); err != nil {
-							return nil, nil, err
-						}
-
-						// добавляем в slice структуру из указателя - ошибки встроены
-						compositionRowsRV.Set(reflect.Append(compositionRowsRV, compositionRow.RV))
-
-					} else {
-
-						// Не встраиваем ошибки - добавляем информацию для локализации и накапливаем ошибки
-						errLocal := _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("CopyMapToStruct error - Entity '%s', Keys[%s], Composition '%s'", row.Entity.Name, compositionRow.KeysValueString(), compositionField.Name))
-						errors.Append(requestID, errLocal)
-					}
+					errors.Append(requestID, err)
 
 				} else {
 
 					{ // Рекурсивная обработка каскадно
 						if err = s.processPrePut(ctx, requestID, compositionRow, action, cascadeUp, cascadeDown, validate, calculate); err != nil {
-							if !row.Options.Global.EmbedError {
-								errors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
-							}
+							//if !compositionRow.Options.Global.EmbedError {
+							errors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
+							//}
 						}
 					} // Рекурсивная обработка каскадно
 
@@ -120,6 +102,26 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
 					// Успешная обработка - вставляем в slice *struct{}
 					compositionRowsRV.Set(reflect.Append(compositionRowsRV, compositionRow.RV))
 				}
+
+				if len(errors) > 0 || mess.HasAnyError() {
+					_log.Debug("ERROR: requestID, row.EntityName, duration, errors", requestID, row.Entity.Name, time.Now().Sub(tic), errors)
+
+					if mess.HasAnyError() {
+						mesErrors := mess.GetMessages().Errors(row.Options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
+						errors.AppendErrors(requestID, mesErrors)
+					}
+
+					if row.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
+						if err = compositionRow.SetErrorValue(&errors); err != nil {
+							errors.Append(requestID, err)
+						}
+					} else {
+						continue
+					}
+				} else {
+					_log.Debug("SUCCESS: requestID, row.EntityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
+				}
+				continue
 			}
 
 			if compositionRows != nil {
@@ -161,6 +163,7 @@ func (s *Service) processPrePutComposition(ctx context.Context, requestID uint64
 		//_log.Info("START: requestID, entityName, PKValue()", requestID, row.Entity.Name, _meta.ArgsToString("','", row.PKValue()...))
 
 		tic := time.Now()
+		errors := _err.Errors{}
 
 		// На вход получаем только указатели на struct
 		if row.RV.Kind() != reflect.Ptr || reflect.Indirect(row.RV).Kind() != reflect.Struct {
@@ -210,7 +213,8 @@ func (s *Service) processPrePutComposition(ctx context.Context, requestID uint64
 			// Найдем строку через ссылочное поле compositionField
 			compositionRows, keyArgs, err := s.prePutComposition(ctx, requestID, row, compositionField, action, cascadeUp, cascadeDown, validate, calculate)
 			if err != nil {
-				return err
+				errors.Append(requestID, err)
+				//return err
 			}
 
 			if compositionRows != nil {
@@ -245,7 +249,7 @@ func (s *Service) processPrePutComposition(ctx context.Context, requestID uint64
 									} else {
 										// Скопируем только
 										_log.Debug("Deep CopyField Struct - rowAssociation: entityName", row.Entity.Name)
-										if err = row.Entity.CopyStruct(row, rowAssociation, row.Fields); err != nil {
+										if err = row.Entity.CopyObjectStruct(row, rowAssociation, row.Fields); err != nil {
 											return err
 										}
 									}
@@ -291,9 +295,16 @@ func (s *Service) processPrePutComposition(ctx context.Context, requestID uint64
 			}
 		}
 
-		_log.Debug("SUCCESS - Reference Composition: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
+		if len(errors) > 0 {
+			_log.Debug("ERROR - Reference Association: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
+			return errors.Error(requestID, fmt.Sprintf("Process PrePut Association error - Entity '%s'", row.Entity.Name))
+		} else {
+			_log.Debug("SUCCESS - Reference Association: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
+			return nil
+		}
 
-		return nil
+		//_log.Debug("SUCCESS - Reference Composition: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
+		//return nil
 	}
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && row != nil && row.Entity != nil {}", []interface{}{s, row}).PrintfError()
 }

@@ -33,6 +33,7 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *
 		reference := associationField.Reference()
 		toEntity := reference.ToEntity()
 		toKey := reference.ToKey()
+		mess := &_mes.Messages{}
 		errors := _err.Errors{}
 
 		_log.Debug("Reference: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
@@ -75,22 +76,7 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *
 
 				// Ожидаем получить на вход *map[string]interface{} - скопируем только те поля, которые нужные в ответе
 				if err = toEntity.CopyMapToStruct(reflect.Indirect(reflect.Indirect(associationFieldRV)).Interface(), associationRow, optionsRef.Fields); err != nil {
-					// Если ошибки встраиваем
-					if row.Options.Global.EmbedError && associationRow != nil {
-						localErrors := _err.Errors{}
-						localErrors.Append(requestID, err)
-
-						// Встроить ошибки
-						if err = associationRow.SetErrorValue(&localErrors); err != nil {
-							return nil, nil, err
-						}
-
-					} else {
-						// Ошибки не встраиваем
-						errors.Append(requestID, err) // накапливаем ошибки
-						//errLocal := _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("CopyMapToStruct error - Entity '%s', PK['%s'], Association '%s'", row.Entity.Name, _meta.ArgsToString("','", associationRow.PKValue()...), associationField.Name))
-						//return nil, nil, errLocal
-					}
+					errors.Append(requestID, err) // накапливаем ошибки
 				} else {
 					if associationRow != nil {
 						// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
@@ -102,21 +88,82 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *
 				}
 			}
 
+			{ // Извлечем PK, UK
+				var rowsByKey = make(map[*_meta.Key]*_meta.Object, len(associationRow.Entity.Keys)) // извлеченные строки по всем ключам, они могут не совпадать при ошибке в ключах
+
+				// Извлечем PK, UK
+				for _, key := range associationRow.Entity.Keys {
+					if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
+						// TODO - добавить параметр использования cache, без него объекты не будут совпадать
+						// TODO - ответ из функции происходит быстрее, чем реально помещается в cache - делать задержку или отказаться от проверки через cache
+						exists, rowByKey, assKeyArgs, err := s.getByKeyUnsafe(ctx, requestID, associationRow.Entity, associationRow.Options, associationRow, key)
+						if err != nil {
+							errors.Append(requestID, err)
+						} else {
+							if exists {
+								rowsByKey[key] = rowByKey
+							} else {
+								// TODO - добавить параметр для проверки association
+								if !_meta.ArgsAllEmpty(assKeyArgs) {
+									// данные не нашли - ошибка
+									mes := _mes.NewTypedMessage(requestID, _mes.MES_API_NO_DATA_FOUND_ON_KEY_ERROR, associationRow.Entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", assKeyArgs...))
+									mess.AddMessage(&mes)
+								}
+							}
+						}
+					}
+				}
+
+				// Проверим, совпадают ли объекты, извлеченные через PK, UK
+				if len(rowsByKey) > 0 {
+					var object *_meta.Object
+					var key *_meta.Key
+
+					for key, object = range rowsByKey {
+						for key2, object2 := range rowsByKey {
+							if key != key2 && object.OrgObject != object2.OrgObject { // Сравниваем оригинальные значения, полученные из cache
+								mes := _mes.NewTypedMessage(requestID, _mes.MES_API_MISMATCH_VALUE_ON_KEY_ERROR, associationRow.Entity.Name, object.KeyValueString(key), object2.KeyValueString(key2))
+								mess.AddMessage(&mes)
+								goto mismatchValueOnKeyError // Достаточно одной ошибки
+							}
+						}
+					}
+
+				mismatchValueOnKeyError:
+
+					if !mess.HasAnyError() {
+						associationRow = object // Еси объект существует только в одном экземпляре, то берем его
+					}
+				}
+
+			} // Извлечем PK, UK
+
 			{ // Рекурсивная обработка каскадно
 				if err = s.processPrePut(ctx, requestID, associationRow, action, cascadeUp, cascadeDown, validate, calculate); err != nil {
-					if !row.Options.Global.EmbedError {
-						errors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
-					}
+					errors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
 				}
 			} // Рекурсивная обработка каскадно
 
-			if len(errors) > 0 {
-				_log.Debug("ERROR: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
-				return nil, nil, errors.Error(requestID, fmt.Sprintf("Process PrePut Association error - Entity '%s', Association '%s'", row.Entity.Name, associationField.Name))
+			if len(errors) > 0 || mess.HasAnyError() {
+				_log.Debug("ERROR: requestID, row.EntityName, duration, errors", requestID, row.Entity.Name, time.Now().Sub(tic), errors)
+
+				if mess.HasAnyError() {
+					mesErrors := mess.GetMessages().Errors(row.Options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
+					errors.AppendErrors(requestID, mesErrors)
+				}
+
+				if row.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
+					if err = associationRow.SetErrorValue(&errors); err != nil {
+						errors.Append(requestID, err)
+					}
+				} else {
+					return nil, nil, errors.Error(requestID, fmt.Sprintf("Process PrePut Association error - Entity '%s', Association '%s'", row.Entity.Name, associationField.Name))
+				}
 			} else {
-				_log.Debug("SUCCESS: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
-				return associationRow, keyArgs, nil
+				_log.Debug("SUCCESS: requestID, row.EntityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
 			}
+
+			return associationRow, keyArgs, nil
 
 		} else {
 			// Данных нет, обрабатывать не чего
@@ -140,6 +187,7 @@ func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64
 		_log.Debug("START: requestID, entityName", requestID, row.Entity.Name)
 
 		tic := time.Now()
+		errors := _err.Errors{}
 
 		// На вход получаем только указатели на struct
 		if row.RV.Kind() != reflect.Ptr || reflect.Indirect(row.RV).Kind() != reflect.Struct {
@@ -190,7 +238,8 @@ func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64
 			// Сформируем строку через ссылочное поле associationField
 			associationRow, keyArgs, err := s.prePutAssociation(ctx, requestID, row, associationField, action, cascadeUp, cascadeDown, validate, calculate)
 			if err != nil {
-				return err
+				errors.Append(requestID, err)
+				//return err
 			}
 
 			if associationRow != nil {
@@ -226,9 +275,15 @@ func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64
 			}
 		}
 
-		_log.Debug("SUCCESS - Reference Association: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
+		if len(errors) > 0 {
+			_log.Debug("ERROR - Reference Association: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
+			return errors.Error(requestID, fmt.Sprintf("Process PrePut Association error - Entity '%s'", row.Entity.Name))
+		} else {
+			_log.Debug("SUCCESS - Reference Association: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
+			return nil
+		}
 
-		return nil
+		//return nil
 	}
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil && row.Entity != nil && row.Options != nil {}", []interface{}{s, row}).PrintfError()
 }

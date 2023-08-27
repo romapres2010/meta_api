@@ -220,13 +220,31 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 				errors.Append(requestID, err)
 			}
 
-			// В ходе предобработки нужно вычислить поля, перед их вставкой
-			if err = s.processPrePut(ctx, requestID, rowIn, _meta.EXPR_ACTION_PRE_PUT, -1, -1, rowIn.Options.Global.Validate, true); err != nil {
+			// В ходе предобработки нужно вычислить поля, перед их вставкой - валидацию не делать
+			if err = s.processPrePut(ctx, requestID, rowIn, _meta.EXPR_ACTION_PRE_MARSHAL, -1, -1, false, true); err != nil {
 				return nil, err
 			} else {
 				errors.Append(requestID, err)
 			}
 		} // Предобработка - каскадная обработка, вычисления, валидация
+
+		{ // Постобработка - каскадная обработка, вычисления, валидация
+			mess := _mes.Messages{}
+			localErrors := _err.Errors{}
+
+			if err = s.processPost(requestID, rowIn, _meta.EXPR_ACTION_POST_MARSHAL, true, true, false, &mess, &localErrors); err != nil {
+				return nil, err
+			} else {
+				//if !options.Global.EmbedError { // Не встраиваем ошибки в тело данных
+				errors.AppendErrors(requestID, localErrors)
+
+				if mess.HasAnyError() {
+					mesErrors := mess.GetMessages().Errors(options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
+					errors.AppendErrors(requestID, mesErrors)
+				}
+				//}
+			}
+		} // Постобработка - каскадная обработка, вычисления, валидация
 
 		{ // Проверка ключей PK, UK
 			mess := _mes.Messages{}
@@ -240,13 +258,14 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 					//	keyFieldsMap = key.FieldsMap()
 					//}
 					// TODO - ограничить считываемые поля только ключами
-					exists, _, keyArgs, err := s.getByKeyUnsafe(ctx, requestID, entity, options, rowIn, key)
+					exists, _, _, err := s.getByKeyUnsafe(ctx, requestID, entity, options, rowIn, key)
 					if err != nil {
 						errors.Append(requestID, err)
 					} else {
 						// Найден дубль по ключу
 						if exists {
-							mes := _mes.NewTypedMessage(requestID, _mes.MES_API_DUPLICATE_VALUE_ON_KEY_ERROR, entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", keyArgs...))
+							//mes := _mes.NewTypedMessage(requestID, _mes.MES_API_DUPLICATE_VALUE_ON_KEY_ERROR, entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", keyArgs...))
+							mes := _mes.NewTypedMessage(requestID, _mes.MES_API_DUPLICATE_VALUE_ON_KEY_ERROR, entity.Name, rowIn.KeyValueString(key))
 							mess.AddMessage(&mes)
 						}
 					}
@@ -287,7 +306,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 										errors.Append(requestID, err)
 									} else {
 										// Скопируем только те поля, которые нужные в ответе
-										if err = entity.CopyStruct(rowResult, rowOut, options.Fields); err != nil {
+										if err = entity.CopyObjectStruct(rowResult, rowOut, options.Fields); err != nil {
 											errors.Append(requestID, err)
 										}
 									}
@@ -366,7 +385,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 						return nil, err
 					} else {
 						// Скопируем только те поля, которые нужные в ответе
-						if err = entity.CopyStruct(rowIn, rowInRestrict, options.Fields); err != nil {
+						if err = entity.CopyObjectStruct(rowIn, rowInRestrict, options.Fields); err != nil {
 							return nil, err
 						}
 						return rowInRestrict, resultErr // возвращаем входной объект со встроенной ошибкой и обобщенную ошибку

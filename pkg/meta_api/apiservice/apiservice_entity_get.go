@@ -127,7 +127,7 @@ func (s *Service) Get(ctx context.Context, requestID uint64, entity *_meta.Entit
 					mess := _mes.Messages{}
 					localErrors := _err.Errors{}
 
-					if err = s.processPostGet(requestID, rowOut, _meta.EXPR_ACTION_POST_GET, &mess, &localErrors); err != nil {
+					if err = s.processPost(requestID, rowOut, _meta.EXPR_ACTION_POST_GET, true, true, true, &mess, &localErrors); err != nil {
 						return false, nil, err
 					} else {
 						if !options.Global.EmbedError { // Не встраиваем ошибки в тело данных
@@ -200,7 +200,7 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, entity *_meta
 						} else {
 							// Скопируем только те поля, которые нужные в ответе
 							_log.Debug("Deep CopyField Struct: entityName", entity.Name)
-							if err = entity.CopyStruct(rowResult, rowOut, options.Fields); err != nil {
+							if err = entity.CopyObjectStruct(rowResult, rowOut, options.Fields); err != nil {
 								errors.Append(requestID, err)
 							}
 						}
@@ -360,7 +360,7 @@ func (s *Service) getCache(ctx context.Context, requestID uint64, entity *_meta.
 
 		// Ищем в cache - там содержится полный набор полей
 		if cacheHit, rowOut, err = s.cacheGetRowUnsafeByKey(entity, key, options.Global.KeepLock, keyArgs...); cacheHit {
-			//_log.Info("START - found in cache: requestID, entityName, keyName, keyArgs, object.PtrValue", requestID, entity.Name, key.Name, keyArgs, &rowOut.PtrValue)
+			//_log.Info("START - found in cache: requestID, entityName, keyName, keyArgs, object.Value", requestID, entity.Name, key.Name, keyArgs, &rowOut.Value)
 			return true, rowOut, nil
 			//} else {
 			//	_log.Info("START - NOT FOUND in cache: requestID, entityName, keyName, keyArgs", requestID, entity.Name, key.Name, keyArgs)
@@ -379,11 +379,12 @@ func (s *Service) getCache(ctx context.Context, requestID uint64, entity *_meta.
 			//// Заблокируем объект - теперь его можно использовать на чтение
 			//rowOut.RLock()
 
+			// TODO - ответ из функции происходит быстрее, чем реально помещается в cache
 			if err = s.cacheSetRowUnsafe(nil, rowOut); err != nil { // кэшируем все кличи
 				//rowOut.RUnlock()
 				return false, nil, err
 				//} else {
-				//	_log.Info("START - ADD to cache: requestID, entityName, keyName, keyArgs, object.PtrValue", requestID, entity.Name, key.Name, keyArgs, &rowOut.PtrValue)
+				//	_log.Info("START - ADD to cache: requestID, entityName, keyName, keyArgs, object.PtrValue", requestID, entity.Name, key.Name, keyArgs, &rowOut.Value)
 			}
 
 			//// Не держать блокировку текущего объекта

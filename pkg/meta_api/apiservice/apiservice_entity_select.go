@@ -120,7 +120,7 @@ func (s *Service) Select(ctx context.Context, requestID uint64, entity *_meta.En
 					mess := _mes.Messages{}
 					localErrors := _err.Errors{}
 
-					if err = s.processPostGet(requestID, rowsOut, _meta.EXPR_ACTION_POST_GET, &mess, &localErrors); err != nil {
+					if err = s.processPost(requestID, rowsOut, _meta.EXPR_ACTION_POST_GET, true, true, true, &mess, &localErrors); err != nil {
 						return false, nil, err
 					} else {
 						if !processOptions.Global.EmbedError { // Не встраиваем ошибки в тело данных
@@ -210,7 +210,7 @@ func (s *Service) selectUnsafe(ctx context.Context, requestID uint64, entity *_m
 			//			} else {
 			//				// Скопируем только те поля, которые нужные в ответе
 			//				_log.Debug("Deep CopyField Struct Slice: entityName", entity.Name)
-			//				if err = entity.CopySlice(rowsResult, rowsOut, outFields); err != nil {
+			//				if err = entity.CopyObjectSlice(rowsResult, rowsOut, outFields); err != nil {
 			//					errors.Append(requestID, err)
 			//				}
 			//			}

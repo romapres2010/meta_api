@@ -30,6 +30,7 @@ type Object struct {
 	Objects        Objects            // для slice содержит массив объектов
 	AssociationMap ObjectReferenceMap // ассоциации, повешенные на поля
 	CompositionMap ObjectReferenceMap // композиции, повешенные на поля
+	OrgObject      *Object            // указатель на struct или slice с данными, на основании которого построен данный объект
 
 	cacheInvalid bool         // один объект может кешироваться с разными ключами - признак используется для инвалидации значения в кэше
 	mx           sync.RWMutex // блокировка объекта - используется для целостности по чтению из кэша и для инвалидации данных
@@ -48,6 +49,8 @@ func newObject(entity *Entity, fields FieldsMap, value interface{}, reflectValue
 		cacheInvalid: false,
 		IsSlice:      isSlice,
 	}
+
+	o.OrgObject = o
 
 	return o
 }
@@ -68,6 +71,8 @@ func (o *Object) NewFromRV(rv reflect.Value, isSlice bool) *Object {
 			IsSlice:      isSlice,
 			Options:      o.Options,
 		}
+
+		o.OrgObject = o
 
 		return out
 	}
@@ -95,13 +100,29 @@ func (o *Object) PKValue() []interface{} {
 
 func (o *Object) KeyValue(key *Key) []interface{} {
 	if o != nil && o.Entity != nil && key != nil {
-		values, err := o.Entity.KeyFieldsValue(key, o)
+		values, err := o.KeyFieldsValue(key)
 		if err != nil {
 			return nil
 		}
 		return values
 	}
 	return nil
+}
+
+func (o *Object) KeyValueString(key *Key) string {
+	if o != nil && o.Entity != nil && key != nil {
+
+		if key != nil && (key.Type == KEY_TYPE_PK || key.Type == KEY_TYPE_UK) {
+			values, err := o.KeyFieldsValue(key)
+			if err != nil {
+				return ""
+			}
+
+			return key.Name + "[" + key.fieldsString + "] ('" + ArgsToString("','", values...) + "')"
+		}
+
+	}
+	return ""
 }
 
 func (o *Object) KeysValueString() string {
@@ -111,12 +132,7 @@ func (o *Object) KeysValueString() string {
 
 		for _, key := range o.Entity.Keys {
 			if key != nil && (key.Type == KEY_TYPE_PK || key.Type == KEY_TYPE_UK) {
-				values, err := o.Entity.KeyFieldsValue(key, o)
-				if err != nil {
-					return ""
-				}
-
-				keyValues := key.Name + "('" + ArgsToString("','", values...) + "')"
+				keyValues := o.KeyValueString(key)
 				keysValues = append(keysValues, keyValues)
 			}
 		}
@@ -159,9 +175,9 @@ func (o *Object) SetXmlNameValue(xmlName xml.Name) (err error) {
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
 }
 
-func (o *Object) SetFieldValue(field *Field, val reflect.Value) (err error) {
+func (o *Object) SetFieldRV(field *Field, val reflect.Value) (err error) {
 	if o != nil && o.Entity != nil {
-		return o.Entity.SetFieldValue(field, o, val)
+		return o.Entity.SetFieldRV(field, o, val)
 	}
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
 }
@@ -171,6 +187,30 @@ func (o *Object) KeyFieldsValue(key *Key) (values []interface{}, err error) {
 		return o.Entity.KeyFieldsValue(key, o)
 	}
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
+}
+
+func (o *Object) KeyFieldsRV(key *Key) (values []reflect.Value, err error) {
+	if o != nil && o.Entity != nil {
+		return o.Entity.KeyFieldsRV(key, o)
+	}
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
+}
+
+func (o *Object) SetKeyFieldsRV(key *Key, values []reflect.Value) (err error) {
+	if o != nil && o.Entity != nil && key != nil {
+
+		if len(values) != len(key.fields) {
+			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if len(values) != len(key.fields) {}").PrintfError()
+		}
+
+		for i, field := range key.fields {
+			if err = o.SetFieldRV(field, values[i]); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil && key != nil {}", []interface{}{o}).PrintfError()
 }
 
 func (o *Object) ReferenceFieldsValue(reference *Reference) (values []interface{}, err error) {

@@ -206,7 +206,7 @@
                     "status": "ENABLED",
                     "name": "Get 'WorkCalendarId' from association 'WorkCalendar'",
                     "type": "Calculate",
-                    "action": "PRE_PUT",
+                    "action": "POST_MARSHAL",
                     "code": "WorkCalendarId != nil ? WorkCalendarId : (WorkCalendar?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "WorkCalendarId",

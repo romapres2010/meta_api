@@ -118,7 +118,20 @@
                 "xml": "parent_id",
                 "xls": "Id родительского объекта",
                 "sql": ",type:uuid"
-            }
+            },
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'ParentId' from association 'Parent'",
+                    "type": "Calculate",
+                    "action": "POST_MARSHAL",
+                    "code": "ParentId != nil ? ParentId : (Parent?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "ParentId",
+                        "Parent"
+                    ]
+                }
+            ]
         },
         {
             "status": "ENABLED",
@@ -173,7 +186,7 @@
                     "status": "ENABLED",
                     "name": "FullCode calculation",
                     "type": "Calculate",
-                    "action": "PUT",
+                    "action": "POST_MARSHAL",
                     "code": "FullCode.Valid ? FullCode : ((Parent?.FullCode.Valid ?? false) ? StringFrom((Parent?.FullCode.String) + '.' + (Code)) : StringFrom(Code))",
                     "fields": [
                         "Code",
