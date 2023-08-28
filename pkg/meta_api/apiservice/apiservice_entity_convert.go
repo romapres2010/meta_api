@@ -246,8 +246,8 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, ent
 			}
 
 			// В ходе предобработки нужно вычислить поля, перед их вставкой
-			//if err = s.processPrePut(ctx, requestID, nil, rowFrom, _meta.EXPR_ACTION_PRE_PUT, -1, -1, rowFrom.Options.Global.Validate, true, &mess, &localErrors); err != nil {
-			if err = s.processPrePut(ctx, requestID, rowFrom, _meta.EXPR_ACTION_PRE_PUT, -1, -1, rowFrom.Options.Global.Validate, true, false, false); err != nil {
+			//if err = s.processMarshal(ctx, requestID, nil, rowFrom, _meta.EXPR_ACTION_PRE_PUT, -1, -1, rowFrom.Options.Global.Validate, true, &mess, &localErrors); err != nil {
+			if err = s.processMarshal(ctx, requestID, rowFrom, _meta.EXPR_ACTION_PRE_PUT, -1, -1, rowFrom.Options.Global.Validate, true, false, false); err != nil {
 				return nil, err
 			} else {
 				errors.Append(requestID, err)

@@ -13,7 +13,7 @@ import (
 	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
-func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *_meta.Object, compositionField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (compositionRows *_meta.Object, keyArgs []interface{}, err error) {
+func (s *Service) marshalComposition(ctx context.Context, requestID uint64, row *_meta.Object, compositionField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (compositionRows *_meta.Object, keyArgs []interface{}, err error) {
 	if s != nil && row != nil && row.Entity != nil && compositionField != nil && row.Options != nil {
 
 		// Функция восстановления после паники в reflect
@@ -22,7 +22,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
 			if r != nil {
 				compositionRows = nil
 				keyArgs = nil
-				err = _recover.GetRecoverError(r, requestID, "prePutComposition", row.Entity.Name)
+				err = _recover.GetRecoverError(r, requestID, "marshalComposition", row.Entity.Name)
 			}
 		}()
 
@@ -89,7 +89,7 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
 				} else {
 
 					{ // Рекурсивная обработка каскадно
-						if err = s.processPrePut(ctx, requestID, compositionRow, action, cascadeUp, cascadeDown, validate, calculate, true, false); err != nil {
+						if err = s.processMarshal(ctx, requestID, compositionRow, action, cascadeUp, cascadeDown, validate, calculate, true, false); err != nil {
 							errors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
 						}
 					} // Рекурсивная обработка каскадно
@@ -146,14 +146,14 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
 	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil && row.Entity != nil && compositionField != nil && row.Options != nil {}", []interface{}{s, row, compositionField}).PrintfError()
 }
 
-func (s *Service) processPrePutComposition(ctx context.Context, requestID uint64, row *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, mess *_mes.Messages) (err error) {
+func (s *Service) processMarshalComposition(ctx context.Context, requestID uint64, row *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, mess *_mes.Messages) (err error) {
 	if s != nil && s.storageMap != nil && row != nil && row.Entity != nil {
 
 		// Функция восстановления после паники в reflect
 		defer func() {
 			r := recover()
 			if r != nil {
-				err = _recover.GetRecoverError(r, requestID, "processPrePutComposition", row.Entity.Name)
+				err = _recover.GetRecoverError(r, requestID, "processMarshalComposition", row.Entity.Name)
 			}
 		}()
 
@@ -209,7 +209,7 @@ func (s *Service) processPrePutComposition(ctx context.Context, requestID uint64
 			}
 
 			// Найдем строку через ссылочное поле compositionField
-			compositionRows, keyArgs, err := s.prePutComposition(ctx, requestID, row, compositionField, action, cascadeUp, cascadeDown, validate, calculate)
+			compositionRows, keyArgs, err := s.marshalComposition(ctx, requestID, row, compositionField, action, cascadeUp, cascadeDown, validate, calculate)
 			if err != nil {
 				errors.Append(requestID, err)
 				//return err

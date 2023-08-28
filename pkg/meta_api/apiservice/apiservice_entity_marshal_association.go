@@ -13,7 +13,7 @@ import (
 	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
-func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *_meta.Object, associationField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (associationRow *_meta.Object, keyArgs []interface{}, err error) {
+func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, row *_meta.Object, associationField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (associationRow *_meta.Object, keyArgs []interface{}, err error) {
 	if s != nil && row != nil && row.Entity != nil && associationField != nil && row.Options != nil {
 
 		// Функция восстановления после паники в reflect
@@ -22,7 +22,7 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *
 			if r != nil {
 				associationRow = nil
 				keyArgs = nil
-				err = _recover.GetRecoverError(r, requestID, "prePutAssociation", row.Entity.Name)
+				err = _recover.GetRecoverError(r, requestID, "marshalAssociation", row.Entity.Name)
 			}
 		}()
 
@@ -139,7 +139,7 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *
 			//} // Извлечем PK, UK
 
 			{ // Рекурсивная обработка каскадно
-				if err = s.processPrePut(ctx, requestID, associationRow, action, cascadeUp, cascadeDown, validate, calculate, false, true); err != nil {
+				if err = s.processMarshal(ctx, requestID, associationRow, action, cascadeUp, cascadeDown, validate, calculate, false, true); err != nil {
 					errors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
 				}
 			} // Рекурсивная обработка каскадно
@@ -173,14 +173,14 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *
 	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil && row.Entity != nil  && associationField != nil && row.Options != nil {}", []interface{}{s, row, associationField}).PrintfError()
 }
 
-func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64, row *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, mess *_mes.Messages) (err error) {
+func (s *Service) processMarshalAssociation(ctx context.Context, requestID uint64, row *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, mess *_mes.Messages) (err error) {
 	if s != nil && row != nil && row.Entity != nil && row.Options != nil {
 
 		// Функция восстановления после паники в reflect
 		defer func() {
 			r := recover()
 			if r != nil {
-				err = _recover.GetRecoverError(r, requestID, "processPrePutAssociation", row.Entity.Name)
+				err = _recover.GetRecoverError(r, requestID, "processMarshalAssociation", row.Entity.Name)
 			}
 		}()
 
@@ -236,7 +236,7 @@ func (s *Service) processPrePutAssociation(ctx context.Context, requestID uint64
 			}
 
 			// Сформируем строку через ссылочное поле associationField
-			associationRow, keyArgs, err := s.prePutAssociation(ctx, requestID, row, associationField, action, cascadeUp, cascadeDown, validate, calculate)
+			associationRow, keyArgs, err := s.marshalAssociation(ctx, requestID, row, associationField, action, cascadeUp, cascadeDown, validate, calculate)
 			if err != nil {
 				errors.Append(requestID, err)
 				//return err

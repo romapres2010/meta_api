@@ -11,8 +11,8 @@ import (
 	_meta "github.com/romapres2010/meta_api/pkg/common/meta"
 )
 
-// processPrePut - перед выполнение Put, после разбора marshaling
-func (s *Service) processPrePut(ctx context.Context, requestID uint64, row *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, checkExists bool, checkNotExists bool) (err error) {
+// processMarshal - в ходе разбора сообщения marshaling
+func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, checkExists bool, checkNotExists bool) (err error) {
 
 	if s != nil && row != nil && row.Entity != nil && row.Options != nil {
 
@@ -64,7 +64,7 @@ func (s *Service) processPrePut(ctx context.Context, requestID uint64, row *_met
 			// Обработать FK M:1 - при отрицательном cascadeUp - обрабатываем все уровни без ограничений
 			if len(row.Entity.AssociationMap()) > 0 && (cascadeUp > 0 || cascadeUp < 0) {
 				//  уровень уменьшаем на 1, 0 - означает только себя
-				if err = s.processPrePutAssociation(ctx, requestID, row, action, cascadeUp-1, cascadeDown-1, validate, calculate, mess); err != nil {
+				if err = s.processMarshalAssociation(ctx, requestID, row, action, cascadeUp-1, cascadeDown-1, validate, calculate, mess); err != nil {
 					errors.Append(requestID, err)
 				}
 			}
@@ -73,7 +73,7 @@ func (s *Service) processPrePut(ctx context.Context, requestID uint64, row *_met
 			// Обработать FK 1:M - при отрицательном cascadeDown - обрабатываем все уровни без ограничений
 			if len(row.Entity.CompositionMap()) > 0 && (cascadeDown > 0 || cascadeDown < 0) {
 				//  уровень уменьшаем на 1, 0 - означает только себя
-				if err = s.processPrePutComposition(ctx, requestID, row, action, cascadeUp-1, cascadeDown-1, validate, calculate, mess); err != nil {
+				if err = s.processMarshalComposition(ctx, requestID, row, action, cascadeUp-1, cascadeDown-1, validate, calculate, mess); err != nil {
 					errors.Append(requestID, err)
 				}
 			}
