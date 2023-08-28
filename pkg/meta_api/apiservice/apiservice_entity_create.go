@@ -221,7 +221,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 			}
 
 			// В ходе предобработки нужно вычислить поля, перед их вставкой - валидацию не делать
-			if err = s.processPrePut(ctx, requestID, rowIn, _meta.EXPR_ACTION_PRE_MARSHAL, -1, -1, false, true); err != nil {
+			if err = s.processPrePut(ctx, requestID, rowIn, _meta.EXPR_ACTION_PRE_MARSHAL, -1, -1, false, true, true, false); err != nil {
 				return nil, err
 			} else {
 				errors.Append(requestID, err)
@@ -246,38 +246,38 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 			}
 		} // Постобработка - каскадная обработка, вычисления, валидация
 
-		{ // Проверка ключей PK, UK
-			mess := _mes.Messages{}
-
-			for _, key := range entity.Keys {
-				if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
-					//var keyFieldsMap _meta.FieldsMap
-					//if rowIn.Options.UseCache {
-					//	keyFieldsMap = nil // ограничение состава полей key.FieldsMap() приводит к копированию - снижает производительность
-					//} else {
-					//	keyFieldsMap = key.FieldsMap()
-					//}
-					// TODO - ограничить считываемые поля только ключами
-					exists, _, _, err := s.getByKeyUnsafe(ctx, requestID, entity, options, rowIn, key)
-					if err != nil {
-						errors.Append(requestID, err)
-					} else {
-						// Найден дубль по ключу
-						if exists {
-							//mes := _mes.NewTypedMessage(requestID, _mes.MES_API_DUPLICATE_VALUE_ON_KEY_ERROR, entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", keyArgs...))
-							mes := _mes.NewTypedMessage(requestID, _mes.MES_API_DUPLICATE_VALUE_ON_KEY_ERROR, entity.Name, rowIn.KeyValueString(key))
-							mess.AddMessage(&mes)
-						}
-					}
-				}
-			}
-
-			// Все ошибки накапливаем общем массиве
-			if mess.HasAnyError() {
-				localErrors := mess.GetMessages().Errors(options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
-				errors.AppendErrors(requestID, localErrors)
-			}
-		} // Проверка ключей PK, UK
+		//{ // Проверка ключей PK, UK
+		//	mess := _mes.Messages{}
+		//
+		//	for _, key := range entity.Keys {
+		//		if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
+		//			//var keyFieldsMap _meta.FieldsMap
+		//			//if rowIn.Options.UseCache {
+		//			//	keyFieldsMap = nil // ограничение состава полей key.FieldsMap() приводит к копированию - снижает производительность
+		//			//} else {
+		//			//	keyFieldsMap = key.FieldsMap()
+		//			//}
+		//			// TODO - ограничить считываемые поля только ключами
+		//			exists, _, _, err := s.getByKeyUnsafe(ctx, requestID, entity, options, rowIn, key)
+		//			if err != nil {
+		//				errors.Append(requestID, err)
+		//			} else {
+		//				// Найден дубль по ключу
+		//				if exists {
+		//					//mes := _mes.NewTypedMessage(requestID, _mes.MES_API_DUPLICATE_VALUE_ON_KEY_ERROR, entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", keyArgs...))
+		//					mes := _mes.NewTypedMessage(requestID, _mes.MES_API_DUPLICATE_VALUE_ON_KEY_ERROR, entity.Name, rowIn.KeyValueString(key))
+		//					mess.AddMessage(&mes)
+		//				}
+		//			}
+		//		}
+		//	}
+		//
+		//	// Все ошибки накапливаем общем массиве
+		//	if mess.HasAnyError() {
+		//		localErrors := mess.GetMessages().Errors(options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
+		//		errors.AppendErrors(requestID, localErrors)
+		//	}
+		//} // Проверка ключей PK, UK
 
 		// Если требуется сохранение
 		if rowIn.Options.Global.Persist {

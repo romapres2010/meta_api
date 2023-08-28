@@ -88,58 +88,58 @@ func (s *Service) prePutAssociation(ctx context.Context, requestID uint64, row *
 				}
 			}
 
-			{ // Извлечем PK, UK
-				var rowsByKey = make(map[*_meta.Key]*_meta.Object, len(associationRow.Entity.Keys)) // извлеченные строки по всем ключам, они могут не совпадать при ошибке в ключах
-
-				// Извлечем PK, UK
-				for _, key := range associationRow.Entity.Keys {
-					if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
-						// TODO - добавить параметр использования cache, без него объекты не будут совпадать
-						// TODO - ответ из функции происходит быстрее, чем реально помещается в cache - делать задержку или отказаться от проверки через cache
-						exists, rowByKey, assKeyArgs, err := s.getByKeyUnsafe(ctx, requestID, associationRow.Entity, associationRow.Options, associationRow, key)
-						if err != nil {
-							errors.Append(requestID, err)
-						} else {
-							if exists {
-								rowsByKey[key] = rowByKey
-							} else {
-								// TODO - добавить параметр для проверки association
-								if !_meta.ArgsAllEmpty(assKeyArgs) {
-									// данные не нашли - ошибка
-									mes := _mes.NewTypedMessage(requestID, _mes.MES_API_NO_DATA_FOUND_ON_KEY_ERROR, associationRow.Entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", assKeyArgs...))
-									mess.AddMessage(&mes)
-								}
-							}
-						}
-					}
-				}
-
-				// Проверим, совпадают ли объекты, извлеченные через PK, UK
-				if len(rowsByKey) > 0 {
-					var object *_meta.Object
-					var key *_meta.Key
-
-					for key, object = range rowsByKey {
-						for key2, object2 := range rowsByKey {
-							if key != key2 && object.OrgObject != object2.OrgObject { // Сравниваем оригинальные значения, полученные из cache
-								mes := _mes.NewTypedMessage(requestID, _mes.MES_API_MISMATCH_VALUE_ON_KEY_ERROR, associationRow.Entity.Name, object.KeyValueString(key), object2.KeyValueString(key2))
-								mess.AddMessage(&mes)
-								goto mismatchValueOnKeyError // Достаточно одной ошибки
-							}
-						}
-					}
-
-				mismatchValueOnKeyError:
-
-					if !mess.HasAnyError() {
-						associationRow = object // Еси объект существует только в одном экземпляре, то берем его
-					}
-				}
-
-			} // Извлечем PK, UK
+			//{ // Извлечем PK, UK
+			//	var rowsByKey = make(map[*_meta.Key]*_meta.Object, len(associationRow.Entity.Keys)) // извлеченные строки по всем ключам, они могут не совпадать при ошибке в ключах
+			//
+			//	// Извлечем PK, UK
+			//	for _, key := range associationRow.Entity.Keys {
+			//		if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
+			//			// TODO - добавить параметр использования cache, без него объекты не будут совпадать
+			//			// TODO - ответ из функции происходит быстрее, чем реально помещается в cache - делать задержку или отказаться от проверки через cache
+			//			exists, rowByKey, assKeyArgs, err := s.getByKeyUnsafe(ctx, requestID, associationRow.Entity, associationRow.Options, associationRow, key)
+			//			if err != nil {
+			//				errors.Append(requestID, err)
+			//			} else {
+			//				if exists {
+			//					rowsByKey[key] = rowByKey
+			//				} else {
+			//					// TODO - добавить параметр для проверки association
+			//					if !_meta.ArgsAllEmpty(assKeyArgs) {
+			//						// данные не нашли - ошибка
+			//						mes := _mes.NewTypedMessage(requestID, _mes.MES_API_NO_DATA_FOUND_ON_KEY_ERROR, associationRow.Entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", assKeyArgs...))
+			//						mess.AddMessage(&mes)
+			//					}
+			//				}
+			//			}
+			//		}
+			//	}
+			//
+			//	// Проверим, совпадают ли объекты, извлеченные через PK, UK
+			//	if len(rowsByKey) > 0 {
+			//		var object *_meta.Object
+			//		var key *_meta.Key
+			//
+			//		for key, object = range rowsByKey {
+			//			for key2, object2 := range rowsByKey {
+			//				if key != key2 && object.OrgObject != object2.OrgObject { // Сравниваем оригинальные значения, полученные из cache
+			//					mes := _mes.NewTypedMessage(requestID, _mes.MES_API_MISMATCH_VALUE_ON_KEY_ERROR, associationRow.Entity.Name, object.KeyValueString(key), object2.KeyValueString(key2))
+			//					mess.AddMessage(&mes)
+			//					goto mismatchValueOnKeyError // Достаточно одной ошибки
+			//				}
+			//			}
+			//		}
+			//
+			//	mismatchValueOnKeyError:
+			//
+			//		if !mess.HasAnyError() {
+			//			associationRow = object // Еси объект существует только в одном экземпляре, то берем его
+			//		}
+			//	}
+			//
+			//} // Извлечем PK, UK
 
 			{ // Рекурсивная обработка каскадно
-				if err = s.processPrePut(ctx, requestID, associationRow, action, cascadeUp, cascadeDown, validate, calculate); err != nil {
+				if err = s.processPrePut(ctx, requestID, associationRow, action, cascadeUp, cascadeDown, validate, calculate, false, true); err != nil {
 					errors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
 				}
 			} // Рекурсивная обработка каскадно

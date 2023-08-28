@@ -89,10 +89,8 @@ func (s *Service) prePutComposition(ctx context.Context, requestID uint64, row *
 				} else {
 
 					{ // Рекурсивная обработка каскадно
-						if err = s.processPrePut(ctx, requestID, compositionRow, action, cascadeUp, cascadeDown, validate, calculate); err != nil {
-							//if !compositionRow.Options.Global.EmbedError {
+						if err = s.processPrePut(ctx, requestID, compositionRow, action, cascadeUp, cascadeDown, validate, calculate, true, false); err != nil {
 							errors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
-							//}
 						}
 					} // Рекурсивная обработка каскадно
 

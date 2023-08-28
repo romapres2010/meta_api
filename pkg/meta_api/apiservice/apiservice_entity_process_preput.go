@@ -12,7 +12,7 @@ import (
 )
 
 // processPrePut - перед выполнение Put, после разбора marshaling
-func (s *Service) processPrePut(ctx context.Context, requestID uint64, row *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (err error) {
+func (s *Service) processPrePut(ctx context.Context, requestID uint64, row *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, checkExists bool, checkNotExists bool) (err error) {
 
 	if s != nil && row != nil && row.Entity != nil && row.Options != nil {
 
@@ -27,6 +27,32 @@ func (s *Service) processPrePut(ctx context.Context, requestID uint64, row *_met
 		if row.IsSlice {
 			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if row.IsSlice {}", []interface{}{s, row}).PrintfError()
 		} else {
+
+			// TODO - перенести в processPost
+			{ // Проверка ключей PK, UK
+				if checkNotExists {
+					for _, key := range row.Entity.Keys {
+						if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
+							exists, rowUK, keyArgs, err := s.getByKeyUnsafe(ctx, requestID, row.Entity, row.Options, row, key)
+							if err != nil {
+								errors.Append(requestID, err)
+							} else {
+								if exists {
+									row.SetFromRV(rowUK.RV) // возьмем найденную строку
+									break
+								} else {
+									// Данных не найдено
+									if !_meta.ArgsAllEmpty(keyArgs) {
+										mes := _mes.NewTypedMessage(requestID, _mes.MES_API_NO_DATA_FOUND_ON_KEY_ERROR, row.Entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", keyArgs...))
+										mess.AddMessage(&mes)
+									}
+								}
+							}
+						}
+					}
+				}
+			} // Проверка ключей PK, UK
+			// TODO - перенести в processPost
 
 			// Вычисляемые поля
 			if calculate {
@@ -65,6 +91,29 @@ func (s *Service) processPrePut(ctx context.Context, requestID uint64, row *_met
 					errors.Append(requestID, err)
 				}
 			}
+
+			// TODO - перенести в processPost
+			{ // Проверка ключей PK, UK
+				if checkExists {
+					for _, key := range row.Entity.Keys {
+						if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
+							exists, _, _, err := s.getByKeyUnsafe(ctx, requestID, row.Entity, row.Options, row, key)
+							if err != nil {
+								errors.Append(requestID, err)
+							} else {
+								if exists {
+									// Найден дубль по ключу
+									if checkExists {
+										mes := _mes.NewTypedMessage(requestID, _mes.MES_API_DUPLICATE_VALUE_ON_KEY_ERROR, row.Entity.Name, row.KeyValueString(key))
+										mess.AddMessage(&mes)
+									}
+								}
+							}
+						}
+					}
+				}
+			} // Проверка ключей PK, UK
+			// TODO - перенести в processPost
 
 			if len(errors) > 0 || mess.HasAnyError() {
 				_log.Debug("ERROR: requestID, row.EntityName, duration, errors", requestID, row.Entity.Name, time.Now().Sub(tic), errors)
