@@ -96,7 +96,7 @@ func (s *Service) GetMarshal(ctx context.Context, entityName string, inFormat st
 
 // Get извлечь данные в struct - только запрошенные поля
 func (s *Service) Get(ctx context.Context, requestID uint64, entity *_meta.Entity, options *_meta.Options, cascadeUp int, cascadeDown int, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowOut *_meta.Object, err error) {
-	if s != nil && s.storageMap != nil && entity != nil && options != nil {
+	if s != nil && s.storageMap != nil && entity != nil && options != nil && key != nil {
 
 		tic := time.Now()
 		errors := _err.Errors{}
@@ -118,26 +118,29 @@ func (s *Service) Get(ctx context.Context, requestID uint64, entity *_meta.Entit
 		// Найти в cache или считать из внешнего сервиса
 		exists, rowOut, err = s.getUnsafe(ctx, requestID, entity, options, cascadeUp, cascadeDown, key, keyArgs...)
 		if err != nil {
-			return false, nil, err
+			errors.Append(requestID, err)
+			//return false, nil, err
 		}
 
 		{ // Постобработка - каскадная обработка, вычисления, валидация
 			if exists {
 				if rowOut != nil {
-					mess := _mes.Messages{}
-					localErrors := _err.Errors{}
+					//mess := _mes.Messages{}
+					//localErrors := _err.Errors{}
 
-					if err = s.processPost(requestID, rowOut, _meta.EXPR_ACTION_POST_GET, true, true, true, &mess, &localErrors); err != nil {
-						return false, nil, err
-					} else {
-						if !options.Global.EmbedError { // Не встраиваем ошибки в тело данных
-							errors.AppendErrors(requestID, localErrors)
-
-							if mess.HasAnyError() {
-								mesErrors := mess.GetMessages().Errors(options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
-								errors.AppendErrors(requestID, mesErrors)
-							}
-						}
+					//if err = s.processPost(requestID, rowOut, _meta.EXPR_ACTION_POST_GET, true, true, true, &mess, &localErrors); err != nil {
+					if err = s.processPost(requestID, rowOut, _meta.EXPR_ACTION_POST_GET, true, true, true); err != nil {
+						errors.Append(requestID, err)
+						//	return false, nil, err
+						//} else {
+						//	if !options.Global.EmbedError { // Не встраиваем ошибки в тело данных
+						//		errors.AppendErrors(requestID, localErrors)
+						//
+						//		if mess.HasAnyError() {
+						//			mesErrors := mess.GetMessages().Errors(options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
+						//			errors.AppendErrors(requestID, mesErrors)
+						//		}
+						//	}
 					}
 				} else {
 					// ситуация крайне странная
@@ -152,18 +155,18 @@ func (s *Service) Get(ctx context.Context, requestID uint64, entity *_meta.Entit
 
 		if len(errors) > 0 {
 			_log.Debug("ERROR: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
-			return false, nil, errors.Error(requestID, fmt.Sprintf("Get Entity '%s' - ERROR", entity.Name))
+			return false, nil, errors.Error(requestID, fmt.Sprintf("Entity '%s' Key '%s'['%s']=['%s'] - error get", entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", keyArgs...)))
 		} else {
 			_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
 			return exists, rowOut, nil
 		}
 	}
-	return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && options != nil {}", []interface{}{s, entity, options}).PrintfError()
+	return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && options != nil  && key != nil {}", []interface{}{s, entity, options, key}).PrintfError()
 }
 
 // getUnsafe извлечь данные в struct - только запрошенные поля
 func (s *Service) getUnsafe(ctx context.Context, requestID uint64, entity *_meta.Entity, options *_meta.Options, cascadeUp int, cascadeDown int, key *_meta.Key, keyArgs ...interface{}) (exists bool, rowOut *_meta.Object, err error) {
-	if s != nil && s.storageMap != nil && entity != nil && options != nil {
+	if s != nil && s.storageMap != nil && entity != nil && options != nil && key != nil {
 
 		tic := time.Now()
 		errors := _err.Errors{}
@@ -316,7 +319,7 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, entity *_meta
 		}
 
 	}
-	return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && options != nil {}", []interface{}{s, entity, options}).PrintfError()
+	return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && entity != nil && options != nil  && key != nil {}", []interface{}{s, entity, options, key}).PrintfError()
 }
 
 // getByKeyUnsafe считать поля ключа

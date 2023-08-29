@@ -222,27 +222,30 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 
 			// В ходе предобработки нужно вычислить поля, перед их вставкой - валидацию не делать
 			if err = s.processMarshal(ctx, requestID, rowIn, _meta.EXPR_ACTION_PRE_MARSHAL, -1, -1, false, true, true, false); err != nil {
-				return nil, err
-			} else {
 				errors.Append(requestID, err)
+				//	return nil, err
+				//} else {
+				//	errors.Append(requestID, err)
 			}
 		} // Предобработка - каскадная обработка, вычисления, валидация
 
 		{ // Постобработка - каскадная обработка, вычисления, валидация
-			mess := _mes.Messages{}
-			localErrors := _err.Errors{}
+			//mess := _mes.Messages{}
+			//localErrors := _err.Errors{}
 
-			if err = s.processPost(requestID, rowIn, _meta.EXPR_ACTION_POST_MARSHAL, true, true, false, &mess, &localErrors); err != nil {
-				return nil, err
-			} else {
-				//if !options.Global.EmbedError { // Не встраиваем ошибки в тело данных
-				errors.AppendErrors(requestID, localErrors)
-
-				if mess.HasAnyError() {
-					mesErrors := mess.GetMessages().Errors(options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
-					errors.AppendErrors(requestID, mesErrors)
-				}
-				//}
+			//if err = s.processPost(requestID, rowIn, _meta.EXPR_ACTION_POST_MARSHAL, true, true, false, &mess, &localErrors); err != nil {
+			if err = s.processPost(requestID, rowIn, _meta.EXPR_ACTION_POST_MARSHAL, true, true, false); err != nil {
+				errors.Append(requestID, err)
+				//	return nil, err
+				//} else {
+				//	//if !options.Global.EmbedError { // Не встраиваем ошибки в тело данных
+				//	//errors.AppendErrors(requestID, localErrors)
+				//	//
+				//	//if mess.HasAnyError() {
+				//	//	mesErrors := mess.GetMessages().Errors(options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
+				//	//	errors.AppendErrors(requestID, mesErrors)
+				//	//}
+				//	//}
 			}
 		} // Постобработка - каскадная обработка, вычисления, валидация
 

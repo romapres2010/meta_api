@@ -12,13 +12,13 @@ import (
 )
 
 // processMarshal - в ходе разбора сообщения marshaling
-func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, checkExists bool, checkNotExists bool) (err error) {
+func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, checkExists bool, useExistRow bool) (err error) {
 
 	if s != nil && row != nil && row.Entity != nil && row.Options != nil {
 
+		tic := time.Now()
 		mess := &_mes.Messages{}
 		errors := _err.Errors{}
-		tic := time.Now()
 
 		_log.Debug("START: requestID, row.EntityName", requestID, row.Entity.Name)
 		//_log.Info("START: requestID, row.EntityName, PKValue()", requestID, row.Entity.Name, _meta.ArgsToString("','", row.PKValue()...))
@@ -28,9 +28,8 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if row.IsSlice {}", []interface{}{s, row}).PrintfError()
 		} else {
 
-			// TODO - перенести в processPost
-			{ // Проверка ключей PK, UK
-				if checkNotExists {
+			{ // Если строка существует по PK UK - взять ее, иначе ошибка
+				if useExistRow {
 					for _, key := range row.Entity.Keys {
 						if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
 							exists, rowUK, keyArgs, err := s.getByKeyUnsafe(ctx, requestID, row.Entity, row.Options, row, key)
@@ -39,9 +38,9 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 							} else {
 								if exists {
 									row.SetFromRV(rowUK.RV) // возьмем найденную строку
-									break
+									break                   // Не проверяем, что по разным PK UK, получены разные строки
 								} else {
-									// Данных не найдено
+									// Данных не найдено при заполненном ключе
 									if !_meta.ArgsAllEmpty(keyArgs) {
 										mes := _mes.NewTypedMessage(requestID, _mes.MES_API_NO_DATA_FOUND_ON_KEY_ERROR, row.Entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", keyArgs...))
 										mess.AddMessage(&mes)
@@ -51,8 +50,7 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 						}
 					}
 				}
-			} // Проверка ключей PK, UK
-			// TODO - перенести в processPost
+			} // Если строка существует по PK UK - взять ее, иначе ошибка
 
 			// Вычисляемые поля
 			if calculate {
@@ -78,13 +76,6 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 				}
 			}
 
-			//// Вычисляемые поля
-			//if calculate {
-			//	if err = s.processFieldsExpressions(requestID, nil, row, action, mess); err != nil {
-			//		errors.Append(requestID, err)
-			//	}
-			//}
-
 			// Валидация данных
 			if validate && s.validator != nil {
 				if err = s.validator.ValidateObject(requestID, row, mess); err != nil {
@@ -92,8 +83,7 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 				}
 			}
 
-			// TODO - перенести в processPost
-			{ // Проверка ключей PK, UK
+			{ // Проверка ключей PK, UK - дубль по ключу
 				if checkExists {
 					for _, key := range row.Entity.Keys {
 						if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
@@ -112,8 +102,7 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 						}
 					}
 				}
-			} // Проверка ключей PK, UK
-			// TODO - перенести в processPost
+			} // Проверка ключей PK, UK - дубль по ключу
 
 			if len(errors) > 0 || mess.HasAnyError() {
 				_log.Debug("ERROR: requestID, row.EntityName, duration, errors", requestID, row.Entity.Name, time.Now().Sub(tic), errors)

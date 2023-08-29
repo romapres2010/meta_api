@@ -11,10 +11,13 @@ import (
 )
 
 // processPost - рекурсивная пост обработка, включая валидацию и вычисление полей
-func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action _meta.ExprAction, validate bool, calculate bool, filter bool, mess *_mes.Messages, errors *_err.Errors) (err error) {
+// func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action _meta.ExprAction, validate bool, calculate bool, filter bool, mess *_mes.Messages, errors *_err.Errors) (err error) {
+func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action _meta.ExprAction, validate bool, calculate bool, filter bool) (err error) {
 	if s != nil && objectOut != nil && objectOut.Entity != nil && objectOut.Options != nil {
 
 		tic := time.Now()
+		mess := &_mes.Messages{}
+		errors := _err.Errors{}
 
 		_log.Debug("START: requestID, entityName, objectOut.IsSlice", requestID, objectOut.Entity.Name, objectOut.IsSlice)
 
@@ -24,7 +27,8 @@ func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action 
 
 			for _, rowOut := range rowsOut.Objects {
 				localErrors := _err.Errors{}
-				if err = s.processPost(requestID, rowOut, action, validate, calculate, filter, mess, &localErrors); err != nil {
+				//if err = s.processPost(requestID, rowOut, action, validate, calculate, filter, mess, &localErrors); err != nil {
+				if err = s.processPost(requestID, rowOut, action, validate, calculate, filter); err != nil {
 					errors.Append(requestID, err)
 				} else {
 					if !objectOut.Options.Global.EmbedError { // Не встраиваем ошибки в тело данных
@@ -34,7 +38,7 @@ func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action 
 			}
 
 			// Обработать ошибку - встраивать в slice некуда
-			if len(*errors) > 0 || mess.HasAnyError() {
+			if len(errors) > 0 || mess.HasAnyError() {
 				_log.Debug("ERROR: requestID, entityName, duration, errors", requestID, objectOut.Entity.Name, time.Now().Sub(tic), errors)
 				return errors.Error(requestID, fmt.Sprintf("processPost '%s' - ERROR", objectOut.Entity.Name))
 			} else {
@@ -46,26 +50,18 @@ func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action 
 
 			rowOut := objectOut // обработка одного объекта - struct
 
-			// Вычисляемые поля
-			if calculate {
-				if err = s.processFieldsExpressions(requestID, nil, rowOut, action, mess); err != nil {
-					errors.Append(requestID, err)
-				}
-			}
-
-			// Валидация данных
-			if validate {
-				if objectOut.Options.Global.Validate && s.validator != nil {
-					if err = s.validator.ValidateObject(requestID, rowOut, mess); err != nil {
-						errors.Append(requestID, err)
-					}
-				}
-			}
+			//// Вычисляемые поля
+			//if calculate {
+			//	if err = s.processFieldsExpressions(requestID, nil, rowOut, action, mess); err != nil {
+			//		errors.Append(requestID, err)
+			//	}
+			//}
 
 			// Обработать Association
 			for _, associationRow := range rowOut.AssociationMap {
 				localErrors := _err.Errors{}
-				if err = s.processPost(requestID, associationRow, action, validate, calculate, filter, mess, &localErrors); err != nil {
+				//if err = s.processPost(requestID, associationRow, action, validate, calculate, filter, mess, &localErrors); err != nil {
+				if err = s.processPost(requestID, associationRow, action, validate, calculate, filter); err != nil {
 					errors.Append(requestID, err)
 				} else {
 					if !objectOut.Options.Global.EmbedError { // Не встраиваем ошибки в тело данных
@@ -77,7 +73,8 @@ func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action 
 			// Обработать Composition
 			for composition, compositionRows := range rowOut.CompositionMap {
 				localErrors := _err.Errors{}
-				if err = s.processPost(requestID, compositionRows, action, validate, calculate, filter, mess, &localErrors); err != nil {
+				//if err = s.processPost(requestID, compositionRows, action, validate, calculate, filter, mess, &localErrors); err != nil {
+				if err = s.processPost(requestID, compositionRows, action, validate, calculate, filter); err != nil {
 					errors.Append(requestID, err)
 				} else {
 					if !objectOut.Options.Global.EmbedError { // Не встраиваем ошибки в тело данных
@@ -96,7 +93,6 @@ func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action 
 							}
 
 							// Фильтрация Composition
-							//if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, rowOut, compositionRows, composition, mess); err != nil {
 							if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, rowOut, compositionRows, composition); err != nil {
 								errors.Append(requestID, err)
 							} else {
@@ -139,18 +135,33 @@ func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action 
 				}
 			}
 
+			// Вычисляемые поля
+			if calculate {
+				if err = s.processFieldsExpressions(requestID, nil, rowOut, action, mess); err != nil {
+					errors.Append(requestID, err)
+				}
+			}
+
+			// Валидация данных
+			if validate {
+				if objectOut.Options.Global.Validate && s.validator != nil {
+					if err = s.validator.ValidateObject(requestID, rowOut, mess); err != nil {
+						errors.Append(requestID, err)
+					}
+				}
+			}
+
 			// Встроить ошибку
-			if len(*errors) > 0 || mess.HasAnyError() {
+			if len(errors) > 0 || mess.HasAnyError() {
 				_log.Debug("ERROR: requestID, entityName, duration, errors", requestID, objectOut.Entity.Name, time.Now().Sub(tic), errors)
 
+				if mess.HasAnyError() {
+					mesErrors := mess.GetMessages().Errors(objectOut.Options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
+					errors.AppendErrors(requestID, mesErrors)
+				}
+
 				if objectOut.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
-
-					if mess.HasAnyError() {
-						mesErrors := mess.GetMessages().Errors(objectOut.Options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
-						errors.AppendErrors(requestID, mesErrors)
-					}
-
-					if err = rowOut.SetErrorValue(errors); err != nil {
+					if err = rowOut.SetErrorValue(&errors); err != nil {
 						return err
 					}
 				} else {

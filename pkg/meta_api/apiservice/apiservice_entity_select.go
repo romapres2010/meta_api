@@ -110,27 +110,30 @@ func (s *Service) Select(ctx context.Context, requestID uint64, entity *_meta.En
 		// Найти в cache или считать из внешнего сервиса
 		exists, rowsOut, err = s.selectUnsafe(ctx, requestID, entity, processOptions, cascadeUp, cascadeDown, nil)
 		if err != nil {
-			// TODO - пересмотреть возврат всех остальных Get, Create, Convert
-			return false, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Select Entities '%s' - fetch error", entity.Name))
+			errors.Append(requestID, err)
+			//// TODO - пересмотреть возврат всех остальных Get, Create, Convert
+			//return false, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Select Entities '%s' - fetch error", entity.Name))
 		}
 
 		{ // Постобработка - каскадная обработка, вычисления, валидация
 			if exists {
 				if rowsOut != nil {
-					mess := _mes.Messages{}
-					localErrors := _err.Errors{}
+					//mess := _mes.Messages{}
+					//localErrors := _err.Errors{}
 
-					if err = s.processPost(requestID, rowsOut, _meta.EXPR_ACTION_POST_GET, true, true, true, &mess, &localErrors); err != nil {
-						return false, nil, err
-					} else {
-						if !processOptions.Global.EmbedError { // Не встраиваем ошибки в тело данных
-							errors.AppendErrors(requestID, localErrors)
-
-							if mess.HasAnyError() {
-								mesErrors := mess.GetMessages().Errors(processOptions.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
-								errors.AppendErrors(requestID, mesErrors)
-							}
-						}
+					//if err = s.processPost(requestID, rowsOut, _meta.EXPR_ACTION_POST_GET, true, true, true, &mess, &localErrors); err != nil {
+					if err = s.processPost(requestID, rowsOut, _meta.EXPR_ACTION_POST_GET, true, true, true); err != nil {
+						errors.Append(requestID, err)
+						//	return false, nil, err
+						//} else {
+						//	if !processOptions.Global.EmbedError { // Не встраиваем ошибки в тело данных
+						//		errors.AppendErrors(requestID, localErrors)
+						//
+						//		if mess.HasAnyError() {
+						//			mesErrors := mess.GetMessages().Errors(processOptions.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
+						//			errors.AppendErrors(requestID, mesErrors)
+						//		}
+						//	}
 					}
 				} else {
 					// ситуация крайне странная
@@ -171,7 +174,11 @@ func (s *Service) Select(ctx context.Context, requestID uint64, entity *_meta.En
 
 		if len(errors) > 0 {
 			_log.Debug("ERROR: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
-			return false, nil, errors.Error(requestID, fmt.Sprintf("Select Entities '%s' - ERROR", entity.Name))
+			if key != nil {
+				return false, nil, errors.Error(requestID, fmt.Sprintf("Entity '%s' Key '%s'['%s']=['%s'] - error select", entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", keyArgs...)))
+			} else {
+				return false, nil, errors.Error(requestID, fmt.Sprintf("Entity '%s' - error select", entity.Name))
+			}
 		} else {
 			_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
 			return exists, rowsOut, nil

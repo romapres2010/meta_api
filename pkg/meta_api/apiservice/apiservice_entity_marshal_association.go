@@ -68,8 +68,8 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, row 
 			// Два режима работы, либо получаем на вход *struct{}, либо *map[string]interface{}
 			if associationFieldRV.Kind() == reflect.Ptr && reflect.Indirect(associationFieldRV).Kind() == reflect.Struct {
 
-				// Если получили *struct{}, то можем брать ее напрямую - конвертация не нужна
 				// TODO - вложенные *struct{} нужно разобрать в Object и выстроить association и composition
+				// Если получили *struct{}, то можем брать ее напрямую - конвертация не нужна
 				associationRow.SetFromRV(associationFieldRV)
 
 			} else {
@@ -88,7 +88,7 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, row 
 				}
 			}
 
-			//{ // Извлечем PK, UK
+			//{ // Если строка существует по PK UK - взять ее, иначе ошибка
 			//	var rowsByKey = make(map[*_meta.Key]*_meta.Object, len(associationRow.Entity.Keys)) // извлеченные строки по всем ключам, они могут не совпадать при ошибке в ключах
 			//
 			//	// Извлечем PK, UK
@@ -136,12 +136,14 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, row 
 			//		}
 			//	}
 			//
-			//} // Извлечем PK, UK
+			//} // Если строка существует по PK UK - взять ее, иначе ошибка
 
 			{ // Рекурсивная обработка каскадно
+				//if len(errors) == 0 || !mess.HasAnyError() {
 				if err = s.processMarshal(ctx, requestID, associationRow, action, cascadeUp, cascadeDown, validate, calculate, false, true); err != nil {
 					errors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
 				}
+				//}
 			} // Рекурсивная обработка каскадно
 
 			if len(errors) > 0 || mess.HasAnyError() {

@@ -300,9 +300,6 @@ func (s *Service) processMarshalComposition(ctx context.Context, requestID uint6
 			_log.Debug("SUCCESS - Reference Association: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
 			return nil
 		}
-
-		//_log.Debug("SUCCESS - Reference Composition: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
-		//return nil
 	}
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && row != nil && row.Entity != nil {}", []interface{}{s, row}).PrintfError()
 }
