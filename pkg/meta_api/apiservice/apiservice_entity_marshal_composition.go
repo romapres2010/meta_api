@@ -87,18 +87,20 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, row 
 					errors.Append(requestID, err)
 
 				} else {
+					if compositionRow != nil {
 
-					{ // Рекурсивная обработка каскадно
-						if err = s.processMarshal(ctx, requestID, compositionRow, action, cascadeUp, cascadeDown, validate, calculate, true, false); err != nil {
-							errors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
-						}
-					} // Рекурсивная обработка каскадно
+						{ // Рекурсивная обработка каскадно
+							if err = s.processMarshal(ctx, requestID, compositionRow, action, cascadeUp, cascadeDown, validate, calculate, true, false); err != nil {
+								errors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
+							}
+						} // Рекурсивная обработка каскадно
 
-					// Добавляем в массив объектов
-					compositionRows.AppendObject(compositionRow)
+						// Добавляем в массив объектов
+						compositionRows.AppendObject(compositionRow)
 
-					// Успешная обработка - вставляем в slice *struct{}
-					compositionRowsRV.Set(reflect.Append(compositionRowsRV, compositionRow.RV))
+						// Успешная обработка - вставляем в slice *struct{}
+						compositionRowsRV.Set(reflect.Append(compositionRowsRV, compositionRow.RV))
+					}
 				}
 
 				if len(errors) > 0 || mess.HasAnyError() {

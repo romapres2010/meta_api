@@ -139,11 +139,11 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, row 
 			//} // Если строка существует по PK UK - взять ее, иначе ошибка
 
 			{ // Рекурсивная обработка каскадно
-				//if len(errors) == 0 || !mess.HasAnyError() {
-				if err = s.processMarshal(ctx, requestID, associationRow, action, cascadeUp, cascadeDown, validate, calculate, false, true); err != nil {
-					errors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
+				if associationRow != nil {
+					if err = s.processMarshal(ctx, requestID, associationRow, action, cascadeUp, cascadeDown, validate, calculate, false, true); err != nil {
+						errors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
+					}
 				}
-				//}
 			} // Рекурсивная обработка каскадно
 
 			if len(errors) > 0 || mess.HasAnyError() {

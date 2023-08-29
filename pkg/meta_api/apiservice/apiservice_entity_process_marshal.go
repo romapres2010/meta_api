@@ -13,7 +13,6 @@ import (
 
 // processMarshal - в ходе разбора сообщения marshaling
 func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, checkExists bool, useExistRow bool) (err error) {
-
 	if s != nil && row != nil && row.Entity != nil && row.Options != nil {
 
 		tic := time.Now()

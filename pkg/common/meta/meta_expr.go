@@ -147,70 +147,136 @@ func (ex *Expr) CheckAction(action ExprAction) bool {
 		}
 
 		// Только выражения, которые применимы к типу запроса
-		if action == EXPR_ACTION_GET {
+		switch action {
+		case EXPR_ACTION_GET:
 			if !(ex.Action == EXPR_ACTION_ALL || ex.Action == EXPR_ACTION_GET || ex.Action == EXPR_ACTION_INSIDE_GET || ex.Action == EXPR_ACTION_POST_GET) {
 				return false
 			} else {
 				return true
 			}
-		} else if action == EXPR_ACTION_PUT {
+		case EXPR_ACTION_PUT:
 			if !(ex.Action == EXPR_ACTION_ALL || ex.Action == EXPR_ACTION_PUT || ex.Action == EXPR_ACTION_PRE_PUT || ex.Action == EXPR_ACTION_POST_PUT) {
 				return false
 			} else {
 				return true
 			}
-		} else if action == EXPR_ACTION_MARSHAL {
+		case EXPR_ACTION_MARSHAL:
 			if !(ex.Action == EXPR_ACTION_ALL || ex.Action == EXPR_ACTION_MARSHAL || ex.Action == EXPR_ACTION_PRE_MARSHAL || ex.Action == EXPR_ACTION_POST_MARSHAL) {
 				return false
 			} else {
 				return true
 			}
-		} else if action == EXPR_ACTION_INSIDE_GET {
+		case EXPR_ACTION_INSIDE_GET:
 			if !(ex.Action == EXPR_ACTION_ALL || ex.Action == EXPR_ACTION_INSIDE_GET) {
 				return false
 			} else {
 				return true
 			}
-		} else if action == EXPR_ACTION_POST_GET {
+		case EXPR_ACTION_POST_GET:
 			if !(ex.Action == EXPR_ACTION_ALL || ex.Action == EXPR_ACTION_POST_GET) {
 				return false
 			} else {
 				return true
 			}
-		} else if action == EXPR_ACTION_PRE_PUT {
+		case EXPR_ACTION_PRE_PUT:
 			if !(ex.Action == EXPR_ACTION_ALL || ex.Action == EXPR_ACTION_PRE_PUT) {
 				return false
 			} else {
 				return true
 			}
-		} else if action == EXPR_ACTION_POST_PUT {
+		case EXPR_ACTION_POST_PUT:
 			if !(ex.Action == EXPR_ACTION_ALL || ex.Action == EXPR_ACTION_POST_PUT) {
 				return false
 			} else {
 				return true
 			}
-		} else if action == EXPR_ACTION_POST_FETCH {
+		case EXPR_ACTION_POST_FETCH:
 			if !(ex.Action == EXPR_ACTION_ALL || ex.Action == EXPR_ACTION_POST_FETCH) {
 				return false
 			} else {
 				return true
 			}
-		} else if action == EXPR_ACTION_PRE_MARSHAL {
+		case EXPR_ACTION_PRE_MARSHAL:
 			if !(ex.Action == EXPR_ACTION_ALL || ex.Action == EXPR_ACTION_PRE_MARSHAL) {
 				return false
 			} else {
 				return true
 			}
-		} else if action == EXPR_ACTION_POST_MARSHAL {
+		case EXPR_ACTION_POST_MARSHAL:
 			if !(ex.Action == EXPR_ACTION_ALL || ex.Action == EXPR_ACTION_POST_MARSHAL) {
 				return false
 			} else {
 				return true
 			}
-		} else {
-			_err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - incorrect action type. Allowed only 'PUT', 'GET', 'INSIDE_GET', 'POST_GET', 'POST_FETCH'", ex.entity.Name)).PrintfError()
+		default:
+			_err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - incorrect action type. Allowed only 'ALL', 'PUT', 'GET', 'MARSHAL', 'INSIDE_GET', 'POST_GET', 'PRE_PUT', 'POST_PUT', 'PRE_MARSHAL', 'POST_MARSHAL', 'POST_FETCH'", ex.entity.Name)).PrintfError()
 			return false
 		}
+
+		//if action == EXPR_ACTION_GET {
+		//	if !(ex.Action == EXPR_ACTION_ALL || ex.Action == EXPR_ACTION_GET || ex.Action == EXPR_ACTION_INSIDE_GET || ex.Action == EXPR_ACTION_POST_GET) {
+		//		return false
+		//	} else {
+		//		return true
+		//	}
+		//} else if action == EXPR_ACTION_PUT {
+		//	if !(ex.Action == EXPR_ACTION_ALL || ex.Action == EXPR_ACTION_PUT || ex.Action == EXPR_ACTION_PRE_PUT || ex.Action == EXPR_ACTION_POST_PUT) {
+		//		return false
+		//	} else {
+		//		return true
+		//	}
+		//} else if action == EXPR_ACTION_MARSHAL {
+		//	if !(ex.Action == EXPR_ACTION_ALL || ex.Action == EXPR_ACTION_MARSHAL || ex.Action == EXPR_ACTION_PRE_MARSHAL || ex.Action == EXPR_ACTION_POST_MARSHAL) {
+		//		return false
+		//	} else {
+		//		return true
+		//	}
+		//} else if action == EXPR_ACTION_INSIDE_GET {
+		//	if !(ex.Action == EXPR_ACTION_ALL || ex.Action == EXPR_ACTION_INSIDE_GET) {
+		//		return false
+		//	} else {
+		//		return true
+		//	}
+		//} else if action == EXPR_ACTION_POST_GET {
+		//	if !(ex.Action == EXPR_ACTION_ALL || ex.Action == EXPR_ACTION_POST_GET) {
+		//		return false
+		//	} else {
+		//		return true
+		//	}
+		//} else if action == EXPR_ACTION_PRE_PUT {
+		//	if !(ex.Action == EXPR_ACTION_ALL || ex.Action == EXPR_ACTION_PRE_PUT) {
+		//		return false
+		//	} else {
+		//		return true
+		//	}
+		//} else if action == EXPR_ACTION_POST_PUT {
+		//	if !(ex.Action == EXPR_ACTION_ALL || ex.Action == EXPR_ACTION_POST_PUT) {
+		//		return false
+		//	} else {
+		//		return true
+		//	}
+		//} else if action == EXPR_ACTION_POST_FETCH {
+		//	if !(ex.Action == EXPR_ACTION_ALL || ex.Action == EXPR_ACTION_POST_FETCH) {
+		//		return false
+		//	} else {
+		//		return true
+		//	}
+		//} else if action == EXPR_ACTION_PRE_MARSHAL {
+		//	if !(ex.Action == EXPR_ACTION_ALL || ex.Action == EXPR_ACTION_PRE_MARSHAL) {
+		//		return false
+		//	} else {
+		//		return true
+		//	}
+		//} else if action == EXPR_ACTION_POST_MARSHAL {
+		//	if !(ex.Action == EXPR_ACTION_ALL || ex.Action == EXPR_ACTION_POST_MARSHAL) {
+		//		return false
+		//	} else {
+		//		return true
+		//	}
+		//} else {
+		//	_err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - incorrect action type. Allowed only 'PUT', 'GET', 'INSIDE_GET', 'POST_GET', 'POST_FETCH'", ex.entity.Name)).PrintfError()
+		//	return false
+		//}
 	}
 	return false
 }
