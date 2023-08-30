@@ -130,13 +130,6 @@ func (s *Service) processCompositionFiltering(requestID uint64, expr *_meta.Expr
 							return nil, err
 						}
 
-						//// Если типы можно присваивать
-						//if reflect.TypeOf(rowsOut.PtrValue).AssignableTo(compositionField.ReflectType()) {
-						//	compositionFieldRV.Set(reflect.ValueOf(rowsOut.PtrValue)) // Встроим указатель на rowsOut в структуру
-						//} else {
-						//	return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' filtering CompositionField='%s' - incompatible Struct type  CompositionType='%s', compositionRowsType='%s'", row.Entity.Name, compositionField.Name, compositionField.ReflectType().String(), reflect.TypeOf(rowsOut.PtrValue).String())).PrintfError()
-						//}
-
 						// Если типы можно присваивать
 						if reflect.TypeOf(rowsOut.RV).AssignableTo(compositionField.ReflectType()) {
 							compositionFieldRV.Set(rowsOut.RV) // Встроим указатель на rowsOut в структуру
@@ -158,11 +151,6 @@ func (s *Service) processCompositionFiltering(requestID uint64, expr *_meta.Expr
 			}
 		}
 
-		//if mess.HasAnyError() {
-		//	_log.Debug("ERROR: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
-		//} else {
-		//	_log.Debug("SUCCESS: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
-		//}
 		_log.Debug("SUCCESS: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
 
 		return rowsOut, nil
@@ -251,7 +239,6 @@ func (s *Service) constructFilteredSlice(requestID uint64, rowsFiltered interfac
 					filteredRowRV := reflect.ValueOf(filteredRow)      // Текущий элемент массива в виде []struct
 
 					// Если фильтрация вернула ту же структуру, то можем взять ее напрямую
-					//if filteredRowRV.CanConvert(rowsOut.StructType) {
 					if filteredRowRV.CanConvert(rowsOut.StructPtrType) {
 						rowsOutRV.Set(reflect.Append(rowsOutRV, filteredRowRV)) // добавляем []struct в slice rowsOut
 					} else {

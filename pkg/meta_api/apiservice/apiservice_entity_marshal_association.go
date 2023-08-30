@@ -264,7 +264,8 @@ func (s *Service) processMarshalAssociation(ctx context.Context, requestID uint6
 						mes := _mes.NewTypedMessage(requestID, _mes.MES_API_REFERENCE_DOES_NOT_EXISTS_ERROR, row.Entity.Name, associationField.Name, reference.FieldsString(), toEntity.Name, toKey.Name, toKey.FieldsString(), _meta.ArgsToString("','", keyArgs...))
 						mess.AddMessage(&mes)
 					} else {
-						associationFieldRV.Set(reflect.New(associationFieldRV.Type()).Elem()) // на вход могла прийти пустые данные - очистить поле
+						associationFieldRV.Set(reflect.Zero(_meta.FIELD_TYPE_ASSOCIATION_RT)) // на вход могли прийти пустые данные - очистить поле
+						//associationFieldRV.Set(reflect.New(associationFieldRV.Type()).Elem()) // на вход могли прийти пустые данные - очистить поле
 
 						// Если все аргументы были пустыми, то нормальная ситуация для опционального ключа
 						if !_meta.ArgsAllEmpty(keyArgs) {

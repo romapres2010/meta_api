@@ -11,12 +11,10 @@ import (
 )
 
 // processPost - рекурсивная пост обработка, включая валидацию и вычисление полей
-// func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action _meta.ExprAction, validate bool, calculate bool, filter bool, mess *_mes.Messages, errors *_err.Errors) (err error) {
 func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action _meta.ExprAction, validate bool, calculate bool, filter bool) (err error) {
 	if s != nil && objectOut != nil && objectOut.Entity != nil && objectOut.Options != nil {
 
 		tic := time.Now()
-		mess := &_mes.Messages{}
 		errors := _err.Errors{}
 
 		_log.Debug("START: requestID, entityName, objectOut.IsSlice", requestID, objectOut.Entity.Name, objectOut.IsSlice)
@@ -26,21 +24,15 @@ func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action 
 			rowsOut := objectOut // обработка массива - slice
 
 			for _, rowOut := range rowsOut.Objects {
-				localErrors := _err.Errors{}
-				//if err = s.processPost(requestID, rowOut, action, validate, calculate, filter, mess, &localErrors); err != nil {
 				if err = s.processPost(requestID, rowOut, action, validate, calculate, filter); err != nil {
 					errors.Append(requestID, err)
-				} else {
-					if !objectOut.Options.Global.EmbedError { // Не встраиваем ошибки в тело данных
-						errors.AppendErrors(requestID, localErrors)
-					}
 				}
 			}
 
 			// Обработать ошибку - встраивать в slice некуда
-			if len(errors) > 0 || mess.HasAnyError() {
+			if len(errors) > 0 {
 				_log.Debug("ERROR: requestID, entityName, duration, errors", requestID, objectOut.Entity.Name, time.Now().Sub(tic), errors)
-				return errors.Error(requestID, fmt.Sprintf("processPost '%s' - ERROR", objectOut.Entity.Name))
+				return errors.Error(requestID, fmt.Sprintf("Entity '%s' Slice - post process error", objectOut.Entity.Name))
 			} else {
 				_log.Debug("SUCCESS: requestID, entityName, duration", requestID, objectOut.Entity.Name, time.Now().Sub(tic))
 				return nil
@@ -48,14 +40,8 @@ func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action 
 
 		} else {
 
+			mess := &_mes.Messages{}
 			rowOut := objectOut // обработка одного объекта - struct
-
-			//// Вычисляемые поля
-			//if calculate {
-			//	if err = s.processFieldsExpressions(requestID, nil, rowOut, action, mess); err != nil {
-			//		errors.Append(requestID, err)
-			//	}
-			//}
 
 			// Обработать Association
 			for _, associationRow := range rowOut.AssociationMap {
@@ -165,7 +151,7 @@ func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action 
 						return err
 					}
 				} else {
-					return errors.Error(requestID, fmt.Sprintf("processPost '%s' - ERROR", objectOut.Entity.Name))
+					return errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s] - post process error", objectOut.Entity.Name, objectOut.KeysValueString()))
 				}
 			} else {
 				_log.Debug("SUCCESS: requestID, entityName, duration", requestID, objectOut.Entity.Name, time.Now().Sub(tic))
