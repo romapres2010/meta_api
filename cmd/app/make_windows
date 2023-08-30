@@ -10,7 +10,7 @@ check: prepare_metalinter
 
 .PHONY: rebuild
 rebuild: clean
-	CGO_ENABLED=1 GOOS=${GOOS} go build -v -a \
+	CGO_ENABLED=1 GOOS=${GOOS} go build -v -a -mod vendor \
 		-ldflags "-X main.commit=${COMMIT} -X main.buildTime=${BUILD_TIME}" \
 		-o bin/${GOOS}/${APP} 
 
