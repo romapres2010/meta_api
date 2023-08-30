@@ -33,7 +33,6 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, row 
 		reference := compositionField.Reference()
 		toEntity := reference.ToEntity()
 		toKey := reference.ToKey()
-		mess := &_mes.Messages{}
 		errors := _err.Errors{}
 
 		_log.Debug("Reference: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
@@ -73,6 +72,8 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, row 
 			// Обработаем все строки во входной структуре
 			for i := 0; i < compositionSliceValueLen; i++ {
 
+				localErrors := _err.Errors{}
+
 				compositionSliceRowRV := compositionSliceRV.Index(i) // текущий элемент slice - map[string]interface{} в виде interface {}
 
 				// Создадим структуру под список полей
@@ -81,60 +82,64 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, row 
 					return nil, nil, err
 				}
 
-				// TODO - на вход могут прийти структуры - сделать по аналогии с Association
-				// Скопируем только те поля, которые нужные в ответе
-				if err = toEntity.CopyMapToStruct(compositionSliceRowRV.Interface(), compositionRow, optionsRef.Fields); err != nil {
-					errors.Append(requestID, err)
+				{ // Два режима работы, либо получаем на вход *struct{}, либо *map[string]interface{}
+					if compositionSliceRowRV.Kind() == reflect.Ptr && reflect.Indirect(compositionSliceRowRV).Kind() == reflect.Struct {
+						// TODO - вложенные *struct{} нужно разобрать в Object и выстроить association и composition
+						// Если получили *struct{}, то можем брать ее напрямую - конвертация не нужна
+						compositionRow.SetFromRV(compositionSliceRowRV)
 
-				} else {
+					} else {
+						// Ожидаем получить на вход *map[string]interface{} - скопируем только те поля, которые нужные в ответе
+						if _, err = toEntity.CopyMapToStruct(compositionSliceRowRV.Interface(), compositionRow, optionsRef.Fields); err != nil {
+							localErrors.Append(requestID, err)
+						}
+					}
+				} // Два режима работы, либо получаем на вход *struct{}, либо *map[string]interface{}
+
+				{ // Добавляем в массив объектов
 					if compositionRow != nil {
-
-						{ // Рекурсивная обработка каскадно
-							if err = s.processMarshal(ctx, requestID, compositionRow, action, cascadeUp, cascadeDown, validate, calculate, true, false); err != nil {
-								errors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
-							}
-						} // Рекурсивная обработка каскадно
-
 						// Добавляем в массив объектов
 						compositionRows.AppendObject(compositionRow)
-
 						// Успешная обработка - вставляем в slice *struct{}
 						compositionRowsRV.Set(reflect.Append(compositionRowsRV, compositionRow.RV))
 					}
-				}
+				} // Добавляем в массив объектов
 
-				if len(errors) > 0 || mess.HasAnyError() {
-					_log.Debug("ERROR: requestID, row.EntityName, duration, errors", requestID, row.Entity.Name, time.Now().Sub(tic), errors)
-
-					if mess.HasAnyError() {
-						mesErrors := mess.GetMessages().Errors(row.Options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
-						errors.AppendErrors(requestID, mesErrors)
+				{ // Рекурсивная обработка каскадно
+					if compositionRow != nil {
+						if err = s.processMarshal(ctx, requestID, compositionRow, action, cascadeUp, cascadeDown, validate, calculate, true, false); err != nil {
+							localErrors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
+						}
 					}
+				} // Рекурсивная обработка каскадно
+
+				if len(localErrors) > 0 {
+					_log.Debug("ERROR: requestID, row.EntityName, duration, errors", requestID, row.Entity.Name, time.Now().Sub(tic), localErrors)
 
 					if row.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
-						if err = compositionRow.SetErrorValue(&errors); err != nil {
+						if err = compositionRow.SetErrorValue(&localErrors); err != nil {
 							errors.Append(requestID, err)
 						}
 					} else {
-						continue
+						errors.Append(requestID, localErrors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Сomposition '%s' RowIndex '%v' - marshal error", row.Entity.Name, row.KeysValueString(), compositionField.Name, i)))
 					}
 				} else {
 					_log.Debug("SUCCESS: requestID, row.EntityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
 				}
-				continue
 			}
 
-			if compositionRows != nil {
-				// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
-				xmlName := compositionField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
-				if err = compositionRows.SetXmlNameValueSlice(xmlName); err != nil {
-					return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition '%s', reference Entity '%s' - ERROR set XMLName", row.Entity.Name, compositionField.Name, optionsRef.Entity.Name)).PrintfError()
+			{ // Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
+				if compositionRows != nil {
+					xmlName := compositionField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
+					if err = compositionRows.SetXmlNameValueSlice(xmlName); err != nil {
+						errors.Append(requestID, err) // накапливаем ошибки
+					}
 				}
-			}
+			} // Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
 
 			if len(errors) > 0 {
 				_log.Debug("ERROR: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
-				return nil, nil, errors.Error(requestID, fmt.Sprintf("Process PrePut Composition error - Entity '%s', Composition '%s'", row.Entity.Name, compositionField.Name))
+				return nil, nil, errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Composition '%s' - marshal error", row.Entity.Name, row.KeysValueString(), compositionField.Name))
 			} else {
 				_log.Debug("SUCCESS: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
 				return compositionRows, keyArgs, nil
@@ -160,7 +165,6 @@ func (s *Service) processMarshalComposition(ctx context.Context, requestID uint6
 		}()
 
 		_log.Debug("START: requestID, entityName", requestID, row.Entity.Name)
-		//_log.Info("START: requestID, entityName, PKValue()", requestID, row.Entity.Name, _meta.ArgsToString("','", row.PKValue()...))
 
 		tic := time.Now()
 		errors := _err.Errors{}
@@ -174,20 +178,14 @@ func (s *Service) processMarshalComposition(ctx context.Context, requestID uint6
 		compositionMap := row.Entity.CompositionMap()
 		for _, compositionField := range compositionMap {
 
+			if err = compositionField.CheckFieldReference(); err != nil {
+				errors.Append(requestID, err)
+				continue
+			}
+
 			reference := compositionField.Reference()
-			if reference == nil {
-				return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s', Composition '%s' - empty 'Reference' pointer", row.Entity.Name, reference.Name)).PrintfError()
-			}
-
 			toEntity := reference.ToEntity()
-			if toEntity == nil {
-				return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s', Composition '%s' - empty 'toEntity' pointer", row.Entity.Name, reference.Name)).PrintfError()
-			}
-
 			toKey := reference.ToKey()
-			if toKey == nil {
-				return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s', Composition '%s' - empty 'toKey' pointer", row.Entity.Name, reference.Name)).PrintfError()
-			}
 
 			// проверим, что поле в есть в списке ограничений
 			if row.Fields != nil && len(row.Fields) > 0 {
@@ -202,7 +200,7 @@ func (s *Service) processMarshalComposition(ctx context.Context, requestID uint6
 			// найдем значение поля, в которое поместить структуру
 			compositionFieldRV, err := row.FieldRV(compositionField)
 			if err != nil {
-				return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Composition field='%s' value by in index", row.Entity.Name, compositionField.Name))
+				errors.Append(requestID, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Composition field='%s' value by in index", row.Entity.Name, compositionField.Name)))
 			}
 
 			// Если исходных данных нет, то пробросим
@@ -214,90 +212,90 @@ func (s *Service) processMarshalComposition(ctx context.Context, requestID uint6
 			compositionRows, keyArgs, err := s.marshalComposition(ctx, requestID, row, compositionField, action, cascadeUp, cascadeDown, validate, calculate)
 			if err != nil {
 				errors.Append(requestID, err)
-				//return err
-			}
+			} else {
 
-			if compositionRows != nil {
+				if compositionRows != nil {
 
-				// Если типы можно присваивать
-				if reflect.TypeOf(compositionRows.Value).AssignableTo(compositionField.ReflectType()) {
+					// Если типы можно присваивать
+					if reflect.TypeOf(compositionRows.Value).AssignableTo(compositionField.ReflectType()) {
 
-					_log.Debug("Reference Composition - Entity FOUND: requestID, entityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
+						_log.Debug("Reference Composition - Entity FOUND: requestID, entityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
-					compositionFieldRV.Set(compositionRows.RV) // Встроим ссылку на slice в структуру
+						compositionFieldRV.Set(compositionRows.RV) // Встроим ссылку на slice в структуру
 
-					// Сохранить объект как reference на поле
-					if err = row.SetCompositionUnsafe(compositionField, compositionRows); err != nil {
-						return err
-					}
+						// Сохранить объект как reference на поле
+						if err = row.SetCompositionUnsafe(compositionField, compositionRows); err != nil {
+							errors.Append(requestID, err)
+							continue
+						}
 
-					{ // Добавить себя в реверсивную ссылку Composition-Association
-						if toReference := reference.ToReference(); toReference != nil {
+						{ // Добавить себя в реверсивную ссылку Composition-Association
+							if toReference := reference.ToReference(); toReference != nil {
 
-							// Реверсивная reference должна быть типа Association
-							if toReference.Type == _meta.REFERENCE_TYPE_ASSOCIATION {
+								// Реверсивная reference должна быть типа Association
+								if toReference.Type == _meta.REFERENCE_TYPE_ASSOCIATION {
 
-								// toReference.field - поле зеркального данному Composition-Association
-								if associationField := toReference.Field(); associationField != nil {
+									// toReference.field - поле зеркального данному Composition-Association
+									if associationField := toReference.Field(); associationField != nil {
 
-									var rowAssociation *_meta.Object
+										var rowAssociation *_meta.Object
 
-									// Создать копию объекта без тегов, чтобы исключить рекурсии при выводе в JSON / XML
-									// Сформировать выходную структуру - все поля, но без tag
-									if rowAssociation, err = s.newRowAllEmptyTag(requestID, row.Entity, row.Options); err != nil {
-										return err
+										// Создать копию объекта без тегов, чтобы исключить рекурсии при выводе в JSON / XML
+										// Сформировать выходную структуру - все поля, но без tag
+										if rowAssociation, err = s.newRowAllEmptyTag(requestID, row.Entity, row.Options); err != nil {
+											errors.Append(requestID, err)
+										} else {
+											_log.Debug("Deep CopyField Struct - rowAssociation: entityName", row.Entity.Name)
+											if err = row.Entity.CopyObjectStruct(row, rowAssociation, row.Fields); err != nil {
+												errors.Append(requestID, err)
+											} else {
+												// По всем строкам Composition проставим ссылку на Association
+												for _, rowComposition := range compositionRows.Objects {
+
+													// найдем значение поля, в которое поместить структуру
+													associationFieldRV, err := rowComposition.FieldRV(associationField)
+													if err != nil {
+														errors.Append(requestID, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition ='%s' - FromEntityName '%s', ToReference '%s' ERROR get Association field='%s' value by in index", row.Entity.Name, reference.Name, toEntity.Name, toReference.Name, associationField.Name)))
+														continue
+													}
+
+													associationFieldRV.Set(rowAssociation.RV) // Встроим ссылку на структуру в структуру
+
+													// Сохранить копию текущей строки как Association на поле
+													if err = rowComposition.SetAssociationUnsafe(associationField, rowAssociation); err != nil {
+														errors.Append(requestID, err)
+														continue
+													}
+												}
+											}
+										}
 									} else {
-										// Скопируем только
-										_log.Debug("Deep CopyField Struct - rowAssociation: entityName", row.Entity.Name)
-										if err = row.Entity.CopyObjectStruct(row, rowAssociation, row.Fields); err != nil {
-											return err
-										}
-									}
-
-									// По всем строкам Composition проставим ссылку на Association
-									for _, rowComposition := range compositionRows.Objects {
-
-										// найдем значение поля, в которое поместить структуру
-										associationFieldRV, err := rowComposition.FieldRV(associationField)
-										if err != nil {
-											return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition ='%s' - FromEntityName '%s', ToReference '%s' ERROR get Association field='%s' value by in index", row.Entity.Name, reference.Name, toEntity.Name, toReference.Name, associationField.Name))
-										}
-
-										associationFieldRV.Set(rowAssociation.RV) // Встроим ссылку на структуру в структуру
-
-										// Сохранить копию текущей строки как Association на поле
-										if err = rowComposition.SetAssociationUnsafe(associationField, rowAssociation); err != nil {
-											return err
-										}
+										errors.Append(requestID, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition ='%s' - FromEntityName '%s', ToReference '%s' empty field pointer", row.Entity.Name, reference.Name, toEntity.Name, toReference.Name)))
 									}
 								} else {
-									return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition ='%s' - FromEntityName '%s', ToReference '%s' empty field pointer", row.Entity.Name, reference.Name, toEntity.Name, toReference.Name))
+									errors.Append(requestID, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition ='%s' - FromEntityName '%s', ToReference '%s' incorrect reference type '%s'", row.Entity.Name, reference.Name, toEntity.Name, toReference.Name, toReference.Type)))
 								}
-							} else {
-								return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition ='%s' - FromEntityName '%s', ToReference '%s' incorrect reference type '%s'", row.Entity.Name, reference.Name, toEntity.Name, toReference.Name, toReference.Type))
 							}
-						}
-					} // Добавить себя в реверсивную ссылку Composition-Association
+						} // Добавить себя в реверсивную ссылку Composition-Association
 
+					} else {
+						errors.Append(requestID, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' incompatible Struct type CompositionField='%s' CompositionFieldType='%s', compositionRowsType='%s'", row.Entity.Name, compositionField.Name, compositionField.ReflectType().String(), reflect.TypeOf(compositionRows.Value).String())).PrintfError())
+					}
 				} else {
-					return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' incompatible Struct type CompositionField='%s' CompositionFieldType='%s', compositionRowsType='%s'", row.Entity.Name, compositionField.Name, compositionField.ReflectType().String(), reflect.TypeOf(compositionRows.Value).String())).PrintfError()
-				}
-			} else {
-				_log.Debug("Reference Composition - Entity NOT FOUND: requestID, entityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields, keyArgs", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString(), keyArgs)
+					_log.Debug("Reference Composition - Entity NOT FOUND: requestID, entityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields, keyArgs", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString(), keyArgs)
 
-				// Ссылка обязательная - ошибка
-				if reference.Required {
-					mes := _mes.NewTypedMessage(requestID, _mes.MES_API_REFERENCE_DOES_NOT_EXISTS_ERROR, row.Entity.Name, compositionField.Name, reference.FieldsString(), toEntity.Name, toKey.Name, toKey.FieldsString(), _meta.ArgsToString("','", keyArgs...))
-					mess.AddMessage(&mes)
+					// Ссылка обязательная - ошибка
+					if reference.Required {
+						mes := _mes.NewTypedMessage(requestID, _mes.MES_API_REFERENCE_DOES_NOT_EXISTS_ERROR, row.Entity.Name, compositionField.Name, reference.FieldsString(), toEntity.Name, toKey.Name, toKey.FieldsString(), _meta.ArgsToString("','", keyArgs...))
+						mess.AddMessage(&mes)
+					}
 				}
-
-				continue
 			}
 		}
 
 		if len(errors) > 0 {
 			_log.Debug("ERROR - Reference Association: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
-			return errors.Error(requestID, fmt.Sprintf("Process PrePut Association error - Entity '%s'", row.Entity.Name))
+			return errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Composition - marshal error", row.Entity.Name, row.KeysValueString()))
 		} else {
 			_log.Debug("SUCCESS - Reference Association: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
 			return nil

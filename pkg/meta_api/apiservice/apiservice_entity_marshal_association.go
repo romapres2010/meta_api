@@ -33,7 +33,7 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, row 
 		reference := associationField.Reference()
 		toEntity := reference.ToEntity()
 		toKey := reference.ToKey()
-		mess := &_mes.Messages{}
+		//mess := &_mes.Messages{}
 		errors := _err.Errors{}
 
 		_log.Debug("Reference: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
@@ -63,30 +63,34 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, row 
 				return nil, nil, err
 			}
 
-			//_log.Info(fmt.Sprintf("associationField.Name='%s', 3 - exprFieldRV.String()='%s'", associationField.Name, associationFieldRV.String()))
+			{ // Два режима работы, либо получаем на вход *struct{}, либо *map[string]interface{}
+				if associationFieldRV.Kind() == reflect.Ptr && reflect.Indirect(associationFieldRV).Kind() == reflect.Struct {
+					// TODO - вложенные *struct{} нужно разобрать в Object и выстроить association и composition
+					// Если получили *struct{}, то можем брать ее напрямую - конвертация не нужна
+					associationRow.SetFromRV(associationFieldRV)
 
-			// Два режима работы, либо получаем на вход *struct{}, либо *map[string]interface{}
-			if associationFieldRV.Kind() == reflect.Ptr && reflect.Indirect(associationFieldRV).Kind() == reflect.Struct {
-
-				// TODO - вложенные *struct{} нужно разобрать в Object и выстроить association и composition
-				// Если получили *struct{}, то можем брать ее напрямую - конвертация не нужна
-				associationRow.SetFromRV(associationFieldRV)
-
-			} else {
-
-				// Ожидаем получить на вход *map[string]interface{} - скопируем только те поля, которые нужные в ответе
-				if err = toEntity.CopyMapToStruct(reflect.Indirect(reflect.Indirect(associationFieldRV)).Interface(), associationRow, optionsRef.Fields); err != nil {
-					errors.Append(requestID, err) // накапливаем ошибки
 				} else {
-					if associationRow != nil {
-						// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
-						xmlName := associationField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
-						if err = associationRow.SetXmlNameValue(xmlName); err != nil {
-							return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Association '%s', reference Entity '%s' - ERROR set XMLName", row.Entity.Name, associationField.Name, optionsRef.Entity.Name)).PrintfError()
+					// Ожидаем получить на вход *map[string]interface{} - скопируем только те поля, которые нужные в ответе
+					//if err = toEntity.CopyMapToStruct(reflect.Indirect(reflect.Indirect(associationFieldRV)).Interface(), associationRow, optionsRef.Fields); err != nil {
+					if empty, err := toEntity.CopyMapToStruct(associationFieldRV.Interface(), associationRow, optionsRef.Fields); err != nil {
+						errors.Append(requestID, err) // накапливаем ошибки
+					} else {
+						if empty {
+							// Пустая map - на выход
+							return nil, nil, nil
 						}
 					}
 				}
-			}
+			} // Два режима работы, либо получаем на вход *struct{}, либо *map[string]interface{}
+
+			{ // Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
+				if associationRow != nil {
+					xmlName := associationField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
+					if err = associationRow.SetXmlNameValue(xmlName); err != nil {
+						errors.Append(requestID, err) // накапливаем ошибки
+					}
+				}
+			} // Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
 
 			//{ // Если строка существует по PK UK - взять ее, иначе ошибка
 			//	var rowsByKey = make(map[*_meta.Key]*_meta.Object, len(associationRow.Entity.Keys)) // извлеченные строки по всем ключам, они могут не совпадать при ошибке в ключах
@@ -146,20 +150,21 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, row 
 				}
 			} // Рекурсивная обработка каскадно
 
-			if len(errors) > 0 || mess.HasAnyError() {
+			//if len(errors) > 0 || mess.HasAnyError() {
+			if len(errors) > 0 {
 				_log.Debug("ERROR: requestID, row.EntityName, duration, errors", requestID, row.Entity.Name, time.Now().Sub(tic), errors)
 
-				if mess.HasAnyError() {
-					mesErrors := mess.GetMessages().Errors(row.Options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
-					errors.AppendErrors(requestID, mesErrors)
-				}
+				//if mess.HasAnyError() {
+				//	mesErrors := mess.GetMessages().Errors(row.Options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
+				//	errors.AppendErrors(requestID, mesErrors)
+				//}
 
 				if row.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
 					if err = associationRow.SetErrorValue(&errors); err != nil {
 						errors.Append(requestID, err)
 					}
 				} else {
-					return nil, nil, errors.Error(requestID, fmt.Sprintf("Process PrePut Association error - Entity '%s', Association '%s'", row.Entity.Name, associationField.Name))
+					return nil, nil, errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Association '%s' - marshal error", row.Entity.Name, row.KeysValueString(), associationField.Name))
 				}
 			} else {
 				_log.Debug("SUCCESS: requestID, row.EntityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
@@ -193,28 +198,21 @@ func (s *Service) processMarshalAssociation(ctx context.Context, requestID uint6
 
 		// На вход получаем только указатели на struct
 		if row.RV.Kind() != reflect.Ptr || reflect.Indirect(row.RV).Kind() != reflect.Struct {
-			//return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "row.Value must to be pointer to struct", []interface{}{row.RV.Kind().String(), reflect.Indirect(row.RV).Kind()}).PrintfError()
 			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "row.Value must to be pointer to struct", []interface{}{row.RV.String(), reflect.Indirect(row.RV).Kind()}).PrintfError()
 		}
 
-		// По всем виртуальным поля
+		// По всем виртуальным поля Association
 		associationMap := row.Entity.AssociationMap()
 		for _, associationField := range associationMap {
 
+			if err = associationField.CheckFieldReference(); err != nil {
+				errors.Append(requestID, err)
+				continue
+			}
+
 			reference := associationField.Reference()
-			if reference == nil {
-				return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s', Association '%s' - empty 'Reference' pointer", row.Entity.Name, reference.Name)).PrintfError()
-			}
-
 			toEntity := reference.ToEntity()
-			if toEntity == nil {
-				return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s', Association '%s' - empty 'toEntity' pointer", row.Entity.Name, reference.Name)).PrintfError()
-			}
-
 			toKey := reference.ToKey()
-			if toKey == nil {
-				return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s', Association '%s' - empty 'toKey' pointer", row.Entity.Name, reference.Name)).PrintfError()
-			}
 
 			// проверим, что поле в есть в списке ограничений
 			if row.Fields != nil && len(row.Fields) > 0 {
@@ -229,7 +227,7 @@ func (s *Service) processMarshalAssociation(ctx context.Context, requestID uint6
 			// Найдем значение поля, которое содержит не разобранные данные, в него же поместим структуру
 			associationFieldRV, err := row.FieldRV(associationField)
 			if err != nil {
-				return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Association field='%s' value by in index", row.Entity.Name, associationField.Name))
+				errors.Append(requestID, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Association field='%s' value by in index", row.Entity.Name, associationField.Name)))
 			}
 
 			// Если исходных данных нет, то пробросим
@@ -241,51 +239,50 @@ func (s *Service) processMarshalAssociation(ctx context.Context, requestID uint6
 			associationRow, keyArgs, err := s.marshalAssociation(ctx, requestID, row, associationField, action, cascadeUp, cascadeDown, validate, calculate)
 			if err != nil {
 				errors.Append(requestID, err)
-				//return err
-			}
+			} else {
+				if associationRow != nil {
+					// Если типы можно присваивать
+					if reflect.TypeOf(associationRow.Value).AssignableTo(associationField.ReflectType()) {
+						_log.Debug("Reference Association - Entity FOUND: requestID, row.EntityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
-			if associationRow != nil {
-				// Если типы можно присваивать
-				if reflect.TypeOf(associationRow.Value).AssignableTo(associationField.ReflectType()) {
-					_log.Debug("Reference Association - Entity FOUND: requestID, row.EntityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
+						associationFieldRV.Set(associationRow.RV)
 
-					associationFieldRV.Set(associationRow.RV)
-					// Сохранить объект как reference на поле
-					if err = row.SetAssociationUnsafe(associationField, associationRow); err != nil {
-						return err
+						// Сохранить объект как reference на поле
+						if err = row.SetAssociationUnsafe(associationField, associationRow); err != nil {
+							errors.Append(requestID, err)
+							continue
+						}
+					} else {
+						// TODO - переделать все аналогичные ошибки на .String()
+						errors.Append(requestID, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' incompatible Struct type AssociationField='%s' AssociationFieldType='%s', rowRefPtrType='%s'", row.Entity.Name, associationField.Name, associationFieldRV.String(), associationRow.RV.String())).PrintfError())
 					}
 				} else {
-					// TODO - переделать все аналогичные ошибки на .String()
-					return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' incompatible Struct type AssociationField='%s' AssociationFieldType='%s', rowRefPtrType='%s'", row.Entity.Name, associationField.Name, associationFieldRV.String(), associationRow.RV.String())).PrintfError()
-				}
-			} else {
-				_log.Debug("Reference Association - Entity NOT FOUND: requestID, entityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields, keyArgs", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString(), keyArgs)
+					_log.Debug("Reference Association - Entity NOT FOUND: requestID, entityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields, keyArgs", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString(), keyArgs)
 
-				// Ссылка обязательная - ошибка
-				if reference.Required {
-					mes := _mes.NewTypedMessage(requestID, _mes.MES_API_REFERENCE_DOES_NOT_EXISTS_ERROR, row.Entity.Name, associationField.Name, reference.FieldsString(), toEntity.Name, toKey.Name, toKey.FieldsString(), _meta.ArgsToString("','", keyArgs...))
-					mess.AddMessage(&mes)
-				} else {
-					// Если все аргументы были пустыми, то нормальная ситуация для опционального ключа
-					if !_meta.ArgsAllEmpty(keyArgs) {
+					// Ссылка обязательная - ошибка
+					if reference.Required {
 						mes := _mes.NewTypedMessage(requestID, _mes.MES_API_REFERENCE_DOES_NOT_EXISTS_ERROR, row.Entity.Name, associationField.Name, reference.FieldsString(), toEntity.Name, toKey.Name, toKey.FieldsString(), _meta.ArgsToString("','", keyArgs...))
 						mess.AddMessage(&mes)
+					} else {
+						associationFieldRV.Set(reflect.New(associationFieldRV.Type()).Elem()) // на вход могла прийти пустые данные - очистить поле
+
+						// Если все аргументы были пустыми, то нормальная ситуация для опционального ключа
+						if !_meta.ArgsAllEmpty(keyArgs) {
+							mes := _mes.NewTypedMessage(requestID, _mes.MES_API_REFERENCE_DOES_NOT_EXISTS_ERROR, row.Entity.Name, associationField.Name, reference.FieldsString(), toEntity.Name, toKey.Name, toKey.FieldsString(), _meta.ArgsToString("','", keyArgs...))
+							mess.AddMessage(&mes)
+						}
 					}
 				}
-
-				continue
 			}
 		}
 
 		if len(errors) > 0 {
 			_log.Debug("ERROR - Reference Association: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
-			return errors.Error(requestID, fmt.Sprintf("Process PrePut Association error - Entity '%s'", row.Entity.Name))
+			return errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Associations - marshal error", row.Entity.Name, row.KeysValueString()))
 		} else {
 			_log.Debug("SUCCESS - Reference Association: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
 			return nil
 		}
-
-		//return nil
 	}
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil && row.Entity != nil && row.Options != nil {}", []interface{}{s, row}).PrintfError()
 }

@@ -113,6 +113,7 @@ var CreateRowTestCase1 = RowTestCase{
 		"[db_order]":           "",
 		"[validate]":           "false",
 		"[multi_row]":          "false",
+		"[persist]":            "false",
 	},
 	RowData: `
 	{
@@ -302,6 +303,7 @@ var ConvertRowTestCase1 = RowTestCase{
 		"[db_order]":           "",
 		"[validate]":           "false",
 		"[multi_row]":          "true",
+		"[persist]":            "false",
 		//"[filter.]":            ".Code in ['ЮДГ','СГЭ']",
 	},
 	RowData: ConvertRowTestCase1Data,
@@ -324,6 +326,7 @@ var ConvertRowTestCase2 = RowTestCase{
 		"[db_order]":           "",
 		"[validate]":           "false",
 		"[multi_row]":          "true",
+		"[persist]":            "false",
 		"[filter.]":            ".Code in ['ЮДГ','СГЭ']",
 	},
 	RowData: ConvertRowTestCase2Data,
@@ -377,6 +380,7 @@ var SelectRowTestCase1 = RowTestCase{
 		"[db_order]":           "",
 		"[validate]":           "true",
 		"[multi_row]":          "true",
+		"[persist]":            "false",
 		"[filter.]":            ".IsParent",
 	},
 	RowData: ConvertRowTestCase1Data,

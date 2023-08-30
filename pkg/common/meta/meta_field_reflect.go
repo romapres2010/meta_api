@@ -104,17 +104,6 @@ func (field *Field) getReflectType() (reflect.Type, error) {
 
 		if !ok {
 			return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' - has usupperted 'internal_type'='%s'", field.entity.Name, field.Name, field.InternalType))
-			//// DEPRECATED
-			//// поля ссылочного типа определяем через KeyType
-			//switch field.KeyType {
-			//case FIELD_KEY_TYPE_FK1M:
-			//	reflectType, ok = reflectTypeMap[FIELD_TYPE_COMPOSITION]
-			//case FIELD_KEY_TYPE_FKM1:
-			//	reflectType, ok = reflectTypeMap[FIELD_TYPE_ASSOCIATION]
-			//default:
-			//	return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' - has usupperted 'internal_type'='%s'", field.entity.Name, field.Name, field.InternalType))
-			//}
-			//// DEPRECATED
 		}
 		return reflectType, nil
 	}
