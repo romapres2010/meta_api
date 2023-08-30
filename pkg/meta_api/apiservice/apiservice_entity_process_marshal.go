@@ -74,9 +74,11 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 			}
 
 			// Валидация данных
-			if validate && s.validator != nil {
-				if err = s.validator.ValidateObject(requestID, row, mess); err != nil {
-					errors.Append(requestID, err)
+			if validate {
+				if row.Options.Global.Validate && s.validator != nil {
+					if err = s.validator.ValidateObject(requestID, row, mess); err != nil {
+						errors.Append(requestID, err)
+					}
 				}
 			}
 
