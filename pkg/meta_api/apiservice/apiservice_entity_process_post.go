@@ -123,14 +123,16 @@ func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action 
 
 			// Вычисляемые поля
 			if calculate {
-				if err = s.processFieldsExpressions(requestID, nil, rowOut, action, mess); err != nil {
-					errors.Append(requestID, err)
+				if !rowOut.Options.Global.SkipCalculation {
+					if err = s.processFieldsExpressions(requestID, nil, rowOut, action, mess); err != nil {
+						errors.Append(requestID, err)
+					}
 				}
 			}
 
 			// Валидация данных
 			if validate {
-				if objectOut.Options.Global.Validate && s.validator != nil {
+				if rowOut.Options.Global.Validate && s.validator != nil {
 					if err = s.validator.ValidateObject(requestID, rowOut, mess); err != nil {
 						errors.Append(requestID, err)
 					}
@@ -139,14 +141,14 @@ func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action 
 
 			// Встроить ошибку
 			if len(errors) > 0 || mess.HasAnyError() {
-				_log.Debug("ERROR: requestID, entityName, duration, errors", requestID, objectOut.Entity.Name, time.Now().Sub(tic), errors)
+				_log.Debug("ERROR: requestID, entityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), errors)
 
 				if mess.HasAnyError() {
-					mesErrors := mess.GetMessages().Errors(objectOut.Options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
+					mesErrors := mess.GetMessages().Errors(rowOut.Options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
 					errors.AppendErrors(requestID, mesErrors)
 				}
 
-				if objectOut.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
+				if rowOut.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
 					if err = rowOut.SetErrorValue(&errors); err != nil {
 						return err
 					}

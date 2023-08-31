@@ -292,13 +292,13 @@ api_service:
     entity_config_file: /app/defcfg/entities/global_entities.yaml  # глобальное имя файл с описанием meta, каждая сущность россыпью в каталоге
     populate_cache_on_start: false                   # наполнить cache при старте из БД
     query_option:
-#        delimiter: "[]"                          # [] разделить для определения спец параметров
         delimiter_start: "["                      # [ разделить начала для определения спец параметров
         delimiter_end: "]"                        # ] разделить конца для определения спец параметров
         tx: "tx"                                  # [tx] идентификатор внешней транзакции
         fields: "fields"                          # [fields] фильтрация список полей в ответе
         from_entity: "from_entity"                # [from_entity] имя входной сущности
         skip_cache: "skip_cache"                  # [skip_cache] принудительно считать из внешнего источника
+        skip_calculation: "skip_calculation"      # [skip_calculation] принудительно отключить все вычисления
         use_cache: "use_cache"                    # [use_cache] принудительно использовать кеширование - имеет приоритет над skip_cache
         embed_error: "embed_error"                # [embed_error] встраивать отдельные типы некритичных ошибок в текст ответа
         cascade_up: "cascade_up"                  # [cascade_up] сколько уровней вверх по FK

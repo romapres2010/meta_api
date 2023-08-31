@@ -110,7 +110,7 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, row 
 			//					// TODO - добавить параметр для проверки association
 			//					if !_meta.ArgsAllEmpty(assKeyArgs) {
 			//						// данные не нашли - ошибка
-			//						mes := _mes.NewTypedMessage(requestID, _mes.MES_API_NO_DATA_FOUND_ON_KEY_ERROR, associationRow.Entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", assKeyArgs...))
+			//						mes := _mes.NewTypedMessage(requestID, _mes.MES_API_NO_DATA_FOUND_ERROR, associationRow.Entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", assKeyArgs...))
 			//						mess.AddMessage(&mes)
 			//					}
 			//				}
@@ -144,20 +144,14 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, row 
 
 			{ // Рекурсивная обработка каскадно
 				if associationRow != nil {
-					if err = s.processMarshal(ctx, requestID, associationRow, action, cascadeUp, cascadeDown, validate, calculate, false, true); err != nil {
+					if err = s.processMarshal(ctx, requestID, associationRow, action, cascadeUp, cascadeDown, validate, calculate, false, false, true); err != nil {
 						errors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
 					}
 				}
 			} // Рекурсивная обработка каскадно
 
-			//if len(errors) > 0 || mess.HasAnyError() {
 			if len(errors) > 0 {
 				_log.Debug("ERROR: requestID, row.EntityName, duration, errors", requestID, row.Entity.Name, time.Now().Sub(tic), errors)
-
-				//if mess.HasAnyError() {
-				//	mesErrors := mess.GetMessages().Errors(row.Options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
-				//	errors.AppendErrors(requestID, mesErrors)
-				//}
 
 				if row.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
 					if err = associationRow.SetErrorValue(&errors); err != nil {

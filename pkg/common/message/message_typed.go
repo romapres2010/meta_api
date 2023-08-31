@@ -11,6 +11,7 @@ const MES_API_REFERENCE_DOES_NOT_EXISTS_ERROR = "REFERENCE_DOES_NOT_EXISTS"
 const MES_API_DUPLICATE_VALUE_ON_KEY_ERROR = "DUPLICATE_VALUE_ON_KEY"
 const MES_API_MISMATCH_VALUE_ON_KEY_ERROR = "MISMATCH_VALUE_ON_KEY"
 const MES_API_NO_DATA_FOUND_ON_KEY_ERROR = "NO_DATA_FOUND_ON_KEY"
+const MES_API_NO_DATA_FOUND_ERROR = "NO_DATA_FOUND"
 
 // Типизированные сообщения
 var globalTypedMessages = map[string]Message{
@@ -26,6 +27,7 @@ var globalTypedMessages = map[string]Message{
 
 	MES_API_REFERENCE_DOES_NOT_EXISTS_ERROR: {0, 0, MESSAGE_CRITICAL, MES_API_REFERENCE_DOES_NOT_EXISTS_ERROR, "Entity '%s' Reference '%s'['%s'] - Reference entity '%s' with key '%s'['%s']=['%s'] does not exists", nil, nil, nil},
 	MES_API_DUPLICATE_VALUE_ON_KEY_ERROR:    {0, 0, MESSAGE_CRITICAL, MES_API_DUPLICATE_VALUE_ON_KEY_ERROR, "Entity '%s' Key '%s' - duplicate value", nil, nil, nil},
+	MES_API_NO_DATA_FOUND_ON_KEY_ERROR:      {0, 0, MESSAGE_CRITICAL, MES_API_NO_DATA_FOUND_ON_KEY_ERROR, "Entity '%s' Key '%s' - no data found", nil, nil, nil},
 	MES_API_MISMATCH_VALUE_ON_KEY_ERROR:     {0, 0, MESSAGE_CRITICAL, MES_API_MISMATCH_VALUE_ON_KEY_ERROR, "Entity '%s' Key '%s' - mismatch value with Key '%s'", nil, nil, nil},
-	MES_API_NO_DATA_FOUND_ON_KEY_ERROR:      {0, 0, MESSAGE_CRITICAL, MES_API_NO_DATA_FOUND_ON_KEY_ERROR, "Entity '%s' Key '%s'['%s']=['%s'] - no data found", nil, nil, nil},
+	MES_API_NO_DATA_FOUND_ERROR:             {0, 0, MESSAGE_CRITICAL, MES_API_NO_DATA_FOUND_ERROR, "Entity '%s' Key '%s'['%s']=['%s'] - no data found", nil, nil, nil},
 }

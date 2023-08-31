@@ -114,6 +114,7 @@ var CreateRowTestCase1 = RowTestCase{
 		"[validate]":           "false",
 		"[multi_row]":          "false",
 		"[persist]":            "false",
+		"[skip_calculation]":   "true",
 	},
 	RowData: `
 	{

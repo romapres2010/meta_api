@@ -42,6 +42,7 @@ type GlobalOptions struct {
 	OutFormat        string // [out_format] формат вывода результата 'json', 'yaml', 'xml', 'xsl'
 	TxExternal       uint64 // [tx] идентификатор внешней транзакции
 	SkipCache        bool   // [skip_cache] принудительно считать из внешнего источника
+	SkipCalculation  bool   // [skip_calculation] принудительно отключить все вычисления
 	UseCache         bool   // [use_cache] принудительно использовать кеширование - имеет приоритет над skip_cache
 	EmbedError       bool   // [embed_error] встраивать отдельные типы некритичных ошибок в текст ответа
 	IgnoreExtraField bool   // [ignore_extra_field] игнорировать лишние поля в параметрах запроса

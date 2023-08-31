@@ -40,6 +40,7 @@ type QueryOptionConfig struct {
 	FromEntity       string `yaml:"from_entity" json:"from_entity"`               // [from_entity] имя входной сущности
 	Fields           string `yaml:"fields" json:"fields"`                         // [fields] фильтрация список полей в ответе
 	SkipCache        string `yaml:"skip_cache" json:"skip_cache"`                 // [skip_cache] принудительно считать из внешнего источника
+	SkipCalculation  string `yaml:"skip_calculation" json:"skip_calculation"`     // [skip_calculation] принудительно отключить все вычисления
 	UseCache         string `yaml:"use_cache" json:"use_cache"`                   // [use_cache] принудительно использовать кеширование - имеет приоритет над skip_cache
 	EmbedError       string `yaml:"embed_error" json:"embed_error"`               // [embed_error] встраивать отдельные типы некритичных ошибок в текст ответа
 	CascadeUp        string `yaml:"cascade_up" json:"cascade_up"`                 // [cascade_up] сколько уровней вверх по FK
@@ -65,6 +66,7 @@ type QueryOptionConfig struct {
 	FromEntityFull       string `yaml:"-" json:"-"`
 	FieldsFull           string `yaml:"-" json:"-"`
 	SkipCacheFull        string `yaml:"-" json:"-"`
+	SkipCalculationFull  string `yaml:"-" json:"-"`
 	UseCacheFull         string `yaml:"-" json:"-"`
 	EmbedErrorFull       string `yaml:"-" json:"-"`
 	CascadeUpFull        string `yaml:"-" json:"-"`
@@ -112,6 +114,7 @@ func (cfg *QueryOptionConfig) init() {
 		cfg.FromEntityFull = delimiterStart + cfg.FromEntity + delimiterEnd
 		cfg.FieldsFull = delimiterStart + cfg.Fields + delimiterEnd
 		cfg.SkipCacheFull = delimiterStart + cfg.SkipCache + delimiterEnd
+		cfg.SkipCalculationFull = delimiterStart + cfg.SkipCalculation + delimiterEnd
 		cfg.UseCacheFull = delimiterStart + cfg.UseCache + delimiterEnd
 		cfg.EmbedErrorFull = delimiterStart + cfg.EmbedError + delimiterEnd
 		cfg.CascadeUpFull = delimiterStart + cfg.CascadeUp + delimiterEnd

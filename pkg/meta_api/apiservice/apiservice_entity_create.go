@@ -221,7 +221,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 		} // Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
 
 		{ // Предобработка - каскадная обработка, вычисления - валидацию не делать
-			if err = s.processMarshal(ctx, requestID, rowIn, _meta.EXPR_ACTION_PRE_MARSHAL, -1, -1, false, true, true, false); err != nil {
+			if err = s.processMarshal(ctx, requestID, rowIn, _meta.EXPR_ACTION_PRE_MARSHAL, -1, -1, false, true, true, false, false); err != nil {
 				errors.Append(requestID, err)
 			}
 		} // Предобработка - каскадная обработка, вычисления - валидацию не делать

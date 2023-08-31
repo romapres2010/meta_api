@@ -336,6 +336,7 @@ func (s *Service) parseGlobalOptions(requestID uint64, entity *_meta.Entity, que
 			multiRowOption        = queryOptions[s.cfg.QueryOption.MultiRowFull]         // признак многострочной обработки
 			staticFilteringOption = queryOptions[s.cfg.QueryOption.StaticFilteringFull]  // признак статической фильтрации
 			persistOption         = queryOptions[s.cfg.QueryOption.PersistFull]          // признак, что отправлять данные в хранилище
+			skipCalculationOption = queryOptions[s.cfg.QueryOption.SkipCalculationFull]  // принудительно отключить все вычисления
 		)
 
 		_log.Debug("START: requestID", requestID)
@@ -375,6 +376,8 @@ func (s *Service) parseGlobalOptions(requestID uint64, entity *_meta.Entity, que
 		gopt.StaticFiltering = staticFilteringOption == "true"
 
 		gopt.Persist = persistOption == "true"
+
+		gopt.SkipCalculation = skipCalculationOption == "true"
 
 		gopt.OutTrace = outTraceOption == "true"
 

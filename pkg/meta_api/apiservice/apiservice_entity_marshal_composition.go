@@ -107,7 +107,7 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, row 
 
 				{ // Рекурсивная обработка каскадно
 					if compositionRow != nil {
-						if err = s.processMarshal(ctx, requestID, compositionRow, action, cascadeUp, cascadeDown, validate, calculate, true, false); err != nil {
+						if err = s.processMarshal(ctx, requestID, compositionRow, action, cascadeUp, cascadeDown, validate, calculate, true, false, false); err != nil {
 							localErrors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
 						}
 					}
