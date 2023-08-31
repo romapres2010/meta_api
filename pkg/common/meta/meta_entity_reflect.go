@@ -54,6 +54,39 @@ func (entity *Entity) FieldRV(field *Field, row *Object) (value reflect.Value, e
 	return reflect.Value{}, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if entity != nil && field != nil && row != nil && entity == row.Entity {}", []interface{}{entity, field, row}).PrintfError()
 }
 
+// FieldValue - получить в указанной структуре значение поля
+func (entity *Entity) FieldValue(field *Field, row *Object) (value interface{}, err error) {
+	if entity != nil && field != nil && row != nil && entity == row.Entity {
+
+		if !row.RV.IsValid() {
+			return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - 'row' is not valid", entity.Name)).PrintfError()
+		}
+
+		keyArgFieldRV, errInner := entity.FieldRV(field, row)
+		if errInner != nil {
+			return nil, err
+		} else {
+			switch keyArgFieldRV.Kind() {
+			case reflect.Float32, reflect.Float64:
+				value = keyArgFieldRV.Float()
+			case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+				value = keyArgFieldRV.Int()
+			case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+				value = keyArgFieldRV.Uint()
+			case reflect.Bool:
+				value = keyArgFieldRV.Bool()
+			case reflect.String:
+				value = keyArgFieldRV.String()
+			default:
+				value = keyArgFieldRV.Interface() // Дорогая операция
+			}
+		}
+
+		return value, nil
+	}
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if entity != nil && field != nil && row != nil && entity == row.Entity {}", []interface{}{entity, field, row}).PrintfError()
+}
+
 // FieldsValue - получить в указанной структуре поля по списку
 func (entity *Entity) FieldsValue(fields Fields, row *Object) (values []interface{}, err error) {
 	if entity != nil && fields != nil && len(fields) > 0 && row != nil && entity == row.Entity {
@@ -64,14 +97,13 @@ func (entity *Entity) FieldsValue(fields Fields, row *Object) (values []interfac
 
 		values = make([]interface{}, 0, len(fields))
 
-		// Сформируем список критериев для поиска по ключу - порядок полей должен совпадать
 		for i, field := range fields {
 			if field != nil {
-				keyArgFieldRV, errInner := entity.FieldRV(field, row)
+				fieldValue, errInner := entity.FieldValue(field, row)
 				if errInner != nil {
-					return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, errInner, fmt.Sprintf("Entity '%s' - ERROR get field '%s' by in index", entity.Name, field.Name)).PrintfError()
+					return nil, err
 				} else {
-					values = append(values, keyArgFieldRV.Interface()) // Дорогая операция
+					values = append(values, fieldValue)
 				}
 			} else {
 				return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - empty field pointer '%v'", entity.Name, i)).PrintfError()
@@ -96,11 +128,11 @@ func (entity *Entity) FieldsRV(fields Fields, row *Object) (values []reflect.Val
 		// Сформируем список критериев для поиска по ключу - порядок полей должен совпадать
 		for i, field := range fields {
 			if field != nil {
-				keyArgFieldRV, errInner := entity.FieldRV(field, row)
+				fieldRV, errInner := entity.FieldRV(field, row)
 				if errInner != nil {
 					return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, errInner, fmt.Sprintf("Entity '%s' - ERROR get field '%s' by in index", entity.Name, field.Name)).PrintfError()
 				} else {
-					values = append(values, keyArgFieldRV) // Дорогая операция
+					values = append(values, fieldRV) // Дорогая операция
 				}
 			} else {
 				return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - empty field pointer '%v'", entity.Name, i)).PrintfError()

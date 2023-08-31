@@ -142,6 +142,13 @@ func (o *Object) KeysValueString() string {
 	return ""
 }
 
+func (o *Object) FieldValue(field *Field) (value interface{}, err error) {
+	if o != nil && o.Entity != nil {
+		return o.Entity.FieldValue(field, o)
+	}
+	return reflect.Value{}, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
+}
+
 func (o *Object) FieldRV(field *Field) (value reflect.Value, err error) {
 	if o != nil && o.Entity != nil {
 		return o.Entity.FieldRV(field, o)

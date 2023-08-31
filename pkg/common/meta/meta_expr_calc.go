@@ -43,19 +43,17 @@ func (ex *Expr) CalculateField(externalId uint64, row *Object, exprVm *vm.VM) (o
 
 		// Сформируем набор значений полей для вычисления
 		for _, exprField := range ex.fields {
-			if exprFieldRV, err := row.FieldRV(exprField); err != nil {
+			if fieldValue, err := row.FieldValue(exprField); err != nil {
 				return nil, err
 			} else {
-				if exprFieldRV.IsValid() {
-					// В выражении может быть указано не имя поля, а его таг 'expr'
-					env[exprField.GetTag("expr", true)] = exprFieldRV.Interface()
-				}
+				// В выражении может быть указано не имя поля, а его таг 'expr'
+				env[exprField.GetTag("expr", true)] = fieldValue
 			}
 		}
 
 		// вызовем расчет
 		if output, err = ex.Run(externalId, env, exprVm); err != nil {
-			//if output, err = ex.Run(externalId, row.Value, exprVm); err != nil { // снижает производительность в 10 раз
+			//if output, err = ex.Run(externalId, row.Value, exprVm); err != nil { // снижает производительность в 5 раз
 			return nil, err
 		}
 
