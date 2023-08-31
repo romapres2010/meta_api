@@ -9,38 +9,38 @@ Server Software:
 Server Hostname:        127.0.0.1
 Server Port:            3000
 
-Document Path:          /app/system/entities/convert/Asset/json?[out_format]=json&[from_entity]=Asset&[multi_row]=true&[use_cache]=true
+Document Path:          /app/system/entities/convert/Asset/json?[out_format]=json&[from_entity]=Asset&[multi_row]=true&[use_cache]=true&[embed_error]=true
 Document Length:        Variable
 
 Concurrency Level:      1
-Time taken for tests:   323.895 seconds
+Time taken for tests:   486.870 seconds
 Complete requests:      1000
 Failed requests:        0
 Keep-Alive requests:    0
-Total transferred:      7869571000 bytes
-Total body sent:        7869695000
-HTML transferred:       7869421000 bytes
-Requests per second:    3.09 [#/sec] (mean)
-Time per request:       323.895 [ms] (mean)
-Time per request:       323.895 [ms] (mean, across all concurrent requests)
-Transfer rate:          23727.23 [Kbytes/sec] received
-                        23727.60 kb/s sent
-                        47454.84 kb/s total
+Total transferred:      11027347057 bytes
+Total body sent:        7869714000
+HTML transferred:       11027200152 bytes
+Requests per second:    2.05 [#/sec] (mean)
+Time per request:       486.870 [ms] (mean)
+Time per request:       486.870 [ms] (mean, across all concurrent requests)
+Transfer rate:          22118.62 [Kbytes/sec] received
+                        15785.05 kb/s sent
+                        37903.67 kb/s total
 
 Connection Times (ms)
               min  mean[+/-sd] median   max
-Connect:        0    1   1.7      0      16
-Processing:   251  323  31.5    318     448
-Waiting:      244  304  30.4    299     422
-Total:        259  324  31.6    318     449
+Connect:        0    1   0.5      1       2
+Processing:   403  486  34.1    484     729
+Waiting:      385  461  32.3    460     706
+Total:        404  487  34.2    485     730
 
 Percentage of the requests served within a certain time (ms)
-  50%    318
-  66%    333
-  75%    344
-  80%    349
-  90%    369
-  95%    384
-  98%    399
-  99%    410
- 100%    449 (longest request)
+  50%    485
+  66%    499
+  75%    508
+  80%    513
+  90%    528
+  95%    543
+  98%    567
+  99%    579
+ 100%    730 (longest request)

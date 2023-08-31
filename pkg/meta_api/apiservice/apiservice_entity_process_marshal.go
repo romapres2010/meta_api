@@ -20,7 +20,6 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 		errors := _err.Errors{}
 
 		_log.Debug("START: requestID, row.EntityName", requestID, row.Entity.Name)
-		//_log.Info("START: requestID, row.EntityName, PKValue()", requestID, row.Entity.Name, _meta.ArgsToString("','", row.PKValue()...))
 
 		// Обрабатываем только структуры
 		if row.IsSlice {
@@ -66,7 +65,6 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 				}
 			}
 
-			// TODO - в композиции сохраняется копия на родителя без тегов - последующие вычисления не подхватываются с
 			// Обработать FK 1:M - при отрицательном cascadeDown - обрабатываем все уровни без ограничений
 			if len(row.Entity.CompositionMap()) > 0 && (cascadeDown > 0 || cascadeDown < 0) {
 				//  уровень уменьшаем на 1, 0 - означает только себя
@@ -76,9 +74,11 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 			}
 
 			// Валидация данных
-			if validate && s.validator != nil {
-				if err = s.validator.ValidateObject(requestID, row, mess); err != nil {
-					errors.Append(requestID, err)
+			if validate {
+				if row.Options.Global.Validate && s.validator != nil {
+					if err = s.validator.ValidateObject(requestID, row, mess); err != nil {
+						errors.Append(requestID, err)
+					}
 				}
 			}
 
@@ -116,7 +116,7 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 						errors.Append(requestID, err)
 					}
 				} else {
-					return errors.Error(requestID, fmt.Sprintf("Process PrePut error - Entity '%s', Keys[%s]", row.Entity.Name, row.KeysValueString()))
+					return errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s] - marshal error", row.Entity.Name, row.KeysValueString()))
 				}
 			} else {
 				_log.Debug("SUCCESS: requestID, row.EntityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))

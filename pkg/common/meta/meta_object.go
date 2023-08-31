@@ -149,6 +149,38 @@ func (o *Object) FieldRV(field *Field) (value reflect.Value, err error) {
 	return reflect.Value{}, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
 }
 
+//func (o *Object) NotEmptyFieldRV(field *Field) (value reflect.Value, empty bool, err error) {
+//	if o != nil && o.Entity != nil && field != nil {
+//		value, err = o.FieldRV(field)
+//		if err != nil {
+//			return reflect.Value{}, false, err
+//		} else {
+//			if value.IsValid() && !value.IsNil() && !value.IsZero() {
+//
+//				var value2 reflect.Value
+//
+//				if value.Kind() == reflect.Ptr {
+//					value2 = reflect.Indirect(value)
+//				} else if value.Kind() == reflect.Interface {
+//					value2 = reflect.Indirect(value)
+//				}
+//
+//				if value.Kind() == reflect.Ptr {
+//					value2 = reflect.Indirect(value)
+//				}
+//
+//				switch value2.Kind() {
+//				case reflect.Struct:
+//					return value, true, nil
+//
+//				}
+//
+//			}
+//		}
+//	}
+//	return reflect.Value{}, false, err
+//}
+
 func (o *Object) SetErrorValue(errors *_err.Errors) (err error) {
 	if o != nil && o.Entity != nil {
 		if err = o.Entity.SetErrorValue(o, errors); err != nil {

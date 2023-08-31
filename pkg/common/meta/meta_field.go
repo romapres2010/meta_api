@@ -284,6 +284,23 @@ func (field *Field) Reference() *Reference {
 	return nil
 }
 
+func (field *Field) CheckFieldReference() error {
+	if field != nil {
+		if field.Reference() == nil {
+			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s', Field '%s' - empty 'Reference' pointer", field.entity.Name, field.Name)).PrintfError()
+		}
+
+		if field.Reference().ToEntity() == nil {
+			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s', Field '%s', Reference '%s' - empty 'toEntity' pointer", field.entity.Name, field.Name, field.Reference().Name)).PrintfError()
+		}
+
+		if field.Reference().ToKey() == nil {
+			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s', Field '%s', Reference '%s' - empty 'toKey' pointer", field.entity.Name, field.Name, field.Reference().Name)).PrintfError()
+		}
+	}
+	return nil
+}
+
 func (field *Field) GetTagName(format string, useNameAsDefault bool) string {
 	if field != nil {
 		tag := field.Tag.GetName(format)
