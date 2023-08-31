@@ -5,11 +5,13 @@ import (
 	"reflect"
 	"strings"
 
+	"github.com/antonmedv/expr/vm"
+
 	_err "github.com/romapres2010/meta_api/pkg/common/error"
 	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
-func (ex *Expr) CalculateField(externalId uint64, row *Object) (output interface{}, err error) {
+func (ex *Expr) CalculateField(externalId uint64, row *Object, exprVm *vm.VM) (output interface{}, err error) {
 	if ex != nil && ex.entity != nil && ex.program != nil && row != nil && row.RV.IsValid() {
 
 		// Функция восстановления после паники в reflect
@@ -37,7 +39,7 @@ func (ex *Expr) CalculateField(externalId uint64, row *Object) (output interface
 			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression '%s' Code=['%s'] - incorrect 'type' '%s'. Must be '%s'", ex.entity.Name, ex.field.Name, ex.Name, ex.Code, ex.Type, EXPR_CALCULATE))
 		}
 
-		env := make(map[string]interface{})
+		env := make(map[string]interface{}, len(ex.fields))
 
 		// Сформируем набор значений полей для вычисления
 		for _, exprField := range ex.fields {
@@ -52,7 +54,7 @@ func (ex *Expr) CalculateField(externalId uint64, row *Object) (output interface
 		}
 
 		// вызовем расчет
-		if output, err = ex.Run(externalId, env); err != nil {
+		if output, err = ex.Run(externalId, env, exprVm); err != nil {
 			return nil, err
 		}
 

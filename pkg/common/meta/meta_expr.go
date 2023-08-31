@@ -2,7 +2,6 @@ package meta
 
 import (
 	"fmt"
-
 	"github.com/antonmedv/expr"
 	"github.com/antonmedv/expr/vm"
 
@@ -283,7 +282,7 @@ func (ex *Expr) CheckAction(action ExprAction) bool {
 	return false
 }
 
-func (ex *Expr) Run(externalId uint64, env interface{}) (interface{}, error) {
+func (ex *Expr) Run(externalId uint64, env interface{}, exprVm *vm.VM) (output interface{}, err error) {
 	if ex != nil && ex.entity != nil && ex.program != nil {
 
 		if ex.Status != STATUS_ENABLED {
@@ -295,7 +294,13 @@ func (ex *Expr) Run(externalId uint64, env interface{}) (interface{}, error) {
 		}
 
 		//tic := time.Now()
-		if output, err := expr.Run(ex.program, env); err != nil {
+		if exprVm != nil {
+			output, err = exprVm.Run(ex.program, env)
+		} else {
+			output, err = expr.Run(ex.program, env)
+		}
+
+		if err != nil {
 			return nil, _err.WithCauseTyped(_err.ERR_ERROR, externalId, err, fmt.Sprintf("Entity '%s' Expression '%s' Code=['%s'] - error", ex.entity.Name, ex.Name, ex.Code)).PrintfError()
 		} else {
 			//_log.Info("SUCCESS: name, code, duration", ex.Name, ex.Code, time.Now().Sub(tic))

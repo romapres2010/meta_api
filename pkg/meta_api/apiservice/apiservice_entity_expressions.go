@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"time"
 
+	"github.com/antonmedv/expr/vm"
+
 	_err "github.com/romapres2010/meta_api/pkg/common/error"
 	_log "github.com/romapres2010/meta_api/pkg/common/logger"
 	_mes "github.com/romapres2010/meta_api/pkg/common/message"
@@ -29,6 +31,8 @@ func (s *Service) processFieldsExpressions(requestID uint64, rowIn *_meta.Object
 
 		_log.Debug("START: requestID, entityName, action", requestID, row.Entity.Name, action)
 
+		exprVm := &vm.VM{} // https://expr.medv.io/docs/Tips
+
 		// по всем выражениям, зарегистрированных на полях
 		for _, expr := range row.Entity.FieldsExpr() {
 			if expr.Field() != nil {
@@ -51,14 +55,14 @@ func (s *Service) processFieldsExpressions(requestID uint64, rowIn *_meta.Object
 
 				if expr.Type == _meta.EXPR_CALCULATE {
 					// Вычислим поля
-					if output, err := expr.CalculateField(requestID, row); err != nil {
+					if output, err := expr.CalculateField(requestID, row, exprVm); err != nil {
 						mess.AddTypedMessageErr(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, err, row.Entity.Name, expr.Field().Name, expr.Name)
 					} else {
 						_log.Debug("Success calculate: entityName, exprName, action, output", row.Entity.Name, expr.Name, action, output)
 					}
 				} else if expr.Type == _meta.EXPR_COPY && rowIn != nil {
 					// Скопируем поля из входной структуры, если ее нет - то не считать ошибкой
-					if output, err := expr.CopyField(requestID, rowIn, row); err != nil {
+					if output, err := expr.CopyField(requestID, rowIn, row, exprVm); err != nil {
 						mess.AddTypedMessageErr(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, err, row.Entity.Name, expr.Field().Name, expr.Name)
 					} else {
 						_log.Debug("Success copy: entityName, exprName, action, output", row.Entity.Name, expr.Name, action, output)
@@ -108,7 +112,7 @@ func (s *Service) processCompositionFiltering(requestID uint64, expr *_meta.Expr
 			}
 
 			// Выполним фильтрацию Composition
-			if rowsFiltered, err := expr.FilterSliceFromStructField(requestID, row); err != nil {
+			if rowsFiltered, err := expr.FilterSliceFromStructField(requestID, row, nil); err != nil {
 				// TODO - если ошибка фильтрации, то это равноценно пустой фильтрации? Очищать Composition
 				compositionFieldRV.Set(reflect.Zero(_meta.FIELD_TYPE_COMPOSITION_RT)) // Встроим пустой *interface{}
 				return nil, err
@@ -177,7 +181,7 @@ func (s *Service) processRowsFiltering(requestID uint64, expr *_meta.Expr, rowsI
 		if expr.Type == _meta.EXPR_FILTER {
 
 			// Выполним фильтрацию
-			if rowsFiltered, err := expr.FilterSlice(requestID, rowsIn); err != nil {
+			if rowsFiltered, err := expr.FilterSlice(requestID, rowsIn, nil); err != nil {
 				return nil, err
 				//return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' Expression '%s' Code ['%s'] - filtering error", rowsIn.Entity.Name, expr.Name, expr.Code))
 			} else {

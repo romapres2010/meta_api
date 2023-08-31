@@ -4,11 +4,13 @@ import (
 	"fmt"
 	"reflect"
 
+	"github.com/antonmedv/expr/vm"
+
 	_err "github.com/romapres2010/meta_api/pkg/common/error"
 	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
-func (ex *Expr) CopyField(externalId uint64, rowIn *Object, rowOut *Object) (output interface{}, err error) {
+func (ex *Expr) CopyField(externalId uint64, rowIn *Object, rowOut *Object, exprVm *vm.VM) (output interface{}, err error) {
 	if ex != nil && ex.entity != nil && ex.program != nil && rowIn != nil && rowIn.RV.IsValid() && rowOut != nil && rowOut.RV.IsValid() {
 
 		// Функция восстановления после паники в reflect
@@ -50,7 +52,7 @@ func (ex *Expr) CopyField(externalId uint64, rowIn *Object, rowOut *Object) (out
 		}
 
 		// вызовем расчет
-		if output, err = ex.Run(externalId, env); err != nil {
+		if output, err = ex.Run(externalId, env, exprVm); err != nil {
 			return nil, err
 		}
 
@@ -65,7 +67,7 @@ func (ex *Expr) CopyField(externalId uint64, rowIn *Object, rowOut *Object) (out
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if ex != nil && ex.Entity != nil && ex.program != nil && rowIn != nil && rowIn.Value.IsValid() && && rowOut != nil && rowOut.Value.IsValid() {}", []interface{}{ex, rowIn, rowOut}).PrintfError()
 }
 
-func (ex *Expr) Convert(externalId uint64, rowIn *Object, rowOut *Object) (output interface{}, err error) {
+func (ex *Expr) Convert(externalId uint64, rowIn *Object, rowOut *Object, exprVm *vm.VM) (output interface{}, err error) {
 	if ex != nil && ex.entity != nil && ex.program != nil && rowIn != nil && rowIn.RV.IsValid() && rowOut != nil && rowOut.RV.IsValid() {
 
 		// На вход получаем только указатели на struct
@@ -99,7 +101,7 @@ func (ex *Expr) Convert(externalId uint64, rowIn *Object, rowOut *Object) (outpu
 		}
 
 		// вызовем расчет
-		if output, err = ex.Run(externalId, env); err != nil {
+		if output, err = ex.Run(externalId, env, exprVm); err != nil {
 			return nil, err
 		}
 
