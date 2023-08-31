@@ -177,7 +177,7 @@
             }
         },
         {
-            "status": "ENABLED",
+            "status": "DISABLED",
             "required": true,
             "name": "Password",
             "internal_type": "null.String",

@@ -1,0 +1,1485 @@
+{
+    "status": "ENABLED",
+    "name": "WorkTask",
+	"storage_name": "Msutoir",
+    "inherit_from": "NamedEntity",
+    "skip_cache": true,
+    "alias": {
+        "display_name": "Work Task",
+        "full_name": "Work Task (Журнал заданий)"
+    },
+    "db_storage": {
+        "schema_name": "msutoir",
+        "table_name": "work_task",
+        "direct_sql_where": "deleted_date is null"
+    },
+    "tag": {
+        "json": "work_task",
+        "xml": "work_task",
+        "xls": "Журнал заданий",
+        "xls_sheet": "Журнал заданий"
+    },
+    "modify": {
+        "update_restrict": true,
+        "delete_restrict": true
+    },
+    "references": [
+        {
+            "status": "ENABLED",
+            "name": "PreviousTask",
+            "required": false,
+            "to_entity": "WorkTask",
+            "to_key": "PK",
+            "type": "Association",
+            "fields": [
+                "PreviousTaskId"
+            ],
+            "validate_rule": "",
+            "alias": {
+                "display_name": "PreviousTask",
+                "full_name": "PreviousTask (Предыдущее задание)"
+            },
+            "db_storage": {},
+            "tag": {
+                "json": "previous_task,omitempty",
+                "xml": "previous_task",
+                "xls": "Предыдущее задание"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "name": "WorkerUser",
+            "required": false,
+            "to_entity": "Users",
+            "to_key": "PK",
+            "type": "Association",
+            "fields": [
+                "WorkerId"
+            ],
+            "validate_rule": "",
+            "alias": {
+                "display_name": "Worker User",
+                "full_name": "Worker User (Исполнитель)"
+            },
+            "db_storage": {},
+            "tag": {
+                "json": "worker,omitempty",
+                "xml": "worker",
+                "xls": "Исполнитель"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "name": "WorkGroup",
+            "required": false,
+            "to_entity": "WorkGroup",
+            "to_key": "PK",
+            "type": "Association",
+            "fields": [
+                "WorkGroupId"
+            ],
+            "validate_rule": "",
+            "alias": {
+                "display_name": "Work Group",
+                "full_name": "Work Group (Рабочая группа)"
+            },
+            "db_storage": {},
+            "tag": {
+                "json": "work_group,omitempty",
+                "xml": "work_group",
+                "xls": "Рабочая группа"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "name": "AdditionalFeature",
+            "required": false,
+            "to_entity": "AdditionalFeature",
+            "to_key": "PK",
+            "type": "Association",
+            "fields": [
+                "AdditionalFeatureId"
+            ],
+            "validate_rule": "",
+            "alias": {
+                "display_name": "Additional Feature",
+                "full_name": "Additional Feature (Дополнительный признак)"
+            },
+            "db_storage": {},
+            "tag": {
+                "json": "additional_feature,omitempty",
+                "xml": "additional_feature",
+                "xls": "Дополнительный признак"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "name": "Division",
+            "required": false,
+            "to_entity": "Division",
+            "to_key": "PK",
+            "type": "Association",
+            "fields": [
+                "DivisionId"
+            ],
+            "validate_rule": "",
+            "alias": {
+                "display_name": "Division",
+                "full_name": "Division (Подразделение)"
+            },
+            "db_storage": {},
+            "tag": {
+                "json": "division,omitempty",
+                "xml": "division",
+                "xls": "Подразделение"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "name": "Currency",
+            "required": false,
+            "to_entity": "Currency",
+            "to_key": "PK",
+            "type": "Association",
+            "fields": [
+                "CurrencyId"
+            ],
+            "validate_rule": "",
+            "alias": {
+                "display_name": "Currency",
+                "full_name": "Currency (Валюта)"
+            },
+            "db_storage": {},
+            "tag": {
+                "json": "currency,omitempty",
+                "xml": "currency",
+                "xls": "Валюта"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "name": "Asset",
+            "required": false,
+            "to_entity": "Asset",
+            "to_key": "PK",
+            "type": "Association",
+            "fields": [
+                "AssetId"
+            ],
+            "validate_rule": "",
+            "alias": {
+                "display_name": "Asset",
+                "full_name": "Asset (Объект контроля)"
+            },
+            "db_storage": {},
+            "tag": {
+                "json": "asset,omitempty",
+                "xml": "asset",
+                "xls": "Объект контроля"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "name": "ServiceType",
+            "required": false,
+            "to_entity": "ServiceType",
+            "to_key": "PK",
+            "type": "Association",
+            "fields": [
+                "ServiceTypeId"
+            ],
+            "validate_rule": "",
+            "alias": {
+                "display_name": "Service Type",
+                "full_name": "Service Type (Вид воздействия)"
+            },
+            "db_storage": {},
+            "tag": {
+                "json": "service_type,omitempty",
+                "xml": "service_type",
+                "xls": "Вид воздействия"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "name": "ControlledParameter",
+            "required": false,
+            "to_entity": "ControlledParameter",
+            "to_key": "PK",
+            "type": "Association",
+            "fields": [
+                "ControlledParameterId"
+            ],
+            "validate_rule": "",
+            "alias": {
+                "display_name": "Controlled Parameter",
+                "full_name": "Controlled Parameter (Контролируемый параметр)"
+            },
+            "db_storage": {},
+            "tag": {
+                "json": "controlled_parameter,omitempty",
+                "xml": "controlled_parameter",
+                "xls": "Контролируемый параметр"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "name": "DateInterval",
+            "required": false,
+            "to_entity": "DateInterval",
+            "to_key": "PK",
+            "type": "Association",
+            "fields": [
+                "DateIntervalId"
+            ],
+            "validate_rule": "",
+            "alias": {
+                "display_name": "Date Interval",
+                "full_name": "Date Interval (Интервал)"
+            },
+            "db_storage": {},
+            "tag": {
+                "json": "date_interval,omitempty",
+                "xml": "date_interval",
+                "xls": "Интервал"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "name": "RepairCycle",
+            "required": false,
+            "to_entity": "RepairCycle",
+            "to_key": "PK",
+            "type": "Association",
+            "fields": [
+                "RepairCycleId"
+            ],
+            "validate_rule": "",
+            "alias": {
+                "display_name": "Repair Cycle",
+                "full_name": "Repair Cycle (Ремонтный цикл)"
+            },
+            "db_storage": {},
+            "tag": {
+                "json": "repair_cycle,omitempty",
+                "xml": "repair_cycle",
+                "xls": "Ремонтный цикл"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "name": "ServiceRule",
+            "required": false,
+            "to_entity": "ServiceRule",
+            "to_key": "PK",
+            "type": "Association",
+            "fields": [
+                "ServiceRuleId"
+            ],
+            "validate_rule": "",
+            "alias": {
+                "display_name": "Service Rule",
+                "full_name": "Service Rule (Правило ППР)"
+            },
+            "db_storage": {},
+            "tag": {
+                "json": "service_rule,omitempty",
+                "xml": "service_rule",
+                "xls": "Правило ППР"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "name": "TypicalTask",
+            "required": false,
+            "to_entity": "TypicalTask",
+            "to_key": "PK",
+            "type": "Association",
+            "fields": [
+                "TypicalTaskId"
+            ],
+            "validate_rule": "",
+            "alias": {
+                "display_name": "Typical Task",
+                "full_name": "Typical Task (Типовое задание)"
+            },
+            "db_storage": {},
+            "tag": {
+                "json": "typical_task,omitempty",
+                "xml": "typical_task",
+                "xls": "Типовое задание"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "name": "Event",
+            "required": false,
+            "to_entity": "Event",
+            "to_key": "PK",
+            "type": "Association",
+            "fields": [
+                "EventId"
+            ],
+            "validate_rule": "",
+            "alias": {
+                "display_name": "Event",
+                "full_name": "Event (Мероприятие)"
+            },
+            "db_storage": {},
+            "tag": {
+                "json": "event,omitempty",
+                "xml": "event",
+                "xls": "Мероприятие"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "name": "CronRuleCondition",
+            "required": false,
+            "to_entity": "CronRuleCondition",
+            "to_key": "PK",
+            "type": "Association",
+            "fields": [
+                "CronId"
+            ],
+            "validate_rule": "",
+            "alias": {
+                "display_name": "CronRuleCondition",
+                "full_name": "CronRuleCondition (Правило cron)"
+            },
+            "db_storage": {},
+            "tag": {
+                "json": "cron_rule_condition,omitempty",
+                "xml": "cron_rule_condition",
+                "xls": "Правило cron"
+            }
+        }
+    ],
+    "fields": [
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "PreviousTaskId",
+            "internal_type": "*UIID",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Previous Task Id",
+                "full_name": "Previous Task Id (Id предыдущего задания)"
+            },
+            "db_storage": {
+                "column_name": "previous_task_id",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "previous_task_id",
+                "json": "previous_task_id",
+                "xml": "previous_task_id",
+                "xls": "Id предыдущего задания",
+                "sql": ",type:uuid"
+            },
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'PreviousTaskId' from association 'PreviousTask'",
+                    "type": "Calculate",
+                    "action": "POST_MARSHAL",
+                    "code": "PreviousTaskId != nil ? PreviousTaskId : (PreviousTask?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "PreviousTaskId",
+                        "PreviousTask"
+                    ]
+                }
+            ]
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "WorkerId",
+            "internal_type": "*UIID",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Worker Id",
+                "full_name": "Worker Id (Id Исполнителя)"
+            },
+            "db_storage": {
+                "column_name": "worker_id",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "worker_id",
+                "json": "worker_id",
+                "xml": "worker_id",
+                "xls": "Id Исполнителя",
+                "sql": ",type:uuid"
+            },
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'WorkerId' from association 'WorkerUser'",
+                    "type": "Calculate",
+                    "action": "POST_MARSHAL",
+                    "code": "WorkerId != nil ? WorkerId : (WorkerUser?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "WorkerId",
+                        "WorkerUser"
+                    ]
+                }
+            ]
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "WorkGroupId",
+            "internal_type": "*UIID",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "WorkGroupId",
+                "full_name": "WorkGroupId (Id рабочей группы)"
+            },
+            "db_storage": {
+                "column_name": "work_group_id",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "work_group_id",
+                "json": "work_group_id",
+                "xml": "work_group_id",
+                "xls": "Id рабочей группы",
+                "sql": ",type:uuid"
+            },
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'WorkGroupId' from association 'WorkGroup'",
+                    "type": "Calculate",
+                    "action": "POST_MARSHAL",
+                    "code": "WorkGroupId != nil ? WorkGroupId : (WorkGroup?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "WorkGroupId",
+                        "WorkGroup"
+                    ]
+                }
+            ]
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "AdditionalFeatureId",
+            "internal_type": "*UIID",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Additional Feature Id",
+                "full_name": "Additional Feature Id (Id дополнительного признака)"
+            },
+            "db_storage": {
+                "column_name": "additional_feature_id",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "additional_feature_id",
+                "json": "additional_feature_id",
+                "xml": "additional_feature_id",
+                "xls": "Id дополнительного признака",
+                "sql": ",type:uuid"
+            },
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'AdditionalFeatureId' from association 'AdditionalFeature'",
+                    "type": "Calculate",
+                    "action": "POST_MARSHAL",
+                    "code": "AdditionalFeatureId != nil ? AdditionalFeatureId : (AdditionalFeature?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "AdditionalFeatureId",
+                        "AdditionalFeature"
+                    ]
+                }
+            ]
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "DivisionId",
+            "internal_type": "*UIID",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Division Id",
+                "full_name": "Division Id (Id подразделения)"
+            },
+            "db_storage": {
+                "column_name": "division_id",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "division_id",
+                "json": "division_id",
+                "xml": "division_id",
+                "xls": "Id подразделения",
+                "sql": ",type:uuid"
+            },
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'DivisionId' from association 'Division'",
+                    "type": "Calculate",
+                    "action": "POST_MARSHAL",
+                    "code": "DivisionId != nil ? DivisionId : (Division?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "DivisionId",
+                        "Division"
+                    ]
+                }
+            ]
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "CurrencyId",
+            "internal_type": "*UIID",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Currency Id",
+                "full_name": "Currency Id (Id валюты)"
+            },
+            "db_storage": {
+                "column_name": "currency_id",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "currency_id",
+                "json": "currency_id",
+                "xml": "currency_id",
+                "xls": "Id валюты",
+                "sql": ",type:uuid"
+            },
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'CurrencyId' from association 'Currency'",
+                    "type": "Calculate",
+                    "action": "POST_MARSHAL",
+                    "code": "CurrencyId != nil ? CurrencyId : (Currency?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "CurrencyId",
+                        "Currency"
+                    ]
+                }
+            ]
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "AssetId",
+            "internal_type": "*UIID",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Asset Id",
+                "full_name": "Asset Id (Id объекта контроля)"
+            },
+            "db_storage": {
+                "column_name": "asset_id",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "asset_id",
+                "json": "asset_id",
+                "xml": "asset_id",
+                "xls": "Id объекта контроля",
+                "sql": ",type:uuid"
+            },
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'AssetId' from association 'Asset'",
+                    "type": "Calculate",
+                    "action": "POST_MARSHAL",
+                    "code": "AssetId != nil ? AssetId : (Asset?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "AssetId",
+                        "Asset"
+                    ]
+                }
+            ]
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "ServiceTypeId",
+            "internal_type": "*UIID",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "ServiceTypeId",
+                "full_name": "ServiceTypeId (Id вида воздействия)"
+            },
+            "db_storage": {
+                "column_name": "service_type_id",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "service_type_id",
+                "json": "service_type_id",
+                "xml": "service_type_id",
+                "xls": "Id вида воздействия",
+                "sql": ",type:uuid"
+            },
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'ServiceTypeId' from association 'ServiceType'",
+                    "type": "Calculate",
+                    "action": "POST_MARSHAL",
+                    "code": "ServiceTypeId != nil ? ServiceTypeId : (ServiceType?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "ServiceTypeId",
+                        "ServiceType"
+                    ]
+                }
+            ]
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "ControlledParameterId",
+            "internal_type": "*UIID",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Controlled Parameter Id",
+                "full_name": "Controlled Parameter Id (Id контролируемого параметра)"
+            },
+            "db_storage": {
+                "column_name": "controlled_parameter_id",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "controlled_parameter_id",
+                "json": "controlled_parameter_id",
+                "xml": "controlled_parameter_id",
+                "xls": "Id контролируемого параметра",
+                "sql": ",type:uuid"
+            },
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'ControlledParameterId' from association 'ControlledParameter'",
+                    "type": "Calculate",
+                    "action": "POST_MARSHAL",
+                    "code": "ControlledParameterId != nil ? ControlledParameterId : (ControlledParameter?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "ControlledParameterId",
+                        "ControlledParameter"
+                    ]
+                }
+            ]
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "DateIntervalId",
+            "internal_type": "*UIID",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Date Interval Id",
+                "full_name": "Date Interval Id (Id интервала)"
+            },
+            "db_storage": {
+                "column_name": "date_interval_id",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "date_interval_id",
+                "json": "date_interval_id",
+                "xml": "date_interval_id",
+                "xls": "Id интервала",
+                "sql": ",type:uuid"
+            },
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'DateIntervalId' from association 'DateInterval'",
+                    "type": "Calculate",
+                    "action": "POST_MARSHAL",
+                    "code": "DateIntervalId != nil ? DateIntervalId : (DateInterval?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "DateIntervalId",
+                        "DateInterval"
+                    ]
+                }
+            ]
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "RepairCycleId",
+            "internal_type": "*UIID",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Repair Cycle Id",
+                "full_name": "Repair Cycle Id (Id ремонтного цикла)"
+            },
+            "db_storage": {
+                "column_name": "repair_cycle_id",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "repair_cycle_id",
+                "json": "repair_cycle_id",
+                "xml": "repair_cycle_id",
+                "xls": "Id ремонтного цикла",
+                "sql": ",type:uuid"
+            },
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'RepairCycleId' from association 'RepairCycle'",
+                    "type": "Calculate",
+                    "action": "POST_MARSHAL",
+                    "code": "RepairCycleId != nil ? RepairCycleId : (RepairCycle?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "RepairCycleId",
+                        "RepairCycle"
+                    ]
+                }
+            ]
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "ServiceRuleId",
+            "internal_type": "*UIID",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Service Rule Id",
+                "full_name": "Service Rule Id (Id правила ППР)"
+            },
+            "db_storage": {
+                "column_name": "service_rule_id",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "service_rule_id",
+                "json": "service_rule_id",
+                "xml": "service_rule_id",
+                "xls": "Id правила ППР",
+                "sql": ",type:uuid"
+            },
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'ServiceRuleId' from association 'ServiceRule'",
+                    "type": "Calculate",
+                    "action": "POST_MARSHAL",
+                    "code": "ServiceRuleId != nil ? ServiceRuleId : (ServiceRule?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "ServiceRuleId",
+                        "ServiceRule"
+                    ]
+                }
+            ]
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "TypicalTaskId",
+            "internal_type": "*UIID",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Typical Task Id",
+                "full_name": "Typical Task Id (Id типового задания)"
+            },
+            "db_storage": {
+                "column_name": "typical_task_id",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "typical_task_id",
+                "json": "typical_task_id",
+                "xml": "typical_task_id",
+                "xls": "Id типового задания",
+                "sql": ",type:uuid"
+            },
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'TypicalTaskId' from association 'TypicalTask'",
+                    "type": "Calculate",
+                    "action": "POST_MARSHAL",
+                    "code": "TypicalTaskId != nil ? TypicalTaskId : (TypicalTask?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "TypicalTaskId",
+                        "TypicalTask"
+                    ]
+                }
+            ]
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "EventId",
+            "internal_type": "*UIID",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Event Id",
+                "full_name": "Event Id (Id мероприятия)"
+            },
+            "db_storage": {
+                "column_name": "event_id",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "event_id",
+                "json": "event_id",
+                "xml": "event_id",
+                "xls": "Id мероприятия",
+                "sql": ",type:uuid"
+            },
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'EventId' from association 'Event'",
+                    "type": "Calculate",
+                    "action": "POST_MARSHAL",
+                    "code": "EventId != nil ? EventId : (Event?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "EventId",
+                        "Event"
+                    ]
+                }
+            ]
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "CronId",
+            "internal_type": "*UIID",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Cron Id",
+                "full_name": "Cron Id (Id Cron)"
+            },
+            "db_storage": {
+                "column_name": "cron_id",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "cron_id",
+                "json": "cron_id",
+                "xml": "cron_id",
+                "xls": "Id Cron",
+                "sql": ",type:uuid"
+            },
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'CronId' from association 'CronRuleCondition'",
+                    "type": "Calculate",
+                    "action": "POST_MARSHAL",
+                    "code": "CronId != nil ? CronId : (CronRuleCondition?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "CronId",
+                        "CronRuleCondition"
+                    ]
+                }
+            ]
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "StartPlan",
+            "internal_type": "null.Time",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Start Plan",
+                "full_name": "Start Plan (Начало план)"
+            },
+            "db_storage": {
+                "column_name": "start_plan",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "start_plan",
+                "json": "start_plan",
+                "xml": "start_plan",
+                "xls": "Начало план"
+            },
+            "modify": {
+                "update_restrict": true
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "EndPlan",
+            "internal_type": "null.Time",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "End Plan",
+                "full_name": "End Plan (Окончание план)"
+            },
+            "db_storage": {
+                "column_name": "end_plan",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "end_plan",
+                "json": "end_plan",
+                "xml": "end_plan",
+                "xls": "Окончание план"
+            },
+            "modify": {
+                "update_restrict": true
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "StartFact",
+            "internal_type": "null.Time",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Start Fact",
+                "full_name": "Start Fact (Начало факт)"
+            },
+            "db_storage": {
+                "column_name": "start_fact",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "start_fact",
+                "json": "start_fact",
+                "xml": "start_fact",
+                "xls": "Начало факт"
+            },
+            "modify": {
+                "update_restrict": true
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "EndFact",
+            "internal_type": "null.Time",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "End Fact",
+                "full_name": "End Fact (Окончание факт)"
+            },
+            "db_storage": {
+                "column_name": "end_fact",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "end_fact",
+                "json": "end_fact",
+                "xml": "end_fact",
+                "xls": "Окончание факт"
+            },
+            "modify": {
+                "update_restrict": true
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "HasDefects",
+            "internal_type": "null.String",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Has Defects",
+                "full_name": "Has Defects (Несоответствие)"
+            },
+            "db_storage": {
+                "column_name": "has_defects",
+                "column_mandatory": false
+            },
+            "tag": {
+                "db": "has_defects",
+                "json": "has_defects",
+                "xml": "has_defects",
+                "xls": "Несоответствие"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "ExecutionPoint",
+            "internal_type": "null.String",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Execution Point",
+                "full_name": "Execution Point (Выполняется)"
+            },
+            "db_storage": {
+                "column_name": "execution_point",
+                "column_mandatory": false
+            },
+            "tag": {
+                "db": "execution_point",
+                "json": "execution_point",
+                "xml": "execution_point",
+                "xls": "Выполняется"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "ExecutionMethod",
+            "internal_type": "null.String",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Execution Method",
+                "full_name": "Execution Method (Способ выполнения)"
+            },
+            "db_storage": {
+                "column_name": "execution_method",
+                "column_mandatory": false
+            },
+            "tag": {
+                "db": "execution_method",
+                "json": "execution_method",
+                "xml": "execution_method",
+                "xls": "Способ выполнения"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "Status",
+            "internal_type": "null.String",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Status",
+                "full_name": "Status (Статус)"
+            },
+            "db_storage": {
+                "column_name": "status",
+                "column_mandatory": false
+            },
+            "tag": {
+                "db": "status",
+                "json": "status",
+                "xml": "status",
+                "xls": "Статус"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "PercentOverhead",
+            "internal_type": "null.Float",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "PercentOverhead",
+                "full_name": "PercentOverhead (% накладные)"
+            },
+            "db_storage": {
+                "column_name": "percent_overhead",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "percent_overhead",
+                "json": "percent_overhead",
+                "xml": "percent_overhead",
+                "xls": "% накладные"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "PercentIncome",
+            "internal_type": "null.Float",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Percent Income",
+                "full_name": "Percent Income (% прибыли)"
+            },
+            "db_storage": {
+                "column_name": "percent_income",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "percent_income",
+                "json": "percent_income",
+                "xml": "percent_income",
+                "xls": "% прибыли"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "PercentVat",
+            "internal_type": "null.Float",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Percent Vat",
+                "full_name": "Percent Vat (% НДС)"
+            },
+            "db_storage": {
+                "column_name": "percent_vat",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "percent_vat",
+                "json": "percent_vat",
+                "xml": "percent_vat",
+                "xls": "% НДС"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "PlanPayrollCost",
+            "internal_type": "null.Float",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Plan Payroll Cost",
+                "full_name": "Plan Payroll Cost (План ФОТ)"
+            },
+            "db_storage": {
+                "column_name": "plan_payroll_cost",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "plan_payroll_cost",
+                "json": "plan_payroll_cost",
+                "xml": "plan_payroll_cost",
+                "xls": "План ФОТ"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "PlanMaterialCost",
+            "internal_type": "null.Float",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Plan Material Cost",
+                "full_name": "Plan Material Cost (План МТР)"
+            },
+            "db_storage": {
+                "column_name": "plan_material_cost",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "plan_material_cost",
+                "json": "plan_material_cost",
+                "xml": "plan_material_cost",
+                "xls": "План МТР"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "PlanMechanismCost",
+            "internal_type": "null.Float",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Plan Mechanism Cost",
+                "full_name": "Plan Mechanism Cost (План машины)"
+            },
+            "db_storage": {
+                "column_name": "plan_mechanism_cost",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "plan_mechanism_cost",
+                "json": "plan_mechanism_cost",
+                "xml": "plan_mechanism_cost",
+                "xls": "План машины"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "PlanOverheadCost",
+            "internal_type": "null.Float",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Plan Overhead Cost",
+                "full_name": "Plan Overhead Cost (План накладные)"
+            },
+            "db_storage": {
+                "column_name": "plan_overhead_cost",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "plan_overhead_cost",
+                "json": "plan_overhead_cost",
+                "xml": "plan_overhead_cost",
+                "xls": "План накладные"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "PlanIncome",
+            "internal_type": "null.Float",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Plan Income",
+                "full_name": "Plan Income (План прибыль)"
+            },
+            "db_storage": {
+                "column_name": "plan_income",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "plan_income",
+                "json": "plan_income",
+                "xml": "plan_income",
+                "xls": "План прибыль"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "PlanTotal",
+            "internal_type": "null.Float",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Plan Total",
+                "full_name": "Plan Total (План итого)"
+            },
+            "db_storage": {
+                "column_name": "plan_total",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "plan_total",
+                "json": "plan_total",
+                "xml": "plan_total",
+                "xls": "План итого"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "PlanVat",
+            "internal_type": "null.Float",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Plan Vat",
+                "full_name": "Plan Vat (План НДС)"
+            },
+            "db_storage": {
+                "column_name": "plan_vat",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "plan_vat",
+                "json": "plan_vat",
+                "xml": "plan_vat",
+                "xls": "План НДС"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "PlanDocTotal",
+            "internal_type": "null.Float",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Plan Doc Total",
+                "full_name": "Plan Doc Total (План итого по документу)"
+            },
+            "db_storage": {
+                "column_name": "plan_doc_total",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "plan_doc_total",
+                "json": "plan_doc_total",
+                "xml": "plan_doc_total",
+                "xls": "План итого по документу"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "FactPayrollCost",
+            "internal_type": "null.Float",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Fact Payroll Cost",
+                "full_name": "Fact Payroll Cost (Факт ФОТ)"
+            },
+            "db_storage": {
+                "column_name": "fact_payroll_cost",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "fact_payroll_cost",
+                "json": "fact_payroll_cost",
+                "xml": "fact_payroll_cost",
+                "xls": "Факт ФОТ"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "FactMaterialCost",
+            "internal_type": "null.Float",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Fact Material Cost",
+                "full_name": "Fact Material Cost (Факт МТР)"
+            },
+            "db_storage": {
+                "column_name": "fact_material_cost",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "fact_material_cost",
+                "json": "fact_material_cost",
+                "xml": "fact_material_cost",
+                "xls": "Факт МТР"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "FactMechanismCost",
+            "internal_type": "null.Float",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Fact Mechanism Cost",
+                "full_name": "Fact Mechanism Cost (Факт машины)"
+            },
+            "db_storage": {
+                "column_name": "fact_mechanism_cost",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "fact_mechanism_cost",
+                "json": "fact_mechanism_cost",
+                "xml": "fact_mechanism_cost",
+                "xls": "Факт машины"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "FactOverheadCost",
+            "internal_type": "null.Float",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Fact Overhead Cost",
+                "full_name": "Fact Overhead Cost (Факт накладные)"
+            },
+            "db_storage": {
+                "column_name": "fact_overhead_cost",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "fact_overhead_cost",
+                "json": "fact_overhead_cost",
+                "xml": "fact_overhead_cost",
+                "xls": "Факт накладные"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "FactIncome",
+            "internal_type": "null.Float",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Fact Income",
+                "full_name": "Fact Income (Факт прибыль)"
+            },
+            "db_storage": {
+                "column_name": "fact_income",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "fact_income",
+                "json": "fact_income",
+                "xml": "fact_income",
+                "xls": "Факт прибыль"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "FactTotal",
+            "internal_type": "null.Float",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Fact Total",
+                "full_name": "Fact Total (Факт итого)"
+            },
+            "db_storage": {
+                "column_name": "fact_total",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "fact_total",
+                "json": "fact_total",
+                "xml": "fact_total",
+                "xls": "Факт итого"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "FactVat",
+            "internal_type": "null.Float",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Fact Vat",
+                "full_name": "Fact Vat (Факт НДС)"
+            },
+            "db_storage": {
+                "column_name": "fact_vat",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "fact_vat",
+                "json": "fact_vat",
+                "xml": "fact_vat",
+                "xls": "Факт НДС"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "FactDocTotal",
+            "internal_type": "null.Float",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Fact Doc Total",
+                "full_name": "Fact Doc Total (Факт итого по документу)"
+            },
+            "db_storage": {
+                "column_name": "fact_doc_total",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "fact_doc_total",
+                "json": "fact_doc_total",
+                "xml": "fact_doc_total",
+                "xls": "Факт итого по документу"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "required": true,
+            "name": "TaskNumber",
+            "internal_type": "null.Int",
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Task Number",
+                "full_name": "Task Number (Номер задания)"
+            },
+            "db_storage": {
+                "column_name": "task_number",
+                "column_mandatory": true
+            },
+            "tag": {
+                "db": "task_number",
+                "json": "task_number",
+                "xml": "task_number",
+                "xls": "Номер задания"
+            }
+        }
+    ]
+}
