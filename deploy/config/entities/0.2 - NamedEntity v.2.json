@@ -62,7 +62,7 @@
                     "status": "ENABLED",
                     "name": "NewUUID",
                     "type": "Calculate",
-                    "action": "PUT",
+                    "action": "PRE_MARSHAL",
                     "code": "PtrUUID(Id)",
                     "fields": [
                         "Id"

@@ -1,3 +1,4 @@
+#source_dir: "/app/defcfg/entities/"
 source_dir: "./../../cfg/entities/"
 definition:
     -   name: VersionedEntity

@@ -17,7 +17,7 @@
             "status": "ENABLED",
             "required": true,
             "name": "Version",
-            "internal_type": "int",
+            "internal_type": "null.Int",
             "validate_rule": "required",
             "alias": {
                 "display_name": "Version",
@@ -32,7 +32,19 @@
                 "json": "version",
                 "xml": "version",
                 "xls": "-"
-            }
+            },
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Version default",
+                    "type": "Calculate",
+                    "action": "PRE_MARSHAL",
+                    "code": "Version.Valid ? Version : IntFrom(1)",
+                    "fields": [
+                        "Version"
+                    ]
+                }
+            ]
         },
         {
             "status": "ENABLED",
@@ -84,7 +96,7 @@
                     "status": "ENABLED",
                     "name": "TimeNow",
                     "type": "Calculate",
-                    "action": "PUT",
+                    "action": "PRE_MARSHAL",
                     "code": "NullTimeNow()"
                 }
             ]
@@ -138,7 +150,7 @@
                     "status": "ENABLED",
                     "name": "TimeNow",
                     "type": "Calculate",
-                    "action": "PUT",
+                    "action": "PRE_MARSHAL",
                     "code": "NullTimeNow()"
                 }
             ]

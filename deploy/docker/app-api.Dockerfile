@@ -3,6 +3,7 @@
 ##
 
 FROM golang:1.21 AS build
+#FROM golang:1.21.0-windowsservercore-ltsc2022 AS build
 
 # Git commit, время сборки и базовая версия приложения передаются через аргументы docker
 ARG APP_COMMIT
@@ -26,17 +27,18 @@ COPY ./vendor ./vendor
 COPY ./deploy/config/. ./run/defcfg/
 
 # git commit, время сборки и базовая версия приложения встраиваются в пакет main
-RUN CGO_ENABLED=1 go build -v -mod vendor -ldflags "-X main.commit=${APP_COMMIT} -X main.buildTime=${APP_BUILD_TIME} -X main.version=${APP_VERSION}" -o ./run/main ./cmd/app/main.go
+#RUN CGO_ENABLED=1 go build -v -mod vendor -ldflags "-X main.commit=${APP_COMMIT} -X main.buildTime=${APP_BUILD_TIME} -X main.version=${APP_VERSION}" -o ./run/main ./cmd/app/main.go # Использовать, если _ "github.com/godror/godror"
+RUN CGO_ENABLED=0 go build -v -mod vendor -ldflags "-X main.commit=${APP_COMMIT} -X main.buildTime=${APP_BUILD_TIME} -X main.version=${APP_VERSION}" -o ./run/main ./cmd/app/main.go
 
 RUN echo "Based on commit: $APP_COMMIT" && echo "Build Time: $APP_BUILD_TIME" && echo "Version: $APP_VERSION"
 
 ##
 ## Deploy stage
 ##
-#FROM gcr.io/distroless/base-debian10
-#https://github.com/oracle/docker-images/pkgs/container/oraclelinux8-instantclient
-#FROM ghcr.io/oracle/oraclelinux8-instantclient:21
-FROM golang:1.21
+FROM gcr.io/distroless/base-debian10
+#FROM ghcr.io/oracle/oraclelinux8-instantclient:21 #https://github.com/oracle/docker-images/pkgs/container/oraclelinux8-instantclient
+#FROM golang:1.21 #Использовать, если _ "github.com/godror/godror"
+#FROM golang:1.21.0-windowsservercore-ltsc2022
 
 WORKDIR /app
 

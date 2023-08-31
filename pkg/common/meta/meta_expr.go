@@ -2,8 +2,10 @@ package meta
 
 import (
 	"fmt"
+
 	"github.com/antonmedv/expr"
 	"github.com/antonmedv/expr/vm"
+
 	_err "github.com/romapres2010/meta_api/pkg/common/error"
 )
 

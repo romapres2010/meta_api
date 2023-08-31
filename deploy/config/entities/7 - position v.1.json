@@ -16,7 +16,8 @@
     "tag": {
         "json": "position_",
         "xml": "position_",
-        "xls": "Должности"
+        "xls": "Должности",
+		"xls_sheet": "Должности"
     },
     "modify": {
         "update_restrict": true,

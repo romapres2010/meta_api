@@ -11,30 +11,18 @@
     "db_storage": {
         "schema_name": "msutoir",
         "table_name": "asset",
-        "direct_sql_where": "deleted_date is null",
-        "direct_sql_from": "select , , , from left join on name=$Name"
+        "direct_sql_where": "deleted_date is null"
     },
     "tag": {
         "json": "asset",
         "xml": "asset",
-        "xls": "Объект контроля"
+        "xls": "Объект контроля",
+		"xls_sheet": "Объект контроля"
     },
     "modify": {
         "update_restrict": true,
         "delete_restrict": true
     },
-    "expressions": [
-        {
-            "status": "ENABLED",
-            "name": "Filter Child Assert",
-            "type": "Filter",
-            "action": "POST_GET",
-            "code": "filter(Children, {.Code in ['ФТ', 'ФП']})",
-            "fields": [
-                "Children"
-            ]
-        }
-    ],
     "references": [
         {
             "status": "ENABLED",
@@ -191,19 +179,7 @@
                 "xml": "child_asset>asset",
                 "xls": "Объект контроля - потомок (заголовок)",
                 "xls_sheet": "Потомок (лист)"
-            },
-            "expressions": [
-                {
-                    "status": "ENABLED",
-                    "name": "Filter Child Assert",
-                    "type": "Filter",
-                    "action": "POST_GET",
-                    "code": "filter(Children, {.Code in ['ФТ', 'ИТД']})",
-                    "fields": [
-                        "Children"
-                    ]
-                }
-            ]
+            }
         }
     ],
     "fields": [
@@ -234,7 +210,7 @@
                     "name": "Get 'AssetClassId' from association 'AssetClass'",
                     "type": "Calculate",
                     "action": "POST_MARSHAL",
-                        "code": "AssetClassId != nil ? AssetClassId : (AssetClass?.Id ?? PtrEmptyUUID())",
+                    "code": "AssetClassId != nil ? AssetClassId : (AssetClass?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "AssetClassId",
                         "AssetClass"
@@ -262,7 +238,20 @@
                 "xml": "division_owner_id",
                 "xls": "-"
             },
-            "modify": {}
+            "modify": {},
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'DivisionOwnerId' from association 'DivisionOwner'",
+                    "type": "Calculate",
+                    "action": "POST_MARSHAL",
+                    "code": "DivisionOwnerId != nil ? DivisionOwnerId : (DivisionOwner?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "DivisionOwnerId",
+                        "DivisionOwner"
+                    ]
+                }
+            ]
         },
         {
             "status": "ENABLED",
@@ -284,7 +273,20 @@
                 "xml": "division_service_id",
                 "xls": "-"
             },
-            "modify": {}
+            "modify": {},
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'DivisionServiceId' from association 'DivisionService'",
+                    "type": "Calculate",
+                    "action": "POST_MARSHAL",
+                    "code": "DivisionServiceId != nil ? DivisionServiceId : (DivisionService?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "DivisionServiceId",
+                        "DivisionService"
+                    ]
+                }
+            ]
         },
         {
             "status": "ENABLED",
@@ -306,7 +308,20 @@
                 "xml": "asset_criticality_id",
                 "xls": "-"
             },
-            "modify": {}
+            "modify": {},
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'AssetCriticalityId' from association 'AssetCriticality'",
+                    "type": "Calculate",
+                    "action": "POST_MARSHAL",
+                    "code": "AssetCriticalityId != nil ? AssetCriticalityId : (AssetCriticality?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "AssetCriticalityId",
+                        "AssetCriticality"
+                    ]
+                }
+            ]
         },
         {
             "status": "ENABLED",
@@ -328,7 +343,20 @@
                 "xml": "asset_type_id",
                 "xls": "-"
             },
-            "modify": {}
+            "modify": {},
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'AssetTypeId' from association 'AssetType'",
+                    "type": "Calculate",
+                    "action": "POST_MARSHAL",
+                    "code": "AssetTypeId != nil ? AssetTypeId : (AssetType?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "AssetTypeId",
+                        "AssetType"
+                    ]
+                }
+            ]
         },
         {
             "status": "ENABLED",
@@ -350,7 +378,20 @@
                 "xml": "asset_status_id",
                 "xls": "-"
             },
-            "modify": {}
+            "modify": {},
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'AssetStatusId' from association 'AssetStatus'",
+                    "type": "Calculate",
+                    "action": "POST_MARSHAL",
+                    "code": "AssetStatusId != nil ? AssetStatusId : (AssetStatus?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "AssetStatusId",
+                        "AssetStatus"
+                    ]
+                }
+            ]
         }
     ]
 }
