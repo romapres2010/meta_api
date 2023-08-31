@@ -55,6 +55,7 @@ func (ex *Expr) CalculateField(externalId uint64, row *Object, exprVm *vm.VM) (o
 
 		// вызовем расчет
 		if output, err = ex.Run(externalId, env, exprVm); err != nil {
+			//if output, err = ex.Run(externalId, row.Value, exprVm); err != nil { // снижает производительность в 10 раз
 			return nil, err
 		}
 
