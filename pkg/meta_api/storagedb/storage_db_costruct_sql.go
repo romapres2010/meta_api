@@ -54,7 +54,8 @@ func (s *Storage) constructSqlSelect(requestID uint64, entity *_meta.Entity, out
 		}
 
 		if directFrom {
-			sqlTable = "(" + entity.DbStorage.DirectSqlSelect + ") AS " + entity.Name
+			//sqlTable = "(" + entity.DbStorage.DirectSqlSelect + ") AS " + entity.Name
+			sqlTable = "(" + entity.DbStorage.DirectSqlSelect + ")"
 		} else {
 			if entity.DbStorage.TableName == "" {
 				err = _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' has not defined 'db.table_name'", entity.Name)).PrintfError()
