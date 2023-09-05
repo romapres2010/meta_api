@@ -1,6 +1,6 @@
 module github.com/romapres2010/meta_api
 
-go 1.21
+go 1.19
 
 require (
 	github.com/antonmedv/expr v1.14.3
@@ -33,12 +33,14 @@ require (
 
 require (
 	github.com/bytedance/sonic v1.10.0
+	github.com/jhump/protoreflect v1.15.2
 	github.com/stretchr/testify v1.8.4
 	gopkg.in/src-d/proteus.v1 v1.3.3
 )
 
 require (
 	github.com/beorn7/perks v1.0.1 // indirect
+	github.com/bufbuild/protocompile v0.6.0 // indirect
 	github.com/cespare/xxhash/v2 v2.2.0 // indirect
 	github.com/chenzhuoyu/base64x v0.0.0-20230717121745-296ad89f973d // indirect
 	github.com/chenzhuoyu/iasm v0.9.0 // indirect
@@ -76,9 +78,9 @@ require (
 	golang.org/x/arch v0.4.0 // indirect
 	golang.org/x/crypto v0.12.0 // indirect
 	golang.org/x/net v0.14.0 // indirect
+	golang.org/x/sync v0.3.0 // indirect
 	golang.org/x/sys v0.11.0 // indirect
 	golang.org/x/text v0.12.0 // indirect
-	google.golang.org/grpc v1.57.0 // indirect
 	gopkg.in/asn1-ber.v1 v1.0.0-20181015200546-f715ec2f112d // indirect
 	gopkg.in/ldap.v3 v3.1.0 // indirect
 	gopkg.in/src-d/go-parse-utils.v1 v1.1.2 // indirect
