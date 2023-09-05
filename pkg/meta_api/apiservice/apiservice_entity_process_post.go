@@ -40,7 +40,6 @@ func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action 
 
 		} else {
 
-			mess := &_mes.Messages{}
 			rowOut := objectOut // обработка одного объекта - struct
 
 			// Обработать Association
@@ -124,8 +123,14 @@ func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action 
 			// Вычисляемые поля
 			if calculate {
 				if !rowOut.Options.Global.SkipCalculation {
+					mess := &_mes.Messages{}
+
 					if err = s.processFieldsExpressions(requestID, nil, rowOut, action, mess); err != nil {
 						errors.Append(requestID, err)
+					}
+					if mess.HasAnyError() {
+						mesErrors := mess.GetMessages().Errors(rowOut.Options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
+						errors.AppendErrors(requestID, mesErrors)
 					}
 				}
 			}
@@ -133,20 +138,21 @@ func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action 
 			// Валидация данных
 			if validate {
 				if rowOut.Options.Global.Validate && s.validator != nil {
+					mess := &_mes.Messages{}
+
 					if err = s.validator.ValidateObject(requestID, rowOut, mess); err != nil {
 						errors.Append(requestID, err)
+					}
+					if mess.HasAnyError() {
+						mesErrors := mess.GetMessages().Errors(rowOut.Options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
+						errors.AppendErrors(requestID, mesErrors)
 					}
 				}
 			}
 
 			// Встроить ошибку
-			if len(errors) > 0 || mess.HasAnyError() {
+			if len(errors) > 0 {
 				_log.Debug("ERROR: requestID, entityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), errors)
-
-				if mess.HasAnyError() {
-					mesErrors := mess.GetMessages().Errors(rowOut.Options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
-					errors.AppendErrors(requestID, mesErrors)
-				}
 
 				if rowOut.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
 					if err = rowOut.SetErrorValue(&errors); err != nil {

@@ -147,7 +147,7 @@ func (entity *Entity) SetFieldValuePtr(field *Field, structPtrValue reflect.Valu
     return nil
 }
 
-func (entity *Entity) SetXmlNameValuePtr(structPtrValue reflect.Value, xmlName xml.Name) (err error) {
+func (entity *Entity) SetXmlNameValuePtr(structPtrValue reflect.Value, xmlName *xml.Name) (err error) {
     if entity != nil {
         if !structPtrValue.IsValid() {
             return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "'structPtrValue' is not valid", []interface{}{structPtrValue}).PrintfError()
@@ -157,7 +157,7 @@ func (entity *Entity) SetXmlNameValuePtr(structPtrValue reflect.Value, xmlName x
             if value, err := entity.FieldValuePtr(entity.xmlNameField, structPtrValue); err != nil {
                 return _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - ERROR get field '%s' by index", entity.Name, entity.xmlNameField.Name)).PrintfError()
             } else {
-                value.Set(reflect.ValueOf(xmlName))
+                value.Set(reflect.ValueOf(*xmlName))
             }
         } else {
             return _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - empty xmlNameField", entity.Name)).PrintfError()
