@@ -54,8 +54,10 @@ func (s *Service) ApiGetEntityMetaHandler(w http.ResponseWriter, r *http.Request
 			header[_http.HEADER_CONTENT_TYPE] = _http.HEADER_CONTENT_TYPE_XML_UTF8
 		case "yaml":
 			header[_http.HEADER_CONTENT_TYPE] = _http.HEADER_CONTENT_TYPE_PLAIN_UTF8
+		case "proto":
+			header[_http.HEADER_CONTENT_TYPE] = _http.HEADER_CONTENT_TYPE_PLAIN_UTF8
 		default:
-			return requestBuf, nil, http.StatusBadRequest, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "Allowed only format='json', 'yaml', 'xml'", format).PrintfError()
+			return requestBuf, nil, http.StatusBadRequest, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "Allowed only format='json', 'yaml', 'xml', 'proto'", format).PrintfError()
 		}
 
 		_log.Debug("SUCCESS: requestID", requestID)
