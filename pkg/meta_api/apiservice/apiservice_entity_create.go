@@ -10,7 +10,6 @@ import (
     _ctx "github.com/romapres2010/meta_api/pkg/common/ctx"
     _err "github.com/romapres2010/meta_api/pkg/common/error"
     _log "github.com/romapres2010/meta_api/pkg/common/logger"
-    _mes "github.com/romapres2010/meta_api/pkg/common/message"
     _meta "github.com/romapres2010/meta_api/pkg/common/meta"
     _metrics "github.com/romapres2010/meta_api/pkg/common/metrics"
     _recover "github.com/romapres2010/meta_api/pkg/common/recover"
@@ -82,14 +81,14 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
 
         if options.Global.MultiRow {
             // создать строки во внешнем сервисе - поддерживается встраивание ошибок в исходный запрос
-            if outObject, err = s.createMultiUnsafe(localCtx, requestID, entity, options, inObject); err != nil {
+            if outObject, err = s.createMultiUnsafe(localCtx, requestID, entity, options, options.CascadeUp, options.CascadeDown, inObject); err != nil {
                 if outObject == nil { // структуры с встроенной ошибкой нет - возвращаем просто ошибки
                     return nil, inFormat, err
                 }
             }
         } else {
             // создать строку во внешнем сервисе
-            if outObject, err = s.createSingleUnsafe(localCtx, requestID, entity, options, inObject); err != nil {
+            if outObject, err = s.createSingleUnsafe(localCtx, requestID, entity, options, options.CascadeUp, options.CascadeDown, inObject); err != nil {
                 if outObject == nil { // структуры с встроенной ошибкой нет - возвращаем просто ошибки
                     return nil, inFormat, err
                 }
@@ -116,7 +115,7 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
 }
 
 // createMultiUnsafe создать строки во внешнем сервисе
-func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entity *_meta.Entity, options *_meta.Options, rowsIn *_meta.Object) (rowsOut *_meta.Object, err error) {
+func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entity *_meta.Entity, options *_meta.Options, cascadeUp int, cascadeDown int, rowsIn *_meta.Object) (rowsOut *_meta.Object, err error) {
     if s != nil && s.storageMap != nil && entity != nil && rowsIn != nil && options != nil {
 
         tic := time.Now()
@@ -134,7 +133,7 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entit
 
         //// На вход получаем только указатели на slice
         //if rowsIn.RV.Kind() != reflect.Ptr || reflect.Indirect(rowsIn.RV).Kind() != reflect.Slice {
-        //	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowsIn.Value must to be pointer to slice", []interface{}{rowsIn.RV.Kind().String(), reflect.Indirect(rowsIn.RV).Kind().String()}).PrintfError()
+        //	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowsIn.Value must be pointer to slice", []interface{}{rowsIn.RV.Kind().String(), reflect.Indirect(rowsIn.RV).Kind().String()}).PrintfError()
         //}
 
         // Разрешено ли запрашивать
@@ -163,7 +162,7 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entit
                 rowsIn.AppendObject(rowIn)
 
                 // создать строку во внешнем сервисе
-                if rowOut, err := s.createSingleUnsafe(ctx, requestID, entity, options, rowIn); err != nil {
+                if rowOut, err := s.createSingleUnsafe(ctx, requestID, entity, options, cascadeUp, cascadeDown, rowIn); err != nil {
 
                     // Если ошибки встраиваем, то добавить структуру ответа в общий список
                     if options.Global.EmbedError && rowOut != nil {
@@ -196,7 +195,7 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, entit
 }
 
 // createSingleUnsafe создать строку во внешнем сервисе
-func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, entity *_meta.Entity, options *_meta.Options, rowIn *_meta.Object) (rowOut *_meta.Object, err error) {
+func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, entity *_meta.Entity, options *_meta.Options, cascadeUp int, cascadeDown int, rowIn *_meta.Object) (rowOut *_meta.Object, err error) {
     if s != nil && s.storageMap != nil && entity != nil && rowIn != nil && options != nil {
 
         tic := time.Now()
@@ -206,7 +205,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
 
         // На вход получаем только указатели на struct
         if rowIn.RV.Kind() != reflect.Ptr || reflect.Indirect(rowIn.RV).Kind() != reflect.Struct {
-            return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowIn.Value must to be pointer to struct", []interface{}{rowIn.RV.Kind().String(), reflect.Indirect(rowIn.RV).Kind()}).PrintfError()
+            return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowIn.Value must be pointer to struct", []interface{}{rowIn.RV.Kind().String(), reflect.Indirect(rowIn.RV).Kind()}).PrintfError()
         }
 
         // Разрешено ли создавать
@@ -221,7 +220,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
         } // Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
 
         { // Предобработка - каскадная обработка, вычисления - валидацию не делать
-            if err = s.processMarshal(ctx, requestID, rowIn, _meta.EXPR_ACTION_PRE_MARSHAL, -1, -1, false, true, true, false, false); err != nil {
+            if err = s.processMarshal(ctx, requestID, rowIn, _meta.EXPR_ACTION_PRE_MARSHAL, cascadeUp, cascadeDown, false, true, true, false, false); err != nil {
                 errors.Append(requestID, err)
             }
         } // Предобработка - каскадная обработка, вычисления - валидацию не делать
@@ -283,21 +282,24 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, enti
             { // Постобработка - каскадная обработка, вычисления, валидация
                 if len(errors) == 0 {
                     if rowOut != nil {
-                        mess := _mes.Messages{}
-                        localErrors := _err.Errors{}
+                        //mess := _mes.Messages{}
+                        //localErrors := _err.Errors{}
 
                         // Пост обработка только для полей, которые нужно возвращать
-                        if err = s.processGet(ctx, requestID, rowIn, rowOut, _meta.EXPR_ACTION_GET, 1, 0, rowOut.Options.Global.Validate, true, &mess, &localErrors); err != nil {
-                            // TODO - если ошибки после создания?? откат транзакции?
-                            return nil, err
-                        } else {
-                            errors.AppendErrors(requestID, localErrors)
-
-                            // Все ошибки накапливаем общем массиве
-                            if mess.HasAnyError() {
-                                mesErrors := mess.GetMessages().Errors(options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
-                                errors.AppendErrors(requestID, mesErrors)
-                            }
+                        //if err = s.processGet(ctx, requestID, rowIn, rowOut, _meta.EXPR_ACTION_GET, 1, 0, rowOut.Options.Global.Validate, true, &mess, &localErrors); err != nil {
+                        if err = s.processGet(ctx, requestID, rowIn, rowOut, _meta.EXPR_ACTION_GET, 1, 0, rowOut.Options.Global.Validate, true); err != nil {
+                            errors.Append(requestID, err)
+                            //
+                            //    // TODO - если ошибки после создания?? откат транзакции?
+                            //    return nil, err
+                            //} else {
+                            //    errors.AppendErrors(requestID, localErrors)
+                            //
+                            //    // Все ошибки накапливаем общем массиве
+                            //    if mess.HasAnyError() {
+                            //        mesErrors := mess.GetMessages().Errors(options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
+                            //        errors.AppendErrors(requestID, mesErrors)
+                            //    }
                         }
                     } else {
                         // ситуация крайне странная

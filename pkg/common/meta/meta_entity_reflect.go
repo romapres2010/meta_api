@@ -30,7 +30,7 @@ func (entity *Entity) FieldRV(field *Field, row *Object) (value reflect.Value, e
 
         // На вход получаем только указатель на struct
         if rowValue.Kind() != reflect.Ptr || structValue.Kind() != reflect.Struct {
-            return reflect.Value{}, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "'row.Value' must to be pointer to struct", []interface{}{structValue.Kind()}).PrintfError()
+            return reflect.Value{}, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "'row.Value' must be pointer to struct", []interface{}{structValue.Kind()}).PrintfError()
         }
 
         fieldIndex := field.indexMap[row.StructType] // индекс поля в полученной структуре

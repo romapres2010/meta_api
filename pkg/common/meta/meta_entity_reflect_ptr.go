@@ -31,7 +31,7 @@ func (entity *Entity) FieldValuePtr(field *Field, structPtrValue reflect.Value) 
 
         // На вход получаем только указатель на struct
         if structPtrValue.Kind() != reflect.Ptr || structValue.Kind() != reflect.Struct {
-            return reflect.Value{}, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "'structPtrValue' must to be pointer to struct", []interface{}{structValue.Kind()}).PrintfError()
+            return reflect.Value{}, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "'structPtrValue' must be pointer to struct", []interface{}{structValue.Kind()}).PrintfError()
         }
 
         fieldIndex := field.indexMap[structType] // индекс поля в полученной структуре
