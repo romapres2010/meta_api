@@ -26,12 +26,12 @@ func (s *Storage) Create(ctx context.Context, requestID uint64, txExternalId uin
 
         // На вход получаем только указатели на struct
         if rowIn.RV.Kind() != reflect.Ptr || reflect.Indirect(rowIn.RV).Kind() != reflect.Struct {
-            return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowIn.Val must to be pointer to struct", []interface{}{rowIn.RV.Kind().String(), reflect.Indirect(rowIn.RV).Kind()}).PrintfError()
+            return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowIn.Val must be pointer to struct", []interface{}{rowIn.RV.Kind().String(), reflect.Indirect(rowIn.RV).Kind()}).PrintfError()
         }
 
         // На вход получаем только указатели на struct
         if rowOut.RV.Kind() != reflect.Ptr || reflect.Indirect(rowOut.RV).Kind() != reflect.Struct {
-            return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowOut.Val must to be pointer to struct", []interface{}{rowOut.RV.Kind().String(), reflect.Indirect(rowOut.RV).Kind()}).PrintfError()
+            return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowOut.Val must be pointer to struct", []interface{}{rowOut.RV.Kind().String(), reflect.Indirect(rowOut.RV).Kind()}).PrintfError()
         }
 
         // Сформировать SQL

@@ -91,7 +91,7 @@ func (s *Service) processGetComposition(ctx context.Context, requestID uint64, r
 
         // На вход получаем только указатели на struct
         if row.RV.Kind() != reflect.Ptr || reflect.Indirect(row.RV).Kind() != reflect.Struct {
-            return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "row.Value must to be pointer to struct", []interface{}{row.RV.Kind().String(), reflect.Indirect(row.RV).Kind()}).PrintfError()
+            return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "row.Value must be pointer to struct", []interface{}{row.RV.Kind().String(), reflect.Indirect(row.RV).Kind()}).PrintfError()
         }
 
         // По всем виртуальным поля
