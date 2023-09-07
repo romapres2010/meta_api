@@ -144,6 +144,12 @@ func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, enti
 		rowsFromRV := reflect.Indirect(rowsFrom.RV)
 		rowsFromRVLen := rowsFromRV.Len()
 
+		// Временный объект, в который буем копировать элементы slice для дальнейшей обработки
+		rowFromTmp, err := s.newRowRestrict(requestID, entity, options)
+		if err != nil {
+			return nil, err
+		}
+
 		// Сформировать выходную структуру - указатель на slice
 		if rowsOut, err = s.newSliceRestrict(requestID, entity, options, 0, rowsFromRVLen); err != nil {
 			return nil, err
@@ -156,11 +162,12 @@ func (s *Service) convertMultiUnsafe(ctx context.Context, requestID uint64, enti
 			for i := 0; i < rowsFromRVLen; i++ {
 				rowFromPtrRV := rowsFromRV.Index(i) // указатель на текущий элемент массива
 
-				rowFrom := rowsFrom.NewFromRV(rowFromPtrRV, false)
-				rowsFrom.AppendObject(rowFrom)
+				rowFromTmp.SetFromRV(rowFromPtrRV)
+				//rowFromTmp := rowsFrom.NewFromRV(rowFromPtrRV, false)
+				//rowsFrom.AppendObject(rowFromTmp)
 
 				// конвертировать строку
-				if rowOut, err := s.convertSingleUnsafe(ctx, requestID, entity, options, rowFrom); err != nil {
+				if rowOut, err := s.convertSingleUnsafe(ctx, requestID, entity, options, rowFromTmp); err != nil {
 
 					// Если ошибки встраиваем, то добавить структуру ответа в общий список
 					if options.Global.EmbedError && rowOut != nil {

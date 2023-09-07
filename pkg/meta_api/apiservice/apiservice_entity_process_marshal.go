@@ -60,7 +60,7 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 			}
 
 			// Обработать FK M:1 - при отрицательном cascadeUp - обрабатываем все уровни без ограничений
-			if len(row.Entity.AssociationMap()) > 0 && (cascadeUp > 0 || cascadeUp < 0) {
+			if len(row.Entity.AssociationMap()) > 0 && cascadeUp != 0 {
 				//  уровень уменьшаем на 1, 0 - означает только себя
 				if err = s.processMarshalAssociation(ctx, requestID, row, action, cascadeUp-1, cascadeDown, validate, calculate, mess); err != nil {
 					errors.Append(requestID, err)
@@ -68,7 +68,7 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 			}
 
 			// Обработать FK 1:M - при отрицательном cascadeDown - обрабатываем все уровни без ограничений
-			if len(row.Entity.CompositionMap()) > 0 && (cascadeDown > 0 || cascadeDown < 0) {
+			if len(row.Entity.CompositionMap()) > 0 && cascadeDown != 0 {
 				//  уровень уменьшаем на 1, 0 - означает только себя
 				if err = s.processMarshalComposition(ctx, requestID, row, action, cascadeUp, cascadeDown-1, validate, calculate, mess); err != nil {
 					errors.Append(requestID, err)
@@ -84,32 +84,32 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 				}
 			}
 
-			//{ // Проверка ключей PK, UK - дубль по ключу
-			//	if checkExists || checkNotExists {
-			//		for _, key := range row.Entity.Keys {
-			//			if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
-			//				exists, _, _, err := s.getByKeyUnsafe(ctx, requestID, row.Entity, row.Options, row, key)
-			//				if err != nil {
-			//					errors.Append(requestID, err)
-			//				} else {
-			//					if exists {
-			//						// Найден дубль по ключу
-			//						if checkExists {
-			//							mes := _mes.NewTypedMessage(requestID, _mes.MES_API_DUPLICATE_VALUE_ON_KEY_ERROR, row.Entity.Name, row.KeyValueString(key))
-			//							mess.AddMessage(&mes)
-			//						}
-			//					} else {
-			//						// Не найден по ключу
-			//						if checkNotExists {
-			//							mes := _mes.NewTypedMessage(requestID, _mes.MES_API_NO_DATA_FOUND_ON_KEY_ERROR, row.Entity.Name, row.KeyValueString(key))
-			//							mess.AddMessage(&mes)
-			//						}
-			//					}
-			//				}
-			//			}
-			//		}
-			//	}
-			//} // Проверка ключей PK, UK - дубль по ключу
+			{ // Проверка ключей PK, UK - дубль по ключу
+				if checkExists || checkNotExists {
+					for _, key := range row.Entity.Keys {
+						if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
+							exists, _, _, err := s.getByKeyUnsafe(ctx, requestID, row.Entity, row.Options, row, key)
+							if err != nil {
+								errors.Append(requestID, err)
+							} else {
+								if exists {
+									// Найден дубль по ключу
+									if checkExists {
+										mes := _mes.NewTypedMessage(requestID, _mes.MES_API_DUPLICATE_VALUE_ON_KEY_ERROR, row.Entity.Name, row.KeyValueString(key))
+										mess.AddMessage(&mes)
+									}
+								} else {
+									// Не найден по ключу
+									if checkNotExists {
+										mes := _mes.NewTypedMessage(requestID, _mes.MES_API_NO_DATA_FOUND_ON_KEY_ERROR, row.Entity.Name, row.KeyValueString(key))
+										mess.AddMessage(&mes)
+									}
+								}
+							}
+						}
+					}
+				}
+			} // Проверка ключей PK, UK - дубль по ключу
 
 			if len(errors) > 0 || mess.HasAnyError() {
 				_log.Debug("ERROR: requestID, row.EntityName, duration, errors", requestID, row.Entity.Name, time.Now().Sub(tic), errors)

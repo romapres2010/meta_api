@@ -45,7 +45,6 @@ func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action 
 			// Обработать Association
 			for _, associationRow := range rowOut.AssociationMap {
 				localErrors := _err.Errors{}
-				//if err = s.processPost(requestID, associationRow, action, validate, calculate, filter, mess, &localErrors); err != nil {
 				if err = s.processPost(requestID, associationRow, action, validate, calculate, filter); err != nil {
 					errors.Append(requestID, err)
 				} else {
@@ -58,7 +57,6 @@ func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action 
 			// Обработать Composition
 			for composition, compositionRows := range rowOut.CompositionMap {
 				localErrors := _err.Errors{}
-				//if err = s.processPost(requestID, compositionRows, action, validate, calculate, filter, mess, &localErrors); err != nil {
 				if err = s.processPost(requestID, compositionRows, action, validate, calculate, filter); err != nil {
 					errors.Append(requestID, err)
 				} else {
