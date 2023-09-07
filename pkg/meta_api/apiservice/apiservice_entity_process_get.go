@@ -37,7 +37,8 @@ func (s *Service) processGet(ctx context.Context, requestID uint64, rowIn *_meta
 			// Обработать FK 1:M - при отрицательном cascadeDown - обрабатываем все уровни без ограничений
 			if len(rowOut.Entity.CompositionMap()) > 0 && cascadeDown != 0 {
 				//  уровень уменьшаем на 1, 0 - означает только себя
-				if err = s.processGetComposition(ctx, requestID, rowOut, action, 0, cascadeDown-1, validate, calculate, mess); err != nil {
+				if err = s.processCompositions(ctx, requestID, rowOut, action, 0, cascadeDown-1, validate, calculate, s.getComposition); err != nil {
+					//if err = s.processGetComposition(ctx, requestID, rowOut, action, 0, cascadeDown-1, validate, calculate, mess); err != nil {
 					errors.Append(requestID, err)
 				}
 			}

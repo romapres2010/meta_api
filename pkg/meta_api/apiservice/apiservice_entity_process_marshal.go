@@ -68,10 +68,17 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 			}
 
 			// Обработать FK 1:M - при отрицательном cascadeDown - обрабатываем все уровни без ограничений
-			if len(row.Entity.CompositionMap()) > 0 && cascadeDown != 0 {
-				//  уровень уменьшаем на 1, 0 - означает только себя
-				if err = s.processMarshalComposition(ctx, requestID, row, action, cascadeUp, cascadeDown-1, validate, calculate, mess); err != nil {
-					errors.Append(requestID, err)
+			if len(row.Entity.CompositionMap()) > 0 {
+				if cascadeDown != 0 {
+					//  уровень уменьшаем на 1, 0 - означает только себя
+					if err = s.processCompositions(ctx, requestID, row, action, cascadeUp, cascadeDown-1, validate, calculate, s.marshalComposition); err != nil {
+						errors.Append(requestID, err)
+					}
+				} else {
+					// Если разбираем не на всю глубину, то нужно очистить лишние уровни
+					if err = s.clearCompositions(ctx, requestID, row); err != nil {
+						errors.Append(requestID, err)
+					}
 				}
 			}
 
