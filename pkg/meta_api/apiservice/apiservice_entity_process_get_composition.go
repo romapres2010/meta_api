@@ -1,76 +1,75 @@
 package apiservice
 
 import (
-	"context"
-	"fmt"
-	"time"
+    "context"
+    "fmt"
+    "time"
 
-	_err "github.com/romapres2010/meta_api/pkg/common/error"
-	_log "github.com/romapres2010/meta_api/pkg/common/logger"
-	_meta "github.com/romapres2010/meta_api/pkg/common/meta"
-	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
+    _err "github.com/romapres2010/meta_api/pkg/common/error"
+    _log "github.com/romapres2010/meta_api/pkg/common/logger"
+    _meta "github.com/romapres2010/meta_api/pkg/common/meta"
+    _recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
 // getComposition извлечь данные в struct - FK 1:M
-// func (s *Service) getComposition(ctx context.Context, requestID uint64, row *_meta.Object, compositionField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (exists bool, compositionRows *_meta.Object, keyArgs []interface{}, err error) {
-func (s *Service) getComposition(ctx context.Context, requestID uint64, row *_meta.Object, compositionField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (compositionRows *_meta.Object, keyArgs []interface{}, err error) {
-	if s != nil && s.storageMap != nil && row != nil && row.Entity != nil && compositionField != nil && row.Options != nil {
+func (s *Service) getComposition(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (compositionRows *_meta.Object, keyArgs []interface{}, err error) {
+    if s != nil && s.storageMap != nil && rowOut != nil && rowOut.Entity != nil && compositionField != nil && rowOut.Options != nil {
 
-		// Функция восстановления после паники в reflect
-		defer func() {
-			r := recover()
-			if r != nil {
-				compositionRows = nil
-				keyArgs = nil
-				err = _recover.GetRecoverError(r, requestID, "getComposition", row.Entity.Name)
-			}
-		}()
+        // Функция восстановления после паники в reflect
+        defer func() {
+            r := recover()
+            if r != nil {
+                compositionRows = nil
+                keyArgs = nil
+                err = _recover.GetRecoverError(r, requestID, "getComposition", rowOut.Entity.Name)
+            }
+        }()
 
-		_log.Debug("START: requestID, entityName", requestID, row.Entity.Name)
+        _log.Debug("START: requestID, entityName", requestID, rowOut.Entity.Name)
 
-		var optionsRef *_meta.Options
-		exists := false
-		tic := time.Now()
-		reference := compositionField.Reference()
-		toEntity := reference.ToEntity()
-		toKey := reference.ToKey()
+        var optionsRef *_meta.Options
+        exists := false
+        tic := time.Now()
+        reference := compositionField.Reference()
+        toEntity := reference.ToEntity()
+        toKey := reference.ToKey()
 
-		_log.Debug("Reference: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
+        _log.Debug("Reference: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, rowOut.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
-		// Сформируем список критериев для поиска по ключу - порядок полей должен совпадать
-		keyArgs, err = row.ReferenceFieldsValue(reference)
-		if err != nil {
-			return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s', Composition '%s' - error get fields value", row.Entity.Name, reference.Name))
-		}
+        // Сформируем список критериев для поиска по ключу - порядок полей должен совпадать
+        keyArgs, err = rowOut.ReferenceFieldsValue(reference)
+        if err != nil {
+            return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s', Composition '%s' - error get fields value", rowOut.Entity.Name, reference.Name))
+        }
 
-		// По пустому ключу не ищем
-		if _meta.ArgsAllEmpty(keyArgs) {
-			return nil, nil, nil
-		}
+        // По пустому ключу не ищем
+        if _meta.ArgsAllEmpty(keyArgs) {
+            return nil, nil, nil
+        }
 
-		if optionsRef, err = s.parseQueryOptions(ctx, requestID, row.Options.Key+".composition."+toEntity.Name, toEntity, compositionField, row.Options.QueryOptionsDown, row.Options.Global); err != nil {
-			return nil, nil, err
-		}
+        if optionsRef, err = s.parseQueryOptions(ctx, requestID, rowOut.Options.Key+".composition."+toEntity.Name, toEntity, compositionField, rowOut.Options.QueryOptionsDown, rowOut.Options.Global); err != nil {
+            return nil, nil, err
+        }
 
-		// Найти в cache или считать из внешнего сервиса
-		exists, compositionRows, err = s.selectUnsafe(ctx, requestID, optionsRef.Entity, optionsRef, cascadeUp, cascadeDown, toKey, keyArgs...)
-		if err != nil {
-			return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition '%s', reference Entity '%s' - ERROR get", row.Entity.Name, compositionField.Name, optionsRef.Entity.Name)).PrintfError()
-		}
+        // Найти в cache или считать из внешнего сервиса
+        exists, compositionRows, err = s.selectUnsafe(ctx, requestID, optionsRef.Entity, optionsRef, cascadeUp, cascadeDown, toKey, keyArgs...)
+        if err != nil {
+            return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition '%s', reference Entity '%s' - ERROR get", rowOut.Entity.Name, compositionField.Name, optionsRef.Entity.Name)).PrintfError()
+        }
 
-		if exists && compositionRows != nil && compositionRows.Options.Global.OutFormat == "xml" {
-			// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
-			xmlName := compositionField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
-			if err = compositionRows.SetXmlNameValueSlice(xmlName); err != nil {
-				return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition '%s', reference Entity '%s' - ERROR set XMLName", row.Entity.Name, compositionField.Name, optionsRef.Entity.Name)).PrintfError()
-			}
-		}
+        if exists && compositionRows != nil && compositionRows.Options.Global.OutFormat == "xml" {
+            // Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
+            xmlName := compositionField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
+            if err = compositionRows.SetXmlNameValueSlice(xmlName); err != nil {
+                return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition '%s', reference Entity '%s' - ERROR set XMLName", rowOut.Entity.Name, compositionField.Name, optionsRef.Entity.Name)).PrintfError()
+            }
+        }
 
-		_log.Debug("SUCCESS: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
+        _log.Debug("SUCCESS: requestID, entityName, duration", requestID, rowOut.Entity.Name, time.Now().Sub(tic))
 
-		return compositionRows, keyArgs, nil
-	}
-	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && row != nil && row.Entity != nil && compositionField != nil && row.Options != nil {}", []interface{}{s, row, compositionField}).PrintfError()
+        return compositionRows, keyArgs, nil
+    }
+    return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.storageMap != nil && rowOut != nil && rowOut.Entity != nil && compositionField != nil && rowOut.Options != nil {}", []interface{}{s, rowOut, compositionField}).PrintfError()
 }
 
 //

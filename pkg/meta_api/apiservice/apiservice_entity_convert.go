@@ -365,12 +365,14 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, ent
                 if rowOut != nil {
                     // Встраиваем ошибки
                     if err = rowOut.SetErrorValue(errors); err != nil {
-                        return nil, err
+                        errors.Append(requestID, err)
+                        return nil, errors.Error(requestID, fmt.Sprintf("Entity '%s' - SetErrorValue error", entity.Name))
                     }
                     return rowOut, resultErr // возвращаем выходной объект со встроенной ошибкой и обобщенную ошибку
                 } else {
                     if err = rowFrom.SetErrorValue(errors); err != nil {
-                        return nil, err
+                        errors.Append(requestID, err)
+                        return nil, errors.Error(requestID, fmt.Sprintf("Entity '%s' - SetErrorValue error", entity.Name))
                     }
 
                     // TODO - вынести в общий блок rowInPtr и rowResultPtr

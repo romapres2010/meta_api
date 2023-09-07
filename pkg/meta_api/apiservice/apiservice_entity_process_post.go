@@ -141,7 +141,8 @@ func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action 
 
                 if rowOut.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
                     if err = rowOut.SetErrorValue(errors); err != nil {
-                        return err
+                        errors.Append(requestID, err)
+                        return errors.Error(requestID, fmt.Sprintf("Entity '%s' - SetErrorValue error", objectOut.Entity.Name))
                     }
                 } else {
                     return errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s] - post process error", objectOut.Entity.Name, objectOut.KeysValueString()))

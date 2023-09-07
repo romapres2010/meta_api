@@ -12,8 +12,8 @@ import (
     _recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
-func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, row *_meta.Object, associationField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (associationRow *_meta.Object, keyArgs []interface{}, err error) {
-    if s != nil && row != nil && row.Entity != nil && associationField != nil && row.Options != nil {
+func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, associationField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (associationRow *_meta.Object, keyArgs []interface{}, err error) {
+    if s != nil && rowOut != nil && rowOut.Entity != nil && associationField != nil && rowOut.Options != nil {
 
         // Функция восстановления после паники в reflect
         defer func() {
@@ -21,11 +21,11 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, row 
             if r != nil {
                 associationRow = nil
                 keyArgs = nil
-                err = _recover.GetRecoverError(r, requestID, "marshalAssociation", row.Entity.Name)
+                err = _recover.GetRecoverError(r, requestID, "marshalAssociation", rowOut.Entity.Name)
             }
         }()
 
-        _log.Debug("START: requestID, entityName", requestID, row.Entity.Name)
+        _log.Debug("START: requestID, entityName", requestID, rowOut.Entity.Name)
 
         var optionsRef *_meta.Options
         tic := time.Now()
@@ -34,25 +34,25 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, row 
         toKey := reference.ToKey()
         errors := _err.Errors{}
 
-        _log.Debug("Reference: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
+        _log.Debug("Reference: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, rowOut.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
         // найдем значение поля, в котором хранятся входные данные, они имеют формат произвольного интерфейса
-        associationFieldRV, err := row.FieldRV(associationField)
+        associationFieldRV, err := rowOut.FieldRV(associationField)
         if err != nil {
-            return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Association field='%s' value by in index", row.Entity.Name, associationField.Name))
+            return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Association field='%s' value by in index", rowOut.Entity.Name, associationField.Name))
         }
 
         // Проверим, что есть данные для копирования
         if associationFieldRV.IsValid() && !associationFieldRV.IsNil() && !associationFieldRV.IsZero() {
 
-            if optionsRef, err = s.parseQueryOptions(ctx, requestID, row.Options.Key+".association."+toEntity.Name, toEntity, associationField, row.Options.QueryOptionsDown, row.Options.Global); err != nil {
+            if optionsRef, err = s.parseQueryOptions(ctx, requestID, rowOut.Options.Key+".association."+toEntity.Name, toEntity, associationField, rowOut.Options.QueryOptionsDown, rowOut.Options.Global); err != nil {
                 return nil, nil, err
             }
 
             //// Сформируем список критериев для поиска по ключу - порядок полей должен совпадать
-            //keyArgs, err = row.ReferenceFieldsValue(reference)
+            //keyArgs, err = rowOut.ReferenceFieldsValue(reference)
             //if err != nil {
-            //    return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s', Association '%s' - error get fields value", row.Entity.Name, reference.Name))
+            //    return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s', Association '%s' - error get fields value", rowOut.Entity.Name, reference.Name))
             //}
 
             // Создадим структуру под список полей
@@ -148,17 +148,18 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, row 
             } // Рекурсивная обработка каскадно
 
             if len(errors) > 0 {
-                _log.Debug("ERROR: requestID, row.EntityName, duration, errors", requestID, row.Entity.Name, time.Now().Sub(tic), errors)
+                _log.Debug("ERROR: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), errors)
 
-                if row.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
+                if rowOut.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
                     if err = associationRow.SetErrorValue(errors); err != nil {
                         errors.Append(requestID, err)
+                        return nil, nil, errors.Error(requestID, fmt.Sprintf("Entity '%s' - SetErrorValue error", rowOut.Entity.Name))
                     }
                 } else {
-                    return nil, nil, errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Association '%s' - marshal error", row.Entity.Name, row.KeysValueString(), associationField.Name))
+                    return nil, nil, errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Association '%s' - marshal error", rowOut.Entity.Name, rowOut.KeysValueString(), associationField.Name))
                 }
             } else {
-                _log.Debug("SUCCESS: requestID, row.EntityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
+                _log.Debug("SUCCESS: requestID, rowOut.EntityName, duration", requestID, rowOut.Entity.Name, time.Now().Sub(tic))
             }
 
             return associationRow, keyArgs, nil
@@ -168,7 +169,7 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, row 
             return nil, nil, nil
         }
     }
-    return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil && row.Entity != nil  && associationField != nil && row.Options != nil {}", []interface{}{s, row, associationField}).PrintfError()
+    return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowOut != nil && rowOut.Entity != nil  && associationField != nil && rowOut.Options != nil {}", []interface{}{s, rowOut, associationField}).PrintfError()
 }
 
 //func (s *Service) processMarshalAssociation(ctx context.Context, requestID uint64, row *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (err error) {

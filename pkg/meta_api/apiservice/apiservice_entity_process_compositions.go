@@ -12,13 +12,13 @@ import (
     _recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
-type processCompositionFn func(ctx context.Context, requestID uint64, row *_meta.Object, compositionField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (compositionRows *_meta.Object, keyArgs []interface{}, err error)
+type processCompositionFn func(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (compositionRows *_meta.Object, keyArgs []interface{}, err error)
 
 // processCompositions - обработать все Composition обработчиком
-func (s *Service) processCompositions(ctx context.Context, requestID uint64, row *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, processFn processCompositionFn) (err error) {
-    if s != nil && row != nil && row.Entity != nil && processFn != nil {
+func (s *Service) processCompositions(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, processFn processCompositionFn) (err error) {
+    if s != nil && rowOut != nil && rowOut.Entity != nil && processFn != nil {
 
-        entity := row.Entity
+        entity := rowOut.Entity
 
         // Функция восстановления после паники в reflect
         defer func() {
@@ -34,8 +34,8 @@ func (s *Service) processCompositions(ctx context.Context, requestID uint64, row
         errors := _err.Errors{}
 
         // На вход получаем только указатели на struct
-        if row.RV.Kind() != reflect.Ptr || reflect.Indirect(row.RV).Kind() != reflect.Struct {
-            return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "row.Value must be pointer to struct", []interface{}{row.RV.Kind().String(), reflect.Indirect(row.RV).Kind()}).PrintfError()
+        if rowOut.RV.Kind() != reflect.Ptr || reflect.Indirect(rowOut.RV).Kind() != reflect.Struct {
+            return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowOut.Value must be pointer to struct", []interface{}{rowOut.RV.Kind().String(), reflect.Indirect(rowOut.RV).Kind()}).PrintfError()
         }
 
         // По всем виртуальным поля
@@ -52,8 +52,8 @@ func (s *Service) processCompositions(ctx context.Context, requestID uint64, row
             toKey := reference.ToKey()
 
             // проверим, что поле в есть в списке ограничений
-            if row.Fields != nil && len(row.Fields) > 0 {
-                if _, ok := row.Fields[compositionField.Name]; !ok {
+            if rowOut.Fields != nil && len(rowOut.Fields) > 0 {
+                if _, ok := rowOut.Fields[compositionField.Name]; !ok {
                     _log.Debug("Reference Composition - Skip out by outFields restriction: requestID, entityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
                     continue
                 } else {
@@ -62,7 +62,7 @@ func (s *Service) processCompositions(ctx context.Context, requestID uint64, row
             }
 
             // найдем значение поля, в которое поместить структуру
-            compositionFieldRV, err := row.FieldRV(compositionField)
+            compositionFieldRV, err := rowOut.FieldRV(compositionField)
             if err != nil {
                 errors.Append(requestID, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Composition field='%s' value by in index", entity.Name, compositionField.Name)))
                 continue
@@ -73,7 +73,7 @@ func (s *Service) processCompositions(ctx context.Context, requestID uint64, row
             }
 
             // Обработаем Composition
-            compositionRows, keyArgs, err := processFn(ctx, requestID, row, compositionField, action, cascadeUp, cascadeDown, validate, calculate)
+            compositionRows, keyArgs, err := processFn(ctx, requestID, rowIn, rowOut, compositionField, action, cascadeUp, cascadeDown, validate, calculate)
             if err != nil {
                 errors.Append(requestID, err)
             } else {
@@ -88,7 +88,7 @@ func (s *Service) processCompositions(ctx context.Context, requestID uint64, row
                         compositionFieldRV.Set(compositionRows.RV) // Встроим ссылку на slice в структуру
 
                         // Сохранить объект как reference на поле
-                        if err = row.SetCompositionUnsafe(compositionField, compositionRows); err != nil {
+                        if err = rowOut.SetCompositionUnsafe(compositionField, compositionRows); err != nil {
                             errors.Append(requestID, err)
                             continue
                         }
@@ -106,11 +106,11 @@ func (s *Service) processCompositions(ctx context.Context, requestID uint64, row
 
                                         // Создать копию объекта без тегов, чтобы исключить рекурсии при выводе в JSON / XML
                                         // Сформировать выходную структуру - все поля, но без tag
-                                        if rowAssociation, err = s.newRowAllEmptyTag(requestID, entity, row.Options); err != nil {
+                                        if rowAssociation, err = s.newRowAllEmptyTag(requestID, entity, rowOut.Options); err != nil {
                                             errors.Append(requestID, err)
                                         } else {
                                             _log.Debug("Deep CopyField Struct - rowAssociation: entityName", entity.Name)
-                                            if err = entity.CopyObjectStruct(row, rowAssociation, row.Fields); err != nil {
+                                            if err = entity.CopyObjectStruct(rowOut, rowAssociation, rowOut.Fields); err != nil {
                                                 errors.Append(requestID, err)
                                             } else {
                                                 // По всем строкам Composition проставим ссылку на Association
@@ -149,7 +149,7 @@ func (s *Service) processCompositions(ctx context.Context, requestID uint64, row
                     _log.Debug("Reference Composition - Empty: requestID, entityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields, keyArgs", requestID, entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString(), keyArgs)
 
                     compositionFieldRV.Set(reflect.Zero(_meta.FIELD_TYPE_COMPOSITION_RT)) // Очищаем compositionFieldRV
-                    delete(row.CompositionMap, reference)                                 // Удаляем из структуры объектов
+                    delete(rowOut.CompositionMap, reference)                              // Удаляем из структуры объектов
 
                     // Ссылка обязательная - ошибка
                     if reference.Required {
@@ -161,13 +161,13 @@ func (s *Service) processCompositions(ctx context.Context, requestID uint64, row
 
         if len(errors) > 0 {
             _log.Debug("ERROR - Reference: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
-            return errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Composition - error", entity.Name, row.KeysValueString()))
+            return errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Composition - error", entity.Name, rowOut.KeysValueString()))
         } else {
             _log.Debug("SUCCESS - Reference: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
             return nil
         }
     }
-    return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil && row.Entity != nil && processFn != nil {", []interface{}{s, row, processFn}).PrintfError()
+    return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowOut != nil && rowOut.Entity != nil && processFn != nil {", []interface{}{s, rowOut, processFn}).PrintfError()
 }
 
 func (s *Service) clearCompositions(ctx context.Context, requestID uint64, row *_meta.Object) (err error) {

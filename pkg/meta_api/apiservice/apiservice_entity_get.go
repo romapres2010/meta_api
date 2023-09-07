@@ -208,39 +208,26 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, entity *_meta
             }
         } // Извлечь из cache или внешнего источника
 
+        { // ситуация крайне странная - для контроля на время разработки
+            if exists && rowOut == nil {
+                return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowOut != nil {}", []interface{}{rowOut}).PrintfError()
+            }
+        } // ситуация крайне странная - для контроля на время разработки
+
         { // После извлечения - вычисления, валидация, без каскадной обработки
-            if len(errors) == 0 {
-                if exists {
-                    if rowOut != nil {
-                        // Пост обработка только для полей, которые нужно возвращать
-                        if err = s.processGet(ctx, requestID, nil, rowOut, _meta.EXPR_ACTION_POST_FETCH, 0, 0, false, true); err != nil {
-                            errors.Append(requestID, err)
-                        }
-                    } else {
-                        // ситуация крайне странная
-                        return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowOut != nil {}", []interface{}{rowOut}).PrintfError()
-                    }
+            if len(errors) == 0 && exists {
+                // Пост обработка только для полей, которые нужно возвращать
+                if err = s.processGet(ctx, requestID, nil, rowOut, _meta.EXPR_ACTION_POST_FETCH, 0, 0, false, true); err != nil {
+                    errors.Append(requestID, err)
                 }
             }
         } // После извлечения - вычисления, валидация, без каскадной обработки
 
         { // Постобработка - каскадная обработка, вычисления, валидация
-            if len(errors) == 0 {
-                if exists {
-                    if rowOut != nil {
-                        // Пост обработка только для полей, которые нужно возвращать
-                        if err = s.processGet(ctx, requestID, nil, rowOut, _meta.EXPR_ACTION_INSIDE_GET, cascadeUp, cascadeDown, rowOut.Options.Global.Validate, true); err != nil {
-                            errors.Append(requestID, err)
-                            // TODO - подумать место, где разблокировать
-                            //// Разблокировать запись в кэш
-                            //if useCache && keepRLock {
-                            //	rowOut.RUnlock()
-                            //}
-                        }
-                    } else {
-                        // ситуация крайне странная
-                        return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowOut != nil {}", []interface{}{rowOut}).PrintfError()
-                    }
+            if len(errors) == 0 && exists {
+                // Пост обработка только для полей, которые нужно возвращать
+                if err = s.processGet(ctx, requestID, nil, rowOut, _meta.EXPR_ACTION_INSIDE_GET, cascadeUp, cascadeDown, rowOut.Options.Global.Validate, true); err != nil {
+                    errors.Append(requestID, err)
                 }
             }
         } // Постобработка - каскадная обработка, вычисления, валидация
@@ -256,7 +243,8 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, entity *_meta
                 if rowOut != nil {
                     // Встраиваем ошибки
                     if err = rowOut.SetErrorValue(errors); err != nil {
-                        return false, nil, err
+                        errors.Append(requestID, err)
+                        return false, nil, errors.Error(requestID, fmt.Sprintf("Entity '%s' - SetErrorValue error", entity.Name))
                     }
                     _log.Debug("ERROR EMBEDDED: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
                     return false, rowOut, resultErr // возвращаем выходной объект со встроенной ошибкой и обобщенную ошибку
@@ -266,7 +254,6 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, entity *_meta
                     return false, nil, resultErr // возвращаем обобщенную ошибку
                 }
             }
-
         } else {
             // Ошибок нет, но данных может и не быть
             if exists {

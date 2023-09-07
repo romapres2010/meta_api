@@ -12,8 +12,8 @@ import (
     _recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
-func (s *Service) marshalComposition(ctx context.Context, requestID uint64, row *_meta.Object, compositionField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (compositionRows *_meta.Object, keyArgs []interface{}, err error) {
-    if s != nil && row != nil && row.Entity != nil && compositionField != nil && row.Options != nil {
+func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (compositionRows *_meta.Object, keyArgs []interface{}, err error) {
+    if s != nil && rowOut != nil && rowOut.Entity != nil && compositionField != nil && rowOut.Options != nil {
 
         // Функция восстановления после паники в reflect
         defer func() {
@@ -21,11 +21,11 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, row 
             if r != nil {
                 compositionRows = nil
                 keyArgs = nil
-                err = _recover.GetRecoverError(r, requestID, "marshalComposition", row.Entity.Name)
+                err = _recover.GetRecoverError(r, requestID, "marshalComposition", rowOut.Entity.Name)
             }
         }()
 
-        _log.Debug("START: requestID, entityName", requestID, row.Entity.Name)
+        _log.Debug("START: requestID, entityName", requestID, rowOut.Entity.Name)
 
         var optionsRef *_meta.Options
         tic := time.Now()
@@ -34,12 +34,12 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, row 
         toKey := reference.ToKey()
         errors := _err.Errors{}
 
-        _log.Debug("Reference: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
+        _log.Debug("Reference: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, rowOut.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
         // найдем значение поля, в которое поместить структуру
-        compositionFieldRV, err := row.FieldRV(compositionField)
+        compositionFieldRV, err := rowOut.FieldRV(compositionField)
         if err != nil {
-            return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Composition field='%s' value by in index", row.Entity.Name, compositionField.Name))
+            return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Composition field='%s' value by in index", rowOut.Entity.Name, compositionField.Name))
         }
 
         // Извлечем из interface{} -> []map[string]interface{}
@@ -51,12 +51,12 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, row 
             compositionSliceValueLen := compositionSliceRV.Len()
 
             //// Сформируем список критериев для поиска по ключу - порядок полей должен совпадать
-            //keyArgs, err = row.ReferenceFieldsValue(reference)
+            //keyArgs, err = rowOut.ReferenceFieldsValue(reference)
             //if err != nil {
-            //    return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s', Composition '%s' - error get fields value", row.Entity.Name, reference.Name))
+            //    return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s', Composition '%s' - error get fields value", rowOut.Entity.Name, reference.Name))
             //}
 
-            if optionsRef, err = s.parseQueryOptions(ctx, requestID, row.Options.Key+".composition."+toEntity.Name, toEntity, compositionField, row.Options.QueryOptionsDown, row.Options.Global); err != nil {
+            if optionsRef, err = s.parseQueryOptions(ctx, requestID, rowOut.Options.Key+".composition."+toEntity.Name, toEntity, compositionField, rowOut.Options.QueryOptionsDown, rowOut.Options.Global); err != nil {
                 return nil, nil, err
             }
 
@@ -111,17 +111,18 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, row 
                 } // Рекурсивная обработка каскадно
 
                 if len(localErrors) > 0 {
-                    _log.Debug("ERROR: requestID, row.EntityName, duration, errors", requestID, row.Entity.Name, time.Now().Sub(tic), localErrors)
+                    _log.Debug("ERROR: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), localErrors)
 
-                    if row.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
+                    if rowOut.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
                         if err = compositionRow.SetErrorValue(localErrors); err != nil {
                             errors.Append(requestID, err)
+                            return nil, nil, errors.Error(requestID, fmt.Sprintf("Entity '%s' - SetErrorValue error", rowOut.Entity.Name))
                         }
                     } else {
-                        errors.Append(requestID, localErrors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Сomposition '%s' RowIndex '%v' - marshal error", row.Entity.Name, row.KeysValueString(), compositionField.Name, i)))
+                        errors.Append(requestID, localErrors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Сomposition '%s' RowIndex '%v' - marshal error", rowOut.Entity.Name, rowOut.KeysValueString(), compositionField.Name, i)))
                     }
                 } else {
-                    _log.Debug("SUCCESS: requestID, row.EntityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
+                    _log.Debug("SUCCESS: requestID, rowOut.EntityName, duration", requestID, rowOut.Entity.Name, time.Now().Sub(tic))
                 }
             }
 
@@ -135,10 +136,10 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, row 
             } // Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
 
             if len(errors) > 0 {
-                _log.Debug("ERROR: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
-                return nil, nil, errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Composition '%s' - marshal error", row.Entity.Name, row.KeysValueString(), compositionField.Name))
+                _log.Debug("ERROR: requestID, entityName, duration", requestID, rowOut.Entity.Name, time.Now().Sub(tic))
+                return nil, nil, errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Composition '%s' - marshal error", rowOut.Entity.Name, rowOut.KeysValueString(), compositionField.Name))
             } else {
-                _log.Debug("SUCCESS: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
+                _log.Debug("SUCCESS: requestID, entityName, duration", requestID, rowOut.Entity.Name, time.Now().Sub(tic))
                 return compositionRows, keyArgs, nil
             }
 
@@ -147,7 +148,7 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, row 
             return nil, nil, nil
         }
     }
-    return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil && row.Entity != nil && compositionField != nil && row.Options != nil {}", []interface{}{s, row, compositionField}).PrintfError()
+    return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowOut != nil && rowOut.Entity != nil && compositionField != nil && rowOut.Options != nil {}", []interface{}{s, rowOut, compositionField}).PrintfError()
 }
 
 //func (s *Service) processMarshalComposition(ctx context.Context, requestID uint64, row *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, mess *_mes.Messages) (err error) {

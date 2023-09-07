@@ -60,7 +60,7 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
             if len(row.Entity.AssociationMap()) > 0 {
                 if cascadeUp != 0 {
                     //  уровень уменьшаем на 1, 0 - означает только себя
-                    if err = s.processAssociations(ctx, requestID, row, action, cascadeUp-1, cascadeDown, validate, calculate, s.marshalAssociation); err != nil {
+                    if err = s.processAssociations(ctx, requestID, nil, row, action, cascadeUp-1, cascadeDown, validate, calculate, s.marshalAssociation); err != nil {
                         errors.Append(requestID, err)
                     }
                 } else {
@@ -76,7 +76,7 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
             if len(row.Entity.CompositionMap()) > 0 {
                 if cascadeDown != 0 {
                     //  уровень уменьшаем на 1, 0 - означает только себя
-                    if err = s.processCompositions(ctx, requestID, row, action, cascadeUp, cascadeDown-1, validate, calculate, s.marshalComposition); err != nil {
+                    if err = s.processCompositions(ctx, requestID, nil, row, action, cascadeUp, cascadeDown-1, validate, calculate, s.marshalComposition); err != nil {
                         errors.Append(requestID, err)
                     }
                 } else {
@@ -127,6 +127,7 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
                 if row.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
                     if err = row.SetErrorValue(errors); err != nil {
                         errors.Append(requestID, err)
+                        return errors.Error(requestID, fmt.Sprintf("Entity '%s' - SetErrorValue error", row.Entity.Name))
                     }
                 } else {
                     return errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s] - marshal error", row.Entity.Name, row.KeysValueString()))
