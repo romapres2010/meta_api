@@ -14,7 +14,6 @@ import (
 )
 
 // processFieldsExpressions выполнить расчет полей
-//func (s *Service) processFieldsExpressions(requestID uint64, rowIn *_meta.Object, row *_meta.Object, action _meta.ExprAction, mess *_mes.Messages) (err error) {
 func (s *Service) processFieldsExpressions(requestID uint64, rowIn *_meta.Object, row *_meta.Object, action _meta.ExprAction) (err error) {
     if s != nil && row != nil && row.Entity != nil {
 
@@ -58,7 +57,6 @@ func (s *Service) processFieldsExpressions(requestID uint64, rowIn *_meta.Object
                     // Вычислим поля
                     if output, err := expr.CalculateField(requestID, row, exprVm); err != nil {
                         errors.Append(requestID, err)
-                        //mess.AddTypedMessageErr(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, err, row.Entity.Name, expr.Field().Name, expr.Name)
                     } else {
                         _log.Debug("Success calculate: entityName, exprName, action, output", row.Entity.Name, expr.Name, action, output)
                     }
@@ -66,7 +64,6 @@ func (s *Service) processFieldsExpressions(requestID uint64, rowIn *_meta.Object
                     // Скопируем поля из входной структуры, если ее нет - то не считать ошибкой
                     if output, err := expr.CopyField(requestID, rowIn, row, exprVm); err != nil {
                         errors.Append(requestID, err)
-                        //mess.AddTypedMessageErr(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, err, row.Entity.Name, expr.Field().Name, expr.Name)
                     } else {
                         _log.Debug("Success copy: entityName, exprName, action, output", row.Entity.Name, expr.Name, action, output)
                     }
@@ -80,11 +77,6 @@ func (s *Service) processFieldsExpressions(requestID uint64, rowIn *_meta.Object
             _log.Debug("SUCCESS: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
         }
 
-        //if mess.HasAnyError() {
-        //    _log.Debug("ERROR: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
-        //} else {
-        //    _log.Debug("SUCCESS: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
-        //}
         return nil
     }
     return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil && row.Entity != nil {}", []interface{}{s, row}).PrintfError()

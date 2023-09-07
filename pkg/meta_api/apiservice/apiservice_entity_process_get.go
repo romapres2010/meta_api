@@ -62,7 +62,7 @@ func (s *Service) processGet(ctx context.Context, requestID uint64, rowIn *_meta
                 _log.Debug("ERROR: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), errors)
 
                 if rowOut.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
-                    if err = rowOut.SetErrorValue(&errors); err != nil {
+                    if err = rowOut.SetErrorValue(errors); err != nil {
                         errors.Append(requestID, err)
                     }
                 } else {

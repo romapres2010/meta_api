@@ -1,153 +1,153 @@
 package apiservice
 
 import (
-	"context"
-	"fmt"
-	"reflect"
-	"time"
+    "context"
+    "fmt"
+    "reflect"
+    "time"
 
-	_err "github.com/romapres2010/meta_api/pkg/common/error"
-	_log "github.com/romapres2010/meta_api/pkg/common/logger"
-	_meta "github.com/romapres2010/meta_api/pkg/common/meta"
-	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
+    _err "github.com/romapres2010/meta_api/pkg/common/error"
+    _log "github.com/romapres2010/meta_api/pkg/common/logger"
+    _meta "github.com/romapres2010/meta_api/pkg/common/meta"
+    _recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
 func (s *Service) marshalComposition(ctx context.Context, requestID uint64, row *_meta.Object, compositionField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (compositionRows *_meta.Object, keyArgs []interface{}, err error) {
-	if s != nil && row != nil && row.Entity != nil && compositionField != nil && row.Options != nil {
+    if s != nil && row != nil && row.Entity != nil && compositionField != nil && row.Options != nil {
 
-		// Функция восстановления после паники в reflect
-		defer func() {
-			r := recover()
-			if r != nil {
-				compositionRows = nil
-				keyArgs = nil
-				err = _recover.GetRecoverError(r, requestID, "marshalComposition", row.Entity.Name)
-			}
-		}()
+        // Функция восстановления после паники в reflect
+        defer func() {
+            r := recover()
+            if r != nil {
+                compositionRows = nil
+                keyArgs = nil
+                err = _recover.GetRecoverError(r, requestID, "marshalComposition", row.Entity.Name)
+            }
+        }()
 
-		_log.Debug("START: requestID, entityName", requestID, row.Entity.Name)
+        _log.Debug("START: requestID, entityName", requestID, row.Entity.Name)
 
-		var optionsRef *_meta.Options
-		tic := time.Now()
-		reference := compositionField.Reference()
-		toEntity := reference.ToEntity()
-		toKey := reference.ToKey()
-		errors := _err.Errors{}
+        var optionsRef *_meta.Options
+        tic := time.Now()
+        reference := compositionField.Reference()
+        toEntity := reference.ToEntity()
+        toKey := reference.ToKey()
+        errors := _err.Errors{}
 
-		_log.Debug("Reference: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
+        _log.Debug("Reference: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, row.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
-		// найдем значение поля, в которое поместить структуру
-		compositionFieldRV, err := row.FieldRV(compositionField)
-		if err != nil {
-			return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Composition field='%s' value by in index", row.Entity.Name, compositionField.Name))
-		}
+        // найдем значение поля, в которое поместить структуру
+        compositionFieldRV, err := row.FieldRV(compositionField)
+        if err != nil {
+            return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - ERROR get Composition field='%s' value by in index", row.Entity.Name, compositionField.Name))
+        }
 
-		// Извлечем из interface{} -> []map[string]interface{}
-		compositionSliceRV := reflect.ValueOf(compositionFieldRV.Interface())
+        // Извлечем из interface{} -> []map[string]interface{}
+        compositionSliceRV := reflect.ValueOf(compositionFieldRV.Interface())
 
-		// Если исходных данных нет, то пробросим
-		if compositionSliceRV.IsValid() && !compositionSliceRV.IsZero() {
+        // Если исходных данных нет, то пробросим
+        if compositionSliceRV.IsValid() && !compositionSliceRV.IsZero() {
 
-			compositionSliceValueLen := compositionSliceRV.Len()
+            compositionSliceValueLen := compositionSliceRV.Len()
 
-			//// Сформируем список критериев для поиска по ключу - порядок полей должен совпадать
-			//keyArgs, err = row.ReferenceFieldsValue(reference)
-			//if err != nil {
-			//    return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s', Composition '%s' - error get fields value", row.Entity.Name, reference.Name))
-			//}
+            //// Сформируем список критериев для поиска по ключу - порядок полей должен совпадать
+            //keyArgs, err = row.ReferenceFieldsValue(reference)
+            //if err != nil {
+            //    return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s', Composition '%s' - error get fields value", row.Entity.Name, reference.Name))
+            //}
 
-			if optionsRef, err = s.parseQueryOptions(ctx, requestID, row.Options.Key+".composition."+toEntity.Name, toEntity, compositionField, row.Options.QueryOptionsDown, row.Options.Global); err != nil {
-				return nil, nil, err
-			}
+            if optionsRef, err = s.parseQueryOptions(ctx, requestID, row.Options.Key+".composition."+toEntity.Name, toEntity, compositionField, row.Options.QueryOptionsDown, row.Options.Global); err != nil {
+                return nil, nil, err
+            }
 
-			// Создадим slice под список полей
-			if compositionRows, err = s.newSliceRestrict(requestID, toEntity, optionsRef, 0, compositionSliceValueLen); err != nil {
-				return nil, nil, err
-			}
+            // Создадим slice под список полей
+            if compositionRows, err = s.newSliceRestrict(requestID, toEntity, optionsRef, 0, compositionSliceValueLen); err != nil {
+                return nil, nil, err
+            }
 
-			// Собственно целевой slice, в который будем вставлять
-			compositionRowsRV := reflect.Indirect(compositionRows.RV) // *[]struct{} -> []struct{}
+            // Собственно целевой slice, в который будем вставлять
+            compositionRowsRV := reflect.Indirect(compositionRows.RV) // *[]struct{} -> []struct{}
 
-			// Обработаем все строки во входной структуре
-			for i := 0; i < compositionSliceValueLen; i++ {
+            // Обработаем все строки во входной структуре
+            for i := 0; i < compositionSliceValueLen; i++ {
 
-				localErrors := _err.Errors{}
+                localErrors := _err.Errors{}
 
-				compositionSliceRowRV := compositionSliceRV.Index(i) // текущий элемент slice - map[string]interface{} в виде interface {}
+                compositionSliceRowRV := compositionSliceRV.Index(i) // текущий элемент slice - map[string]interface{} в виде interface {}
 
-				// Создадим структуру под список полей
-				compositionRow, err := s.newRowRestrict(requestID, toEntity, optionsRef)
-				if err != nil {
-					return nil, nil, err
-				}
+                // Создадим структуру под список полей
+                compositionRow, err := s.newRowRestrict(requestID, toEntity, optionsRef)
+                if err != nil {
+                    return nil, nil, err
+                }
 
-				{ // Два режима работы, либо получаем на вход *struct{}, либо *map[string]interface{}
-					if compositionSliceRowRV.Kind() == reflect.Ptr && reflect.Indirect(compositionSliceRowRV).Kind() == reflect.Struct {
-						// TODO - вложенные *struct{} нужно разобрать в Object и выстроить association и composition
-						// Если получили *struct{}, то можем брать ее напрямую - конвертация не нужна
-						compositionRow.SetFromRV(compositionSliceRowRV)
+                { // Два режима работы, либо получаем на вход *struct{}, либо *map[string]interface{}
+                    if compositionSliceRowRV.Kind() == reflect.Ptr && reflect.Indirect(compositionSliceRowRV).Kind() == reflect.Struct {
+                        // TODO - вложенные *struct{} нужно разобрать в Object и выстроить association и composition
+                        // Если получили *struct{}, то можем брать ее напрямую - конвертация не нужна
+                        compositionRow.SetFromRV(compositionSliceRowRV)
 
-					} else {
-						// Ожидаем получить на вход *map[string]interface{} - скопируем только те поля, которые нужные в ответе
-						if _, err = toEntity.CopyMapToStruct(compositionSliceRowRV.Interface(), compositionRow, optionsRef.Fields); err != nil {
-							localErrors.Append(requestID, err)
-						}
-					}
-				} // Два режима работы, либо получаем на вход *struct{}, либо *map[string]interface{}
+                    } else {
+                        // Ожидаем получить на вход *map[string]interface{} - скопируем только те поля, которые нужные в ответе
+                        if _, err = toEntity.CopyMapToStruct(compositionSliceRowRV.Interface(), compositionRow, optionsRef.Fields); err != nil {
+                            localErrors.Append(requestID, err)
+                        }
+                    }
+                } // Два режима работы, либо получаем на вход *struct{}, либо *map[string]interface{}
 
-				{ // Добавляем в массив объектов - даже если были ошибки
-					if compositionRow != nil {
-						compositionRows.AppendObject(compositionRow)                                // Добавляем в массив объектов
-						compositionRowsRV.Set(reflect.Append(compositionRowsRV, compositionRow.RV)) // Успешная обработка - вставляем в slice *struct{}
-					}
-				} // Добавляем в массив объектов - даже если были ошибки
+                { // Добавляем в массив объектов - даже если были ошибки
+                    if compositionRow != nil {
+                        compositionRows.AppendObject(compositionRow)                                // Добавляем в массив объектов
+                        compositionRowsRV.Set(reflect.Append(compositionRowsRV, compositionRow.RV)) // Успешная обработка - вставляем в slice *struct{}
+                    }
+                } // Добавляем в массив объектов - даже если были ошибки
 
-				{ // Рекурсивная обработка каскадно
-					if compositionRow != nil {
-						if err = s.processMarshal(ctx, requestID, compositionRow, action, cascadeUp, cascadeDown, validate, calculate, true, false, false); err != nil {
-							localErrors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
-						}
-					}
-				} // Рекурсивная обработка каскадно
+                { // Рекурсивная обработка каскадно
+                    if compositionRow != nil {
+                        if err = s.processMarshal(ctx, requestID, compositionRow, action, cascadeUp, cascadeDown, validate, calculate, true, false, false); err != nil {
+                            localErrors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
+                        }
+                    }
+                } // Рекурсивная обработка каскадно
 
-				if len(localErrors) > 0 {
-					_log.Debug("ERROR: requestID, row.EntityName, duration, errors", requestID, row.Entity.Name, time.Now().Sub(tic), localErrors)
+                if len(localErrors) > 0 {
+                    _log.Debug("ERROR: requestID, row.EntityName, duration, errors", requestID, row.Entity.Name, time.Now().Sub(tic), localErrors)
 
-					if row.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
-						if err = compositionRow.SetErrorValue(&localErrors); err != nil {
-							errors.Append(requestID, err)
-						}
-					} else {
-						errors.Append(requestID, localErrors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Сomposition '%s' RowIndex '%v' - marshal error", row.Entity.Name, row.KeysValueString(), compositionField.Name, i)))
-					}
-				} else {
-					_log.Debug("SUCCESS: requestID, row.EntityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
-				}
-			}
+                    if row.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
+                        if err = compositionRow.SetErrorValue(localErrors); err != nil {
+                            errors.Append(requestID, err)
+                        }
+                    } else {
+                        errors.Append(requestID, localErrors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Сomposition '%s' RowIndex '%v' - marshal error", row.Entity.Name, row.KeysValueString(), compositionField.Name, i)))
+                    }
+                } else {
+                    _log.Debug("SUCCESS: requestID, row.EntityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
+                }
+            }
 
-			{ // Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
-				if compositionRows != nil && compositionRows.Options.Global.OutFormat == "xml" {
-					xmlName := compositionField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
-					if err = compositionRows.SetXmlNameValueSlice(xmlName); err != nil {
-						errors.Append(requestID, err) // накапливаем ошибки
-					}
-				}
-			} // Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
+            { // Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
+                if compositionRows != nil && compositionRows.Options.Global.OutFormat == "xml" {
+                    xmlName := compositionField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
+                    if err = compositionRows.SetXmlNameValueSlice(xmlName); err != nil {
+                        errors.Append(requestID, err) // накапливаем ошибки
+                    }
+                }
+            } // Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
 
-			if len(errors) > 0 {
-				_log.Debug("ERROR: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
-				return nil, nil, errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Composition '%s' - marshal error", row.Entity.Name, row.KeysValueString(), compositionField.Name))
-			} else {
-				_log.Debug("SUCCESS: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
-				return compositionRows, keyArgs, nil
-			}
+            if len(errors) > 0 {
+                _log.Debug("ERROR: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
+                return nil, nil, errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Composition '%s' - marshal error", row.Entity.Name, row.KeysValueString(), compositionField.Name))
+            } else {
+                _log.Debug("SUCCESS: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))
+                return compositionRows, keyArgs, nil
+            }
 
-		} else {
-			// Данных нет, обрабатывать не чего
-			return nil, nil, nil
-		}
-	}
-	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil && row.Entity != nil && compositionField != nil && row.Options != nil {}", []interface{}{s, row, compositionField}).PrintfError()
+        } else {
+            // Данных нет, обрабатывать не чего
+            return nil, nil, nil
+        }
+    }
+    return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil && row.Entity != nil && compositionField != nil && row.Options != nil {}", []interface{}{s, row, compositionField}).PrintfError()
 }
 
 //func (s *Service) processMarshalComposition(ctx context.Context, requestID uint64, row *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, mess *_mes.Messages) (err error) {

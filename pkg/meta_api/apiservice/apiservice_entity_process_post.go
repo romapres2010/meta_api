@@ -140,7 +140,7 @@ func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action 
                 _log.Debug("ERROR: requestID, entityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), errors)
 
                 if rowOut.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
-                    if err = rowOut.SetErrorValue(&errors); err != nil {
+                    if err = rowOut.SetErrorValue(errors); err != nil {
                         return err
                     }
                 } else {

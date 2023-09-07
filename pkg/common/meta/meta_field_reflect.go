@@ -24,10 +24,11 @@ const (
 )
 
 var (
-    FIELD_TYPE_ASSOCIATION_RT    = reflect.TypeOf((*interface{})(nil)).Elem()
-    FIELD_TYPE_COMPOSITION_RT    = reflect.TypeOf((*interface{})(nil)).Elem()
-    FIELD_TYPE_XML_NAME_RT       = reflect.TypeOf(xml.Name{})
-    FIELD_TYPE_INTERNAL_ERROR_RT = reflect.TypeOf((*_err.Errors)(nil))
+    FIELD_TYPE_ASSOCIATION_RT = reflect.TypeOf((*interface{})(nil)).Elem()
+    FIELD_TYPE_COMPOSITION_RT = reflect.TypeOf((*interface{})(nil)).Elem()
+    FIELD_TYPE_XML_NAME_RT    = reflect.TypeOf(xml.Name{})
+    //FIELD_TYPE_INTERNAL_ERROR_RT = reflect.TypeOf((*_err.Errors)(nil))
+    FIELD_TYPE_INTERNAL_ERROR_RT = reflect.TypeOf((*_err.Errors)(nil)).Elem()
     FIELD_TYPE_RWMUTEX_RT        = reflect.TypeOf(sync.RWMutex{})
 )
 

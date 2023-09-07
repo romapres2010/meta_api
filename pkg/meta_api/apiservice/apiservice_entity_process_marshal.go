@@ -38,7 +38,7 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
                                 } else {
                                     // Данных не найдено при заполненном ключе
                                     if !_meta.ArgsAllEmpty(keyArgs) {
-                                        errors.Append(requestID, _err.NewTyped(_err.ERR_API_NO_DATA_FOUND, requestID, row.Entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", keyArgs...)))
+                                        errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_NO_DATA_FOUND, requestID, row.Entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", keyArgs...)))
                                     }
                                 }
                             }
@@ -107,16 +107,12 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
                                 if exists {
                                     // Найден дубль по ключу
                                     if checkExists {
-                                        errors.Append(requestID, _err.NewTyped(_err.ERR_API_DUPLICATE_VALUE_ON_KEY, requestID, row.Entity.Name, row.KeyValueString(key)))
-                                        //mes := _mes.NewTypedMessage(requestID, _mes.MES_API_DUPLICATE_VALUE_ON_KEY_ERROR, row.Entity.Name, row.KeyValueString(key))
-                                        //mess.AddMessage(&mes)
+                                        errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_DUPLICATE_VALUE_ON_KEY, requestID, row.Entity.Name, row.KeyValueString(key)))
                                     }
                                 } else {
                                     // Не найден по ключу
                                     if checkNotExists {
-                                        errors.Append(requestID, _err.NewTyped(_err.ERR_API_NO_DATA_FOUND_ON_KEY, requestID, row.Entity.Name, row.KeyValueString(key)))
-                                        //mes := _mes.NewTypedMessage(requestID, _mes.MES_API_NO_DATA_FOUND_ON_KEY_ERROR, row.Entity.Name, row.KeyValueString(key))
-                                        //mess.AddMessage(&mes)
+                                        errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_NO_DATA_FOUND_ON_KEY, requestID, row.Entity.Name, row.KeyValueString(key)))
                                     }
                                 }
                             }
@@ -129,7 +125,7 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
                 _log.Debug("ERROR: requestID, row.EntityName, duration, errors", requestID, row.Entity.Name, time.Now().Sub(tic), errors)
 
                 if row.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
-                    if err = row.SetErrorValue(&errors); err != nil {
+                    if err = row.SetErrorValue(errors); err != nil {
                         errors.Append(requestID, err)
                     }
                 } else {

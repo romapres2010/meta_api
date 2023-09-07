@@ -371,7 +371,7 @@ func (entity *Entity) SetXmlNameValueFromTagSlice(slice *Object) (err error) {
     return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if entity != nil && slice != nil && entity == slice.Entity {}", []interface{}{entity, slice}).PrintfError()
 }
 
-func (entity *Entity) SetErrorValue(row *Object, errors *_err.Errors) (err error) {
+func (entity *Entity) SetErrorValue(row *Object, errors _err.Errors) (err error) {
     if entity != nil && row != nil && entity == row.Entity {
 
         // Функция восстановления после паники в reflect
@@ -381,7 +381,7 @@ func (entity *Entity) SetErrorValue(row *Object, errors *_err.Errors) (err error
             }
         }()
 
-        if errors != nil && len(*errors) > 0 {
+        if errors != nil && len(errors) > 0 {
 
             if !row.RV.IsValid() {
                 return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - 'row' is not valid", entity.Name)).PrintfError()
@@ -402,7 +402,7 @@ func (entity *Entity) SetErrorValue(row *Object, errors *_err.Errors) (err error
                             valueIndirect := reflect.Indirect(value) // Собственно slice
 
                             // Дописываем ошибки
-                            for _, errValue := range *errors {
+                            for _, errValue := range errors {
                                 // добавляем в slice структуру из указателя
                                 valueIndirect.Set(reflect.Append(valueIndirect, reflect.ValueOf(errValue)))
                             }

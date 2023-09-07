@@ -151,7 +151,7 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, row 
                 _log.Debug("ERROR: requestID, row.EntityName, duration, errors", requestID, row.Entity.Name, time.Now().Sub(tic), errors)
 
                 if row.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
-                    if err = associationRow.SetErrorValue(&errors); err != nil {
+                    if err = associationRow.SetErrorValue(errors); err != nil {
                         errors.Append(requestID, err)
                     }
                 } else {

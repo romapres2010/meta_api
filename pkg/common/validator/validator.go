@@ -192,7 +192,7 @@ func (v *Validator) ValidateObject(externalId uint64, row *_meta.Object) (err er
 
                 if field != nil && field.Status == _meta.STATUS_ENABLED {
                     entityFieldName := field.Name
-                    errors.Append(externalId, _err.NewTyped(_err.ERR_VALIDATOR_FIELD_COMMON_ERROR, externalId, entityFullName, entityFieldName, validationError.Namespace(), validationError.Tag(), validationError.Type(), validationError.Value(), validationError.Param(), validationError.Translate(v.Translator)))
+                    errors.Append(externalId, _err.NewTypedTraceEmpty(_err.ERR_VALIDATOR_FIELD_COMMON_ERROR, externalId, entityFullName, entityFieldName, validationError.Namespace(), validationError.Tag(), validationError.Type(), validationError.Value(), validationError.Param(), validationError.Translate(v.Translator)))
                 }
             }
 
