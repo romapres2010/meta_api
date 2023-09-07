@@ -7,7 +7,6 @@ import (
 
     _err "github.com/romapres2010/meta_api/pkg/common/error"
     _log "github.com/romapres2010/meta_api/pkg/common/logger"
-    _mes "github.com/romapres2010/meta_api/pkg/common/message"
     _meta "github.com/romapres2010/meta_api/pkg/common/meta"
 )
 
@@ -16,7 +15,6 @@ func (s *Service) processGet(ctx context.Context, requestID uint64, rowIn *_meta
     if s != nil && rowOut != nil && rowOut.Entity != nil && rowOut.Options != nil {
 
         tic := time.Now()
-        mess := &_mes.Messages{}
         errors := _err.Errors{}
 
         _log.Debug("START: requestID, EntityName", requestID, rowOut.Entity.Name)
@@ -45,7 +43,7 @@ func (s *Service) processGet(ctx context.Context, requestID uint64, rowIn *_meta
             // Вычисляемые поля
             if calculate {
                 if !rowOut.Options.Global.SkipCalculation {
-                    if err = s.processFieldsExpressions(requestID, rowIn, rowOut, action, mess); err != nil {
+                    if err = s.processFieldsExpressions(requestID, rowIn, rowOut, action); err != nil {
                         errors.Append(requestID, err)
                     }
                 }
@@ -54,19 +52,14 @@ func (s *Service) processGet(ctx context.Context, requestID uint64, rowIn *_meta
             // Валидация данных
             if validate {
                 if rowOut.Options.Global.Validate && s.validator != nil {
-                    if err = s.validator.ValidateObject(requestID, rowOut, mess); err != nil {
+                    if err = s.validator.ValidateObject(requestID, rowOut); err != nil {
                         errors.Append(requestID, err)
                     }
                 }
             }
 
-            if len(errors) > 0 || mess.HasAnyError() {
+            if len(errors) > 0 {
                 _log.Debug("ERROR: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), errors)
-
-                if mess.HasAnyError() {
-                    mesErrors := mess.GetMessages().Errors(rowOut.Options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
-                    errors.AppendErrors(requestID, mesErrors)
-                }
 
                 if rowOut.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
                     if err = rowOut.SetErrorValue(&errors); err != nil {

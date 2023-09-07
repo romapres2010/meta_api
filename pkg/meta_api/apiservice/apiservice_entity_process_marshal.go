@@ -7,7 +7,6 @@ import (
 
     _err "github.com/romapres2010/meta_api/pkg/common/error"
     _log "github.com/romapres2010/meta_api/pkg/common/logger"
-    _mes "github.com/romapres2010/meta_api/pkg/common/message"
     _meta "github.com/romapres2010/meta_api/pkg/common/meta"
 )
 
@@ -16,7 +15,6 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
     if s != nil && row != nil && row.Entity != nil && row.Options != nil {
 
         tic := time.Now()
-        mess := &_mes.Messages{}
         errors := _err.Errors{}
 
         _log.Debug("START: requestID, row.EntityName", requestID, row.Entity.Name)
@@ -40,8 +38,7 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
                                 } else {
                                     // Данных не найдено при заполненном ключе
                                     if !_meta.ArgsAllEmpty(keyArgs) {
-                                        mes := _mes.NewTypedMessage(requestID, _mes.MES_API_NO_DATA_FOUND_ERROR, row.Entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", keyArgs...))
-                                        mess.AddMessage(&mes)
+                                        errors.Append(requestID, _err.NewTyped(_err.ERR_API_NO_DATA_FOUND, requestID, row.Entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", keyArgs...)))
                                     }
                                 }
                             }
@@ -53,7 +50,7 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
             // Вычисляемые поля
             if calculate {
                 if !row.Options.Global.SkipCalculation {
-                    if err = s.processFieldsExpressions(requestID, nil, row, action, mess); err != nil {
+                    if err = s.processFieldsExpressions(requestID, nil, row, action); err != nil {
                         errors.Append(requestID, err)
                     }
                 }
@@ -93,7 +90,7 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
             // Валидация данных
             if validate {
                 if row.Options.Global.Validate && s.validator != nil {
-                    if err = s.validator.ValidateObject(requestID, row, mess); err != nil {
+                    if err = s.validator.ValidateObject(requestID, row); err != nil {
                         errors.Append(requestID, err)
                     }
                 }
@@ -110,14 +107,16 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
                                 if exists {
                                     // Найден дубль по ключу
                                     if checkExists {
-                                        mes := _mes.NewTypedMessage(requestID, _mes.MES_API_DUPLICATE_VALUE_ON_KEY_ERROR, row.Entity.Name, row.KeyValueString(key))
-                                        mess.AddMessage(&mes)
+                                        errors.Append(requestID, _err.NewTyped(_err.ERR_API_DUPLICATE_VALUE_ON_KEY, requestID, row.Entity.Name, row.KeyValueString(key)))
+                                        //mes := _mes.NewTypedMessage(requestID, _mes.MES_API_DUPLICATE_VALUE_ON_KEY_ERROR, row.Entity.Name, row.KeyValueString(key))
+                                        //mess.AddMessage(&mes)
                                     }
                                 } else {
                                     // Не найден по ключу
                                     if checkNotExists {
-                                        mes := _mes.NewTypedMessage(requestID, _mes.MES_API_NO_DATA_FOUND_ON_KEY_ERROR, row.Entity.Name, row.KeyValueString(key))
-                                        mess.AddMessage(&mes)
+                                        errors.Append(requestID, _err.NewTyped(_err.ERR_API_NO_DATA_FOUND_ON_KEY, requestID, row.Entity.Name, row.KeyValueString(key)))
+                                        //mes := _mes.NewTypedMessage(requestID, _mes.MES_API_NO_DATA_FOUND_ON_KEY_ERROR, row.Entity.Name, row.KeyValueString(key))
+                                        //mess.AddMessage(&mes)
                                     }
                                 }
                             }
@@ -126,13 +125,8 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
                 }
             } // Проверка ключей PK, UK - дубль по ключу
 
-            if len(errors) > 0 || mess.HasAnyError() {
+            if len(errors) > 0 {
                 _log.Debug("ERROR: requestID, row.EntityName, duration, errors", requestID, row.Entity.Name, time.Now().Sub(tic), errors)
-
-                if mess.HasAnyError() {
-                    mesErrors := mess.GetMessages().Errors(row.Options.Global.OutTrace, 3) // Соберем сообщения в набор ошибок
-                    errors.AppendErrors(requestID, mesErrors)
-                }
 
                 if row.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
                     if err = row.SetErrorValue(&errors); err != nil {

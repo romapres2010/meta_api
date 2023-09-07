@@ -84,6 +84,7 @@ const ERR_CONTEXT_CLOSED_ERROR = "CONTEXT_CLOSED_ERROR"
 const ERR_EXPR_COMMON_ERROR = "EXPR_COMMON_ERROR"
 
 const ERR_VALIDATOR_COMMON_ERROR = "VALIDATOR_COMMON_ERROR"
+const ERR_VALIDATOR_FIELD_COMMON_ERROR = "VALIDATOR_FIELD_COMMON_ERROR"
 const ERR_VALIDATOR_STRUCT_ERROR = "VALIDATOR_STRUCT_ERROR"
 const ERR_VALIDATOR_MDG_ERROR = "VALIDATOR_MDG_ERROR"
 
@@ -103,6 +104,12 @@ const ERR_EMPTY_HTTP_USER = "EMPTY_HTTP_USER"
 const ERR_EMPTY_CONFIG_FILE = "EMPTY_CONFIG_FILE"
 const ERR_CONFIG_FILE_NOT_EXISTS = "CONFIG_FILE_NOT_EXISTS"
 const ERR_CONFIG_FILE_LOAD_ERROR = "CONFIG_FILE_LOAD_ERROR"
+
+const ERR_API_REFERENCE_DOES_NOT_EXISTS = "REFERENCE_DOES_NOT_EXISTS"
+const ERR_API_DUPLICATE_VALUE_ON_KEY = "DUPLICATE_VALUE_ON_KEY"
+const ERR_API_MISMATCH_VALUE_ON_KEY = "MISMATCH_VALUE_ON_KEY"
+const ERR_API_NO_DATA_FOUND_ON_KEY = "NO_DATA_FOUND_ON_KEY"
+const ERR_API_NO_DATA_FOUND = "NO_DATA_FOUND"
 
 // globalTypedErrorMessages - типизированные сообщения
 var globalTypedErrorMessages = map[string]ErrorMessage{
@@ -176,6 +183,7 @@ var globalTypedErrorMessages = map[string]ErrorMessage{
     ERR_CONTEXT_CLOSED_ERROR:                 {ERR_CONTEXT_CLOSED_ERROR, "Context was closed: ['message=[%s]', 'data=[%v]']"},
     ERR_EXPR_COMMON_ERROR:                    {ERR_EXPR_COMMON_ERROR, "Run expression error: ['errors=[%s]']"},
     ERR_VALIDATOR_COMMON_ERROR:               {ERR_VALIDATOR_COMMON_ERROR, "Validator error: ['errors=[%s]']"},
+    ERR_VALIDATOR_FIELD_COMMON_ERROR:         {ERR_VALIDATOR_FIELD_COMMON_ERROR, "Entity '%s' field '%s'-  has validation error : [Namespace='%s', Tag='%s', Type='%s', Value='%v', Param='%s', 'mess='%s']"},
     ERR_VALIDATOR_STRUCT_ERROR:               {ERR_VALIDATOR_STRUCT_ERROR, "Error validate data: ['errors=[%s]', val=[%s]]"},
     ERR_VALIDATOR_MDG_ERROR:                  {ERR_VALIDATOR_MDG_ERROR, "Error validate object '%s' with code '%s': [val=[%s], 'errors=[%s]]"},
     ERR_FILE_OPEN_ERROR:                      {ERR_FILE_OPEN_ERROR, "Error open file '%s': ['errors=[%s]']"},
@@ -189,4 +197,9 @@ var globalTypedErrorMessages = map[string]ErrorMessage{
     ERR_EMPTY_CONFIG_FILE:                    {ERR_EMPTY_CONFIG_FILE, "Config file is null"},
     ERR_CONFIG_FILE_NOT_EXISTS:               {ERR_CONFIG_FILE_NOT_EXISTS, "Config file '%s' does not exist"},
     ERR_CONFIG_FILE_LOAD_ERROR:               {ERR_CONFIG_FILE_LOAD_ERROR, "Error load config file '%s'"},
+    ERR_API_REFERENCE_DOES_NOT_EXISTS:        {ERR_API_REFERENCE_DOES_NOT_EXISTS, "Entity '%s' Reference '%s'['%s'] - Reference entity '%s' with key '%s'['%s']=['%s'] does not exists"},
+    ERR_API_DUPLICATE_VALUE_ON_KEY:           {ERR_API_DUPLICATE_VALUE_ON_KEY, "Entity '%s' Key '%s' - duplicate value"},
+    ERR_API_NO_DATA_FOUND_ON_KEY:             {ERR_API_NO_DATA_FOUND_ON_KEY, "Entity '%s' Key '%s' - no data found"},
+    ERR_API_MISMATCH_VALUE_ON_KEY:            {ERR_API_MISMATCH_VALUE_ON_KEY, "Entity '%s' Key '%s' - mismatch value with Key '%s'"},
+    ERR_API_NO_DATA_FOUND:                    {ERR_API_NO_DATA_FOUND, "Entity '%s' Key '%s'['%s']=['%s'] - no data found"},
 }
