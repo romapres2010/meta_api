@@ -115,7 +115,7 @@ func (s *Service) Select(ctx context.Context, requestID uint64, entity *_meta.En
         { // Постобработка - каскадная обработка, вычисления, валидация
             if exists {
                 if rowsOut != nil {
-                    if err = s.processPost(requestID, rowsOut, _meta.EXPR_ACTION_POST_GET, true, true, true); err != nil {
+                    if err = s.processPost(ctx, requestID, rowsOut, _meta.EXPR_ACTION_POST_GET, true, true, true, false, false); err != nil {
                         errors.Append(requestID, err)
                     }
                 } else {

@@ -123,7 +123,7 @@ func (s *Service) Get(ctx context.Context, requestID uint64, entity *_meta.Entit
         { // Постобработка - каскадная обработка, вычисления, валидация
             if exists {
                 if rowOut != nil {
-                    if err = s.processPost(requestID, rowOut, _meta.EXPR_ACTION_POST_GET, true, true, true); err != nil {
+                    if err = s.processPost(ctx, requestID, rowOut, _meta.EXPR_ACTION_POST_GET, true, true, true, false, false); err != nil {
                         errors.Append(requestID, err)
                     }
                 } else {
@@ -225,7 +225,6 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, entity *_meta
 
         { // Постобработка - каскадная обработка, вычисления, валидация
             if len(errors) == 0 && exists {
-                // Пост обработка только для полей, которые нужно возвращать
                 if err = s.processGet(ctx, requestID, nil, rowOut, _meta.EXPR_ACTION_INSIDE_GET, cascadeUp, cascadeDown, rowOut.Options.Global.Validate, true); err != nil {
                     errors.Append(requestID, err)
                 }
@@ -242,6 +241,7 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, entity *_meta
             } else {
                 if rowOut != nil {
                     // Встраиваем ошибки
+                    // TODO - переделать
                     if err = rowOut.SetErrorValue(errors); err != nil {
                         errors.Append(requestID, err)
                         return false, nil, errors.Error(requestID, fmt.Sprintf("Entity '%s' - SetErrorValue error", entity.Name))

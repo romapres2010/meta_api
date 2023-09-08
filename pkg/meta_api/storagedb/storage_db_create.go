@@ -41,7 +41,9 @@ func (s *Storage) Create(ctx context.Context, requestID uint64, txExternalId uin
         }
 
         // Сформировать список аргументов вызова
-        if sqlArgs, err = s.constructSqlInsertArgs(requestID, rowIn.Entity, rowIn.Fields, reflect.ValueOf(rowIn.Value)); err != nil {
+        //if sqlArgs, err = s.constructSqlInsertArgs(requestID, rowIn.Entity, rowIn.Fields, reflect.ValueOf(rowIn.Value)); err != nil {
+        // TODO - переделать на rowIn
+        if sqlArgs, err = s.constructSqlInsertArgs(requestID, rowIn.Entity, rowIn.Fields, rowIn.RV); err != nil {
             return err
         }
 

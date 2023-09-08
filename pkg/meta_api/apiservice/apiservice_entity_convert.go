@@ -250,7 +250,7 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, ent
             }
 
             // В ходе предобработки нужно вычислить поля, перед их вставкой
-            if err = s.processMarshal(ctx, requestID, rowFrom, _meta.EXPR_ACTION_PRE_PUT, -1, -1, rowFrom.Options.Global.Validate, true, false, false, false); err != nil {
+            if err = s.processMarshal(ctx, requestID, rowFrom, _meta.EXPR_ACTION_PRE_PUT, -1, -1, rowFrom.Options.Global.Validate, true, false); err != nil {
                 errors.Append(requestID, err)
             }
         } // Предобработка - каскадная обработка, вычисления, валидация

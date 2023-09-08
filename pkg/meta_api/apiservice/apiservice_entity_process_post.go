@@ -1,6 +1,7 @@
 package apiservice
 
 import (
+    "context"
     "fmt"
     "time"
 
@@ -10,7 +11,7 @@ import (
 )
 
 // processPost - рекурсивная пост обработка, включая валидацию и вычисление полей
-func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action _meta.ExprAction, validate bool, calculate bool, filter bool) (err error) {
+func (s *Service) processPost(ctx context.Context, requestID uint64, objectOut *_meta.Object, action _meta.ExprAction, validate bool, calculate bool, filter bool, checkExists bool, checkNotExists bool) (err error) {
     if s != nil && objectOut != nil && objectOut.Entity != nil && objectOut.Options != nil {
 
         tic := time.Now()
@@ -23,7 +24,7 @@ func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action 
             rowsOut := objectOut // обработка массива - slice
 
             for _, rowOut := range rowsOut.Objects {
-                if err = s.processPost(requestID, rowOut, action, validate, calculate, filter); err != nil {
+                if err = s.processPost(ctx, requestID, rowOut, action, validate, calculate, filter, checkExists, checkNotExists); err != nil {
                     errors.Append(requestID, err)
                 }
             }
@@ -44,7 +45,7 @@ func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action 
             // Обработать Association
             for _, associationRow := range rowOut.AssociationMap {
                 //localErrors := _err.Errors{}
-                if err = s.processPost(requestID, associationRow, action, validate, calculate, filter); err != nil {
+                if err = s.processPost(ctx, requestID, associationRow, action, validate, calculate, filter, false, false); err != nil {
                     errors.Append(requestID, err)
                     //} else {
                     //    if !objectOut.Options.Global.EmbedError { // Не встраиваем ошибки в тело данных
@@ -56,7 +57,7 @@ func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action 
             // Обработать Composition
             for composition, compositionRows := range rowOut.CompositionMap {
                 //localErrors := _err.Errors{}
-                if err = s.processPost(requestID, compositionRows, action, validate, calculate, filter); err != nil {
+                if err = s.processPost(ctx, requestID, compositionRows, action, validate, calculate, filter, checkExists, checkNotExists); err != nil {
                     errors.Append(requestID, err)
                     //} else {
                     //    if !objectOut.Options.Global.EmbedError { // Не встраиваем ошибки в тело данных
@@ -135,24 +136,53 @@ func (s *Service) processPost(requestID uint64, objectOut *_meta.Object, action 
                 }
             }
 
-            // Встроить ошибку
-            if len(errors) > 0 {
-                _log.Debug("ERROR: requestID, entityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), errors)
-
-                if rowOut.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
-                    if err = rowOut.SetErrorValue(errors); err != nil {
-                        errors.Append(requestID, err)
-                        return errors.Error(requestID, fmt.Sprintf("Entity '%s' - SetErrorValue error", objectOut.Entity.Name))
+            { // Проверка ключей PK, UK - дубль по ключу
+                if checkExists || checkNotExists {
+                    for _, key := range rowOut.Entity.Keys {
+                        if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
+                            exists, _, _, err := s.getByKeyUnsafe(ctx, requestID, rowOut.Entity, rowOut.Options, rowOut, key)
+                            if err != nil {
+                                errors.Append(requestID, err)
+                            } else {
+                                if exists {
+                                    // Найден дубль по ключу
+                                    if checkExists {
+                                        errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_DUPLICATE_VALUE_ON_KEY, requestID, rowOut.Entity.Name, rowOut.KeyValueString(key)))
+                                    }
+                                } else {
+                                    // Не найден по ключу
+                                    if checkNotExists {
+                                        errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_NO_DATA_FOUND_ON_KEY, requestID, rowOut.Entity.Name, rowOut.KeyValueString(key)))
+                                    }
+                                }
+                            }
+                        }
                     }
-                } else {
-                    return errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s] - post process error", objectOut.Entity.Name, objectOut.KeysValueString()))
                 }
-            } else {
-                _log.Debug("SUCCESS: requestID, entityName, duration", requestID, objectOut.Entity.Name, time.Now().Sub(tic))
-            }
-        }
+            } // Проверка ключей PK, UK - дубль по ключу
 
-        return nil
+            _log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), len(errors))
+            _, err = s.processErrors(requestID, rowOut, errors, rowOut.Options.Global.EmbedError, "Post process")
+            return err
+            //
+            //// Встроить ошибку
+            //if len(errors) > 0 {
+            //    _log.Debug("ERROR: requestID, entityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), errors)
+            //
+            //    if rowOut.Options.Global.EmbedError { // Встраиваем ошибки в тело данных
+            //        if err = rowOut.SetErrorValue(errors); err != nil {
+            //            errors.Append(requestID, err)
+            //            return errors.Error(requestID, fmt.Sprintf("Entity '%s' - SetErrorValue error", objectOut.Entity.Name))
+            //        }
+            //    } else {
+            //        return errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s] - post process error", objectOut.Entity.Name, objectOut.KeysValueString()))
+            //    }
+            //} else {
+            //    _log.Debug("SUCCESS: requestID, entityName, duration", requestID, objectOut.Entity.Name, time.Now().Sub(tic))
+            //}
+        }
+        //return nil
+
     } else {
         return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && objectOut != nil && objectOut.Entity != nil && objectOut.Options != nil {}", []interface{}{s, objectOut}).PrintfError()
     }
