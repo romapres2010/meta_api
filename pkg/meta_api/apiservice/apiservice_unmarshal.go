@@ -1,11 +1,11 @@
 package apiservice
 
 import (
-	"encoding/json"
 	"fmt"
 	"reflect"
 	"time"
 
+	"encoding/json"
 	"encoding/xml"
 	"gopkg.in/yaml.v3"
 
@@ -63,7 +63,7 @@ func (s *Service) unmarshal(requestID uint64, buf []byte, val any, operation, na
 }
 
 // unmarshalSingle - распарсить одну строку в структуру
-func (s *Service) unmarshalSingle(requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, inBuf []byte, inFormat string, ignoreExtra bool) (rowIn *_meta.Object, err error) {
+func (s *Service) unmarshalSingle(requestID uint64, entity *_meta.Entity, options *_meta.Options, inBuf []byte, inFormat string, ignoreExtra bool) (rowIn *_meta.Object, err error) {
 	if s != nil && entity != nil && inBuf != nil {
 
 		tic := time.Now()
@@ -83,7 +83,7 @@ func (s *Service) unmarshalSingle(requestID uint64, entity *_meta.Entity, proces
 				if err = codec.NewDecoderBytes(inBuf, &codec.JsonHandle{}).Decode(&fieldsVal); err != nil {
 					// Сформировать структуру как образец JSON
 					myErr := _err.WithCauseTyped(_err.ERR_JSON_UNMARSHAL_ERROR, requestID, err)
-					if rowExpected, err := s.newRowAll(requestID, entity, processOptions); err == nil {
+					if rowExpected, err := s.newRowAll(requestID, entity, options); err == nil {
 						//myErr.Extra = rowExpected.PtrValue
 						myErr.Extra = rowExpected.Value
 					}
@@ -125,7 +125,7 @@ func (s *Service) unmarshalSingle(requestID uint64, entity *_meta.Entity, proces
 				//}
 
 				//Сформировать входную структуру
-				if rowIn, err = s.newRowAll(requestID, entity, processOptions); err != nil {
+				if rowIn, err = s.newRowAll(requestID, entity, options); err != nil {
 					return nil, err
 				}
 			} // Формирование полного набора полей
@@ -162,7 +162,7 @@ func (s *Service) unmarshalSingle(requestID uint64, entity *_meta.Entity, proces
 			//}
 
 			//Сформировать входную структуру
-			if rowIn, err = s.newRowAll(requestID, entity, processOptions); err != nil {
+			if rowIn, err = s.newRowAll(requestID, entity, options); err != nil {
 				return nil, err
 			}
 
@@ -180,7 +180,7 @@ func (s *Service) unmarshalSingle(requestID uint64, entity *_meta.Entity, proces
 }
 
 // unmarshalMulti - распарсить много строк в структуру
-func (s *Service) unmarshalMulti(requestID uint64, entity *_meta.Entity, processOptions *_meta.Options, inBuf []byte, inFormat string, ignoreExtra bool) (rowsIn *_meta.Object, err error) {
+func (s *Service) unmarshalMulti(requestID uint64, entity *_meta.Entity, options *_meta.Options, inBuf []byte, inFormat string, ignoreExtra bool) (rowsIn *_meta.Object, err error) {
 	if s != nil && entity != nil && inBuf != nil {
 
 		tic := time.Now()
@@ -194,7 +194,7 @@ func (s *Service) unmarshalMulti(requestID uint64, entity *_meta.Entity, process
 		//}
 
 		//Сформировать входную структуру
-		if rowsIn, err = s.newSliceAll(requestID, entity, processOptions, 0, 64); err != nil {
+		if rowsIn, err = s.newSliceAll(requestID, entity, options, 0, 64); err != nil {
 			return nil, err
 		}
 
