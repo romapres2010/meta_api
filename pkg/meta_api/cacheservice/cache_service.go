@@ -11,12 +11,12 @@ type CacheService interface {
 	RLock(entity *_meta.Entity)
 	RUnlock(entity *_meta.Entity)
 
-	SetPtr(entity *_meta.Entity, key *_meta.Key, v interface{}, keyArgs ...interface{}) bool
-	SetPtrUnsafe(entity *_meta.Entity, key *_meta.Key, v interface{}, keyArgs ...interface{}) bool
-	GetPtr(entity *_meta.Entity, key *_meta.Key, keyArgs ...interface{}) (interface{}, bool)
-	GetPtrUnsafe(entity *_meta.Entity, key *_meta.Key, keyArgs ...interface{}) (interface{}, bool)
-	DelPtr(entity *_meta.Entity, key *_meta.Key, keyArgs ...interface{})
-	DelPtrUnsafe(entity *_meta.Entity, key *_meta.Key, keyArgs ...interface{})
+	//SetPtr(entity *_meta.Entity, key *_meta.Key, v interface{}, keyArgs ...interface{}) bool
+	//SetPtrUnsafe(entity *_meta.Entity, key *_meta.Key, v interface{}, keyArgs ...interface{}) bool
+	//GetPtr(entity *_meta.Entity, key *_meta.Key, keyArgs ...interface{}) (interface{}, bool)
+	//GetPtrUnsafe(entity *_meta.Entity, key *_meta.Key, keyArgs ...interface{}) (interface{}, bool)
+	//DelPtr(entity *_meta.Entity, key *_meta.Key, keyArgs ...interface{})
+	//DelPtrUnsafe(entity *_meta.Entity, key *_meta.Key, keyArgs ...interface{})
 
 	Set(key *_meta.Key, object *_meta.Object, keyArgs ...interface{}) bool
 	SetUnsafe(key *_meta.Key, object *_meta.Object, keyArgs ...interface{}) bool

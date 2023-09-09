@@ -116,9 +116,9 @@ func formatCacheKeyStr(entity *_meta.Entity, key *_meta.Key, fieldsCacheKey stri
 
 // CacheEntry - элемент кеширования
 type CacheEntry struct {
+	cacheKey string
 	entity   *_meta.Entity
 	key      *_meta.Key
-	cacheKey string
 	object   *_meta.Object
 	mx       sync.RWMutex
 }
@@ -142,33 +142,33 @@ func (e *CacheEntry) clear() {
 	}
 }
 
-// CacheEntryPtr - элемент кеширования
-type CacheEntryPtr struct {
-	entity   *_meta.Entity
-	key      *_meta.Key
-	cacheKey string
-	ptr      interface{}
-	mx       sync.RWMutex
-}
+//// CacheEntryPtr - элемент кеширования
+//type CacheEntryPtr struct {
+//	entity   *_meta.Entity
+//	key      *_meta.Key
+//	cacheKey string
+//	ptr      interface{}
+//	mx       sync.RWMutex
+//}
+//
+//func newCacheEntryPtr(entity *_meta.Entity, key *_meta.Key, cacheKey string, val interface{}) *CacheEntryPtr {
+//	if val != nil {
+//		e := &CacheEntryPtr{
+//			cacheKey: cacheKey,
+//			entity:   entity,
+//			key:      key,
+//			ptr:      val,
+//		}
+//		return e
+//	}
+//	return nil
+//}
 
-func newCacheEntryPtr(entity *_meta.Entity, key *_meta.Key, cacheKey string, val interface{}) *CacheEntryPtr {
-	if val != nil {
-		e := &CacheEntryPtr{
-			cacheKey: cacheKey,
-			entity:   entity,
-			key:      key,
-			ptr:      val,
-		}
-		return e
-	}
-	return nil
-}
-
-func (e *CacheEntryPtr) clear() {
-	if e != nil {
-		e.ptr = nil // освободить указатель для сбора мусора
-	}
-}
+//func (e *CacheEntryPtr) clear() {
+//	if e != nil {
+//		e.ptr = nil // освободить указатель для сбора мусора
+//	}
+//}
 
 func (s *Service) ClearAll() {
 	if s.cache != nil {
