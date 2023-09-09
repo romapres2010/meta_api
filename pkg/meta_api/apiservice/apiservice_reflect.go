@@ -11,13 +11,13 @@ func (s *Service) newSlice(requestID uint64, entity *_meta.Entity, options *_met
 
 		cacheHit := false
 
-		// Создать новый объект - возврат указателя и признак был ли тип в cache
+		// Создать новый объект - возврат указателя и признак был ли тип в globalCache
 		if cacheHit, slice, err = entity.NewSlice(fieldsMap, typeCacheKey, len, cap); err != nil {
 			return nil, err
 		}
 		slice.Options = options
 
-		// регистрируем правило на созданный тип структуры если его еще не было в cache
+		// регистрируем правило на созданный тип структуры если его еще не было в globalCache
 		if !cacheHit {
 			rules := entity.ValidationRules()
 			s.validator.RegisterValidationRules(rules, slice.Value)
@@ -61,14 +61,14 @@ func (s *Service) newRow(requestID uint64, entity *_meta.Entity, options *_meta.
 
 		cacheHit := false
 
-		// Создать новый объект - возврат указателя и признак был ли тип в cache
+		// Создать новый объект - возврат указателя и признак был ли тип в globalCache
 		cacheHit, row, err = entity.NewStruct(fieldsMap, typeCacheKey)
 		if err != nil {
 			return nil, err
 		}
 		row.Options = options
 
-		// регистрируем правило на созданный тип структуры если его еще не было в cache
+		// регистрируем правило на созданный тип структуры если его еще не было в globalCache
 		if !cacheHit {
 			rules := entity.ValidationRules()
 			s.validator.RegisterValidationRules(rules, row.Value)

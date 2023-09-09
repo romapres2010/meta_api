@@ -13,14 +13,10 @@ import (
 
 type OptionsCache map[string]*_meta.Options
 
-type optionsCacheKeType int
-
-const optionsCacheKey optionsCacheKeType = 3
-
-// FromContextOptionsCache extracts the OptionsCache from ctx, if present.
-func FromContextOptionsCache(ctx context.Context) OptionsCache {
+// fromContextOptionsCache extracts the OptionsCache from ctx, if present.
+func fromContextOptionsCache(ctx context.Context) OptionsCache {
 	if ctx != nil {
-		optionsCache, ok := ctx.Value(optionsCacheKey).(OptionsCache)
+		optionsCache, ok := ctx.Value(ctxCacheKey).(OptionsCache)
 		if !ok {
 			return nil
 		}
@@ -29,14 +25,14 @@ func FromContextOptionsCache(ctx context.Context) OptionsCache {
 	return nil
 }
 
-func (s *Service) WithOptionsCache(ctx context.Context) context.Context {
+func contextWithOptionsCache(ctx context.Context) context.Context {
 	optionCache := make(OptionsCache)
-	return context.WithValue(ctx, optionsCacheKey, optionCache)
+	return context.WithValue(ctx, ctxCacheKey, optionCache)
 }
 
 func (s *Service) GetOptionFromCache(ctx context.Context, key string) *_meta.Options {
 	if s != nil && ctx != nil {
-		if optionsCache := FromContextOptionsCache(ctx); optionsCache != nil {
+		if optionsCache := fromContextOptionsCache(ctx); optionsCache != nil {
 			if option, ok := optionsCache[key]; ok {
 				return option
 			}
@@ -47,7 +43,7 @@ func (s *Service) GetOptionFromCache(ctx context.Context, key string) *_meta.Opt
 
 func (s *Service) SetOptionToCache(ctx context.Context, key string, options *_meta.Options) {
 	if s != nil && ctx != nil {
-		if optionCache := FromContextOptionsCache(ctx); optionCache != nil {
+		if optionCache := fromContextOptionsCache(ctx); optionCache != nil {
 			optionCache[key] = options
 		}
 	}
@@ -58,7 +54,7 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, key s
 
 		_log.Debug("START: requestID, key, entityName", requestID, key, entity.Name)
 
-		// Ищем в cache, переданном через context
+		// Ищем в globalCache, переданном через context
 		if opt = s.GetOptionFromCache(ctx, key); opt == nil {
 
 			var (
@@ -311,7 +307,7 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, key s
 				} // Сформируем правила фильтрации Composition
 			}
 
-			// Поместим в cache
+			// Поместим в globalCache
 			s.SetOptionToCache(ctx, key, opt)
 		}
 

@@ -20,7 +20,7 @@ func (s *Service) XlsMarshal(ctx context.Context, entityName string, queryOption
 
 	if s != nil && s.storageMap != nil && entityName != "" {
 
-		var localCtx = s.WithOptionsCache(ctx) // Создадим новый контекст и встроим в него OptionsCache
+		var localCtx = contextWithOptionsCache(ctx) // Создадим новый контекст и встроим в него OptionsCache
 		var tic = time.Now()
 		var entity *_meta.Entity
 		var options *_meta.Options

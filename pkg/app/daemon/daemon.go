@@ -109,7 +109,6 @@ func New(ctx context.Context, cfg *_cfg.Config) (*Daemon, error) {
 		}
 
 		// создаем сервис API
-		//if daemon.apiService, err = apiservice.New(daemon.ctx, daemon.apiServiceErrCh, daemon.cfg.ApiServiceCfg, daemon.apiDbStorage, daemon.apiCacheService, nil); err != nil {
 		if daemon.apiService, err = apiservice.New(daemon.ctx, daemon.apiServiceErrCh, daemon.cfg.ApiServiceCfg, nil, daemon.apiCacheService, nil); err != nil {
 			return nil, err
 		} else {

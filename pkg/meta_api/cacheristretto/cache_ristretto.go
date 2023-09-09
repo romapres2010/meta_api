@@ -170,6 +170,18 @@ func (e *CacheEntry) clear() {
 //	}
 //}
 
+func (s *Service) CloseAll() {
+	if s.cache != nil {
+		_log.Info("Close full cache")
+		s.mx.Lock()
+		defer s.mx.Unlock()
+		_log.Debug("Close full cache - after Lock")
+		// TODO добавить цикл по сущностям
+		s.cache.Close()
+		_log.Debug("Close full cache - after Close")
+	}
+}
+
 func (s *Service) ClearAll() {
 	if s.cache != nil {
 		_log.Info("Clear full cache")

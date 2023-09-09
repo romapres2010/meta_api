@@ -21,7 +21,7 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
 
 	if s != nil && s.storageMap != nil && entityName != "" {
 
-		var localCtx = s.WithOptionsCache(ctx) // Создадим новый контекст и встроим в него OptionsCache
+		var localCtx = contextWithOptionsCache(ctx) // Создадим новый контекст и встроим в него OptionsCache
 		var entity *_meta.Entity
 		var options *_meta.Options
 		var inObject *_meta.Object
@@ -30,6 +30,15 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
 		tic := time.Now()
 
 		_log.Debug("START: requestID, entityName", requestID, entityName)
+
+		// TODO - добавить локальный cache на время выполнения запроса -целостность чтения на уровне транзакции
+		//localCache, err := s.newLocalCache(ctx, nil)
+		//if err != nil {
+		//	return nil, inFormat, err
+		//
+		//} else {
+		//	defer localCache.CloseAll()
+		//}
 
 		// Meta может меняться в online - повесим запрет на чтение
 		s.metaRLock()
@@ -187,7 +196,7 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, rowsI
 
 		if len(errors) > 0 {
 			_log.Debug("ERROR: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
-			return nil, errors.Error(requestID, fmt.Sprintf("Create Multi Entity '%s' - ERROR", entity.Name))
+			return nil, errors.Error(requestID, fmt.Sprintf("Create Multi Entity '%s' - error", entity.Name))
 		} else {
 			_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
 			return rowsOut, nil
@@ -228,7 +237,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, rowI
 
 		// Если требуется сохранение
 		if rowIn.Options.Global.Persist {
-			// Поместить данные в cache или внешнего источника
+			// Поместить данные в globalCache или внешнего источника
 			// TODO - Если все ошибки встроены - как понять, что была ошибка в processPost?
 			if len(errors) == 0 {
 				if rowOut, err = s.persistCreateSingleUnsafe(ctx, requestID, rowIn, cascadeUp, cascadeDown, useCache); err != nil {
@@ -281,7 +290,7 @@ func (s *Service) persistCreateSingleUnsafe(ctx context.Context, requestID uint6
 			return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name))
 		}
 
-		{ // Поместить данные в cache или внешнего источника
+		{ // Поместить данные в globalCache или внешнего источника
 			var rowResult *_meta.Object
 
 			if useCache {
@@ -314,7 +323,7 @@ func (s *Service) persistCreateSingleUnsafe(ctx context.Context, requestID uint6
 					rowOut = rowResult // копировать структуры не нужно, так как возвращаются только нужные поля
 				}
 			}
-		} // Поместить данные в cache или внешнего источника
+		} // Поместить данные в globalCache или внешнего источника
 
 		{ // ситуация крайне странная -  TODO - для контроля на время разработки
 			if len(errors) == 0 && rowOut == nil {
@@ -329,7 +338,7 @@ func (s *Service) persistCreateSingleUnsafe(ctx context.Context, requestID uint6
 			}
 		}
 
-		// TODO - добавить отключение cache, иначе подхватывается валидацией
+		// TODO - добавить отключение globalCache, иначе подхватывается валидацией
 		// Пост обработка только для полей, которые нужно возвращать - каскадно вниз не делать иначе потеряем накопленные ошибки
 		if len(errors) == 0 {
 			// Каскадно вниз не делать, иначе потеряем накопленные ошибки в несозданных записях
@@ -361,10 +370,10 @@ func (s *Service) createCacheSingle(ctx context.Context, requestID uint64, rowIn
 			return nil, err
 		}
 
-		// Добавим считанные данные в cache
+		// Добавим считанные данные в globalCache
 		if rowOut != nil {
 			// В кэш сохраняем все поля из внешнего сервиса со всеми ключами
-			if err = s.cacheSetRowUnsafe(nil, rowOut); err != nil {
+			if err = s.cacheSetRowUnsafe(nil, nil, rowOut); err != nil {
 				return nil, err
 			}
 		}

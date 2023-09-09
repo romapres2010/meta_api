@@ -87,22 +87,6 @@ type QueryOptionConfig struct {
 	DbOffsetFull         string `yaml:"-" json:"-"`
 }
 
-// Service represent API service
-type Service struct {
-	ctx    context.Context    // корневой контекст при инициации сервиса
-	cancel context.CancelFunc // функция закрытия глобального контекста
-	cfg    *Config            // конфигурационные параметры
-	errCh  chan<- error       // канал ошибок
-	stopCh chan struct{}      // канал подтверждения об успешном закрытии сервиса
-
-	meta       *_meta.Meta                // метаданные сервиса
-	storageMap map[string]storage.Service // Сервисы внешнего хранения данных
-	cache      cache.CacheService         // Сервис кеширования данных
-	validator  *_validator.Validator      // Валидатор модели данных, настроенный по правилам
-
-	mx sync.RWMutex
-}
-
 func (cfg *QueryOptionConfig) init() {
 	if cfg != nil {
 		delimiterStart := cfg.DelimiterStart
@@ -136,6 +120,27 @@ func (cfg *QueryOptionConfig) init() {
 	}
 }
 
+type ctxKeType int
+
+const ctxCacheKey ctxKeType = 3
+const ctxErrorKey ctxKeType = 4
+
+// Service represent API service
+type Service struct {
+	ctx    context.Context    // корневой контекст при инициации сервиса
+	cancel context.CancelFunc // функция закрытия глобального контекста
+	cfg    *Config            // конфигурационные параметры
+	errCh  chan<- error       // канал ошибок
+	stopCh chan struct{}      // канал подтверждения об успешном закрытии сервиса
+
+	meta        *_meta.Meta                // метаданные сервиса
+	storageMap  map[string]storage.Service // Сервисы внешнего хранения данных
+	globalCache cache.CacheService         // Глобальный сервис кеширования данных
+	validator   *_validator.Validator      // Валидатор модели данных, настроенный по правилам
+
+	mx sync.RWMutex
+}
+
 // New returns a new Service
 func New(ctx context.Context, errCh chan<- error, cfg *Config, storageMap map[string]storage.Service, cache cache.CacheService, gMeta *_meta.Meta) (*Service, error) {
 	var err error
@@ -148,7 +153,7 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config, storageMap map[st
 			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if cfg == nil {}").PrintfError()
 		}
 		if cache == nil {
-			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if cache == nil {}").PrintfError()
+			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if globalCache == nil {}").PrintfError()
 		}
 	} // входные проверки
 
@@ -156,11 +161,11 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config, storageMap map[st
 
 	// Создаем новый сервис
 	service := &Service{
-		cfg:    cfg,
-		errCh:  errCh,
-		cache:  cache,
-		stopCh: make(chan struct{}, 1), // канал подтверждения об успешном закрытии сервиса
-		meta:   _meta.NewMeta(),
+		cfg:         cfg,
+		errCh:       errCh,
+		globalCache: cache,
+		stopCh:      make(chan struct{}, 1), // канал подтверждения об успешном закрытии сервиса
+		meta:        _meta.NewMeta(),
 	}
 
 	// storage могут регистрироваться позже
@@ -433,8 +438,8 @@ func (s *Service) metaInitUnsafe() (err error) {
 			return err
 		}
 
-		if s.cache != nil {
-			s.cache.ClearAll()
+		if s.globalCache != nil {
+			s.globalCache.ClearAll()
 		}
 
 		return nil
@@ -465,8 +470,8 @@ func (s *Service) setEntityFromDefinitionUnsafe(definition *_meta.Definition, do
 			return nil, err
 		}
 
-		if s.cache != nil {
-			s.cache.Clear(entity)
+		if s.globalCache != nil {
+			s.globalCache.Clear(entity)
 		}
 
 		// Полность инициируем всю meta
@@ -491,8 +496,8 @@ func (s *Service) setEntityFromDefinitionUnsafe(definition *_meta.Definition, do
 //			return err
 //		}
 //
-//		if s.cache != nil {
-//			s.cache.Clear(entity)
+//		if s.globalCache != nil {
+//			s.globalCache.Clear(entity)
 //		}
 //
 //		return nil

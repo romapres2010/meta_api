@@ -135,6 +135,7 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, objectOut *
 			if checkExists || checkNotExists {
 				for _, key := range rowOut.Entity.Keys {
 					if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
+						// TODO - добавить локальный cache на время выполнения запроса -целостность чтения на уровне транзакции
 						exists, _, _, err := s.getByKeyUnsafe(ctx, requestID, rowOut.Entity, rowOut.Options, rowOut, key)
 						if err != nil {
 							errors.Append(requestID, err)

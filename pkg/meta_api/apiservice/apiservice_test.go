@@ -148,8 +148,8 @@ func initApiService(configFile string) error {
 	var apiDbStorage *apidbservice.Service         // реализация API сервиса
 	var apiDbServiceErrCh = make(chan error, 1)    // канал ошибок для API сервиса
 	var apiServiceErrCh = make(chan error, 1)      // канал ошибок для API сервиса
-	var apiCacheService *apicacheservice.Service   // реализация API cache сервиса
-	var apiCacheServiceErrCh = make(chan error, 1) // канал ошибок для API cache сервиса
+	var apiCacheService *apicacheservice.Service   // реализация API globalCache сервиса
+	var apiCacheServiceErrCh = make(chan error, 1) // канал ошибок для API globalCache сервиса
 	var globalCfg = &GlobalConfig{
 		EnvConfigFile: os.Getenv(ENV_UTCE_CONFIG_FILE),
 		EnvLogLevel:   os.Getenv(ENV_UTCE_LOG_LEVEL),

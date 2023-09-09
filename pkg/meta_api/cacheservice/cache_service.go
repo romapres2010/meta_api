@@ -4,6 +4,7 @@ import _meta "github.com/romapres2010/meta_api/pkg/common/meta"
 
 // CacheService - интерфейс для работы с кэшем
 type CacheService interface {
+	CloseAll()
 	ClearAll()
 	Clear(entity *_meta.Entity)
 	Lock(entity *_meta.Entity)
