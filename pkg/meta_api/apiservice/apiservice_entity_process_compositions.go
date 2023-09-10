@@ -98,7 +98,6 @@ func (s *Service) processCompositions(ctx context.Context, requestID uint64, row
 							continue
 						}
 
-						// TODO - Вернуть теги, кроме Composition-Association
 						{ // Добавить себя в реверсивную ссылку Composition-Association
 							if toReference := reference.ToReference(); toReference != nil {
 
