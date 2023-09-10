@@ -514,37 +514,24 @@ func (entity *Entity) initTypeCache() error {
 		{ // Все поля включаем в ключ
 			entity.defTypeCacheKey = entity.TypeCacheKey(TYPE_CACHE_KEY_PREFIX_ALL, nil) // Все поля включаем в ключ
 
-			rowType, err := entity.StructOf(nil, false, true, true, true, true, true, false)
+			rowType, err := entity.StructOf(nil, false, true, true, true, true, true, false, true)
 			if err != nil {
 				return err
 			} else {
 				_ = entity.SetTypeCache(entity.defTypeCacheKey, rowType)
 			}
-
-			//rowSliceType, err := entity.StructOf(nil, false, true, true, true, true, true, false)
-			//if err != nil {
-			//    return err
-			//} else {
-			//    _ = entity.SetTypeCache(entity.defTypeCacheKey, reflect.SliceOf(rowSliceType))
-			//}
 		} // Все поля включаем в ключ
 
 		{ // Все поля включаем в ключ без tag
 			entity.defTypeCacheKeyEmptyTag = entity.TypeCacheKey(TYPE_CACHE_KEY_PREFIX_EMPTY_TAG, nil) // Все поля включаем в ключ без tag
 
-			rowType, err := entity.StructOf(nil, false, false, false, false, false, false, false)
+			rowType, err := entity.StructOf(nil, false, true, true, true, true, true, false, false)
+			//rowType, err := entity.StructOf(nil, false, false, false, false, false, false, false)
 			if err != nil {
 				return err
 			} else {
 				_ = entity.SetTypeCache(entity.defTypeCacheKeyEmptyTag, rowType)
 			}
-
-			//rowSliceType, err := entity.StructOf(nil, false, false, false, false, false, false, false)
-			//if err != nil {
-			//    return err
-			//} else {
-			//    _ = entity.SetTypeCache(entity.defTypeCacheKeyEmptyTag, reflect.SliceOf(rowSliceType))
-			//}
 		} // Все поля включаем в ключ без tag
 
 	}

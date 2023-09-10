@@ -210,7 +210,9 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, entity *_meta
 
 		{ // ситуация крайне странная - для контроля на время разработки
 			if exists && rowOut == nil {
-				return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowOut != nil {}", []interface{}{rowOut}).PrintfError()
+				return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if exists && rowOut == nil {}", []interface{}{rowOut}).PrintfError()
+			} else if !exists && rowOut != nil {
+				return false, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if !exists && rowOut != nil {}", []interface{}{rowOut}).PrintfError()
 			}
 		} // ситуация крайне странная - для контроля на время разработки
 
@@ -233,36 +235,11 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, entity *_meta
 
 		if len(errors) > 0 {
 			_log.Debug("ERROR: requestID, entityName, keyName, keyArgs, duration", requestID, entity.Name, key.Name, keyArgs, time.Now().Sub(tic))
-			resultErr := errors.Error(requestID, fmt.Sprintf("Get Single Entity '%s' - ERROR", entity.Name))
-
-			if !options.Global.EmbedError {
-				_log.Debug("ERROR: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
-				return false, nil, resultErr // возвращаем обобщенную ошибку
-			} else {
-				if rowOut != nil {
-					// Встраиваем ошибки
-					// TODO - переделать
-					if err = rowOut.SetErrorValue(errors); err != nil {
-						errors.Append(requestID, err)
-						return false, nil, errors.Error(requestID, fmt.Sprintf("Entity '%s' - SetErrorValue error", entity.Name))
-					}
-					_log.Debug("ERROR EMBEDDED: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
-					return false, rowOut, resultErr // возвращаем выходной объект со встроенной ошибкой и обобщенную ошибку
-				} else {
-					// Встраивать некуда
-					_log.Debug("ERROR: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
-					return false, nil, resultErr // возвращаем обобщенную ошибку
-				}
-			}
+			_, err = s.processErrors(requestID, rowOut, errors, rowOut.Options.Global.EmbedError, "Get")
+			return false, nil, err // возвращаем обобщенную ошибку
 		} else {
-			// Ошибок нет, но данных может и не быть
-			if exists {
-				_log.Debug("SUCCESS: requestID, entityName, keyName, keyArgs, duration", requestID, entity.Name, key.Name, keyArgs, time.Now().Sub(tic))
-				return true, rowOut, nil
-			} else {
-				_log.Debug("SUCCESS - NOT FOUND: requestID, entityName, keyName, keyArgs, duration", requestID, entity.Name, key.Name, keyArgs, time.Now().Sub(tic))
-				return false, nil, nil
-			}
+			_log.Debug("SUCCESS: requestID, entityName, keyName, keyArgs, duration, exists", requestID, entity.Name, key.Name, keyArgs, time.Now().Sub(tic), exists)
+			return exists, rowOut, nil
 		}
 
 	}

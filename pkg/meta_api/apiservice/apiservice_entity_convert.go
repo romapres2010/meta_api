@@ -356,7 +356,7 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, ent
 		_metrics.AddMetaDuration(time.Now().Sub(tic))
 
 		if len(errors) > 0 {
-			_log.Debug("ERROR: requestID, entityName, duration, errors", requestID, entity.Name, time.Now().Sub(tic), errors)
+			_log.Debug("ERROR: requestID, entityName, duration, errors", requestID, entity.Name, time.Now().Sub(tic), len(errors))
 			resultErr := errors.Error(requestID, fmt.Sprintf("Create Single Entity '%s' - ERROR", entity.Name))
 
 			if !options.Global.EmbedError {
