@@ -206,23 +206,23 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, rowsI
 }
 
 // createSingleUnsafe создать строку во внешнем сервисе
-func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, rowIn *_meta.Object, cascadeUp int, cascadeDown int, useCache bool) (rowOut *_meta.Object, err error) {
+func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, rowIn *_meta.Object, cascadeUp int, cascadeDown int, useCache bool) (rowOut *_meta.Object, err error, errors _err.Errors) {
 	if s != nil && rowIn != nil {
 
 		tic := time.Now()
-		errors := _err.Errors{} // Все ошибки накапливаем общем массиве
+		innerErrors := _err.Errors{} // Ошибки вложенных методов
 		entity := rowIn.Entity
 
-		_log.Debug("START: requestID, entityName", requestID, entity.Name)
+		//_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
 		// Обрабатываем только структуры
 		if rowIn.IsSlice {
-			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowIn.IsSlice {}", []interface{}{s, rowIn}).PrintfError()
+			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowIn.IsSlice {}", []interface{}{s, rowIn}).PrintfError(), errors.AppendErrors(innerErrors)
 		}
 
 		// Разрешено ли создавать
 		if entity.Modify.CreateRestrict {
-			return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name))
+			return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name)), errors.AppendErrors(innerErrors)
 		}
 
 		// Предобработка Marshal - каскадная обработка, вычисления - валидацию не делать
@@ -238,10 +238,11 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, rowI
 		// Если требуется сохранение
 		if rowIn.Options.Global.Persist {
 			// Поместить данные в globalCache или внешнего источника
-			// TODO - Если все ошибки встроены - как понять, что была ошибка в processPost?
 			if len(errors) == 0 {
-				if rowOut, err = s.persistCreateSingleUnsafe(ctx, requestID, rowIn, cascadeUp, cascadeDown, useCache); err != nil {
+				localErrors := _err.Errors{} // локальные ошибки вложенного метода
+				if rowOut, err, localErrors = s.persistCreateSingleUnsafe(ctx, requestID, rowIn, cascadeUp, cascadeDown, useCache); err != nil {
 					errors.Append(requestID, err)
+					innerErrors.AppendErrors(localErrors)
 				}
 			}
 		} else {
@@ -252,42 +253,36 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, rowI
 			rowOut = rowIn // Сохранение не требуется - транслируем назад подготовленные и валидированные данные
 		}
 
-		{ // ситуация крайне странная -  TODO - для контроля на время разработки
-			if len(errors) == 0 && rowOut == nil {
-				return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowOut != nil {}", []interface{}{rowOut}).PrintfError()
-			}
-		} // ситуация крайне странная -  TODO - для контроля на время разработки
-
 		_metrics.IncMetaCountVec("CreateSingle", entity.Name)
 		_metrics.AddMetaDurationVec("CreateSingle", entity.Name, time.Now().Sub(tic))
 		_metrics.AddMetaDuration(time.Now().Sub(tic))
 
 		if len(errors) > 0 {
-			return s.processErrors(requestID, rowIn, errors, rowIn.Options.Global.EmbedError, "Create Single")
+			_, err = s.processErrors(requestID, rowIn, errors, rowIn.Options.Global.EmbedError, "Create Single")
+			return rowIn, err, errors.AppendErrors(innerErrors)
 		} else {
-			return rowOut, nil
+			return rowOut, nil, errors.AppendErrors(innerErrors)
 		}
 	}
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowIn != nil {}", []interface{}{s, rowIn}).PrintfError()
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowIn != nil {}", []interface{}{s, rowIn}).PrintfError(), errors
 }
 
 // persistCreateSingleUnsafe сохранить строку во внешнем сервисе
-func (s *Service) persistCreateSingleUnsafe(ctx context.Context, requestID uint64, rowIn *_meta.Object, cascadeUp int, cascadeDown int, useCache bool) (rowOut *_meta.Object, err error) {
+func (s *Service) persistCreateSingleUnsafe(ctx context.Context, requestID uint64, rowIn *_meta.Object, cascadeUp int, cascadeDown int, useCache bool) (rowOut *_meta.Object, err error, errors _err.Errors) {
 	if s != nil && rowIn != nil {
 
-		errors := _err.Errors{} // Все ошибки накапливаем общем массиве
 		entity := rowIn.Entity
 
-		_log.Debug("START: requestID, entityName", requestID, entity.Name)
+		//_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
 		// Обрабатываем только структуры
 		if rowIn.IsSlice {
-			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowIn.IsSlice {}", []interface{}{s, rowIn}).PrintfError()
+			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowIn.IsSlice {}", []interface{}{s, rowIn}).PrintfError(), errors
 		}
 
 		// Разрешено ли создавать
 		if entity.Modify.CreateRestrict {
-			return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name))
+			return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name)), errors
 		}
 
 		{ // Поместить данные в globalCache или внешнего источника
@@ -325,12 +320,6 @@ func (s *Service) persistCreateSingleUnsafe(ctx context.Context, requestID uint6
 			}
 		} // Поместить данные в globalCache или внешнего источника
 
-		{ // ситуация крайне странная -  TODO - для контроля на время разработки
-			if len(errors) == 0 && rowOut == nil {
-				return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowOut != nil {}", []interface{}{rowOut}).PrintfError()
-			}
-		} // ситуация крайне странная -  TODO - для контроля на время разработки
-
 		// Каскадная обработка для создания подчиненных объектов - родительские объекты не обрабатывать
 		if len(errors) == 0 {
 			if err = s.processCreate(ctx, requestID, rowIn, rowOut, cascadeUp, cascadeDown); err != nil {
@@ -348,12 +337,13 @@ func (s *Service) persistCreateSingleUnsafe(ctx context.Context, requestID uint6
 		}
 
 		if len(errors) > 0 {
-			return s.processErrors(requestID, rowIn, errors, rowIn.Options.Global.EmbedError, "Persist Single")
+			_, err = s.processErrors(requestID, rowIn, errors, rowIn.Options.Global.EmbedError, "Persist Single")
+			return rowIn, err, errors
 		} else {
-			return rowOut, nil
+			return rowOut, nil, errors
 		}
 	}
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowIn != nil {}", []interface{}{s, rowIn}).PrintfError()
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowIn != nil {}", []interface{}{s, rowIn}).PrintfError(), errors
 }
 
 // createCacheSingle создать строку во внешнем сервисе
