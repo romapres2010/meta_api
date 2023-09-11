@@ -172,7 +172,7 @@ func (entity *Entity) CopyMapToStruct(fromMapInterface interface{}, toRow *Objec
         }
 
         // Накопили ошибки
-        if len(errors) > 0 {
+        if errors.HasError() {
             return false, errors.Error(_err.ERR_UNDEFINED_ID, fmt.Sprintf("Error fill Entity '%s'", entity.Name))
         }
         return false, nil

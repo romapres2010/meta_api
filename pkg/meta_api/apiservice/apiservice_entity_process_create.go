@@ -1,136 +1,150 @@
 package apiservice
 
 import (
-	"context"
-	"fmt"
-	"reflect"
-	"time"
+    "context"
+    "fmt"
+    "reflect"
+    "time"
 
-	_err "github.com/romapres2010/meta_api/pkg/common/error"
-	_log "github.com/romapres2010/meta_api/pkg/common/logger"
-	_meta "github.com/romapres2010/meta_api/pkg/common/meta"
-	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
+    _err "github.com/romapres2010/meta_api/pkg/common/error"
+    _log "github.com/romapres2010/meta_api/pkg/common/logger"
+    _meta "github.com/romapres2010/meta_api/pkg/common/meta"
+    _recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
 // processCreate - создание одной строки и всех подчиненных объектов этой строки
-func (s *Service) processCreate(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, cascadeUp int, cascadeDown int) (err error) {
-	if s != nil && rowIn != nil && rowOut != nil && rowIn.Options != nil {
+func (s *Service) processCreate(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, cascadeUp int, cascadeDown int) (err error, errors _err.Errors) {
+    if s != nil && rowIn != nil && rowOut != nil && rowIn.Options != nil {
 
-		tic := time.Now()
+        tic := time.Now()
+        innerErrors := _err.Errors{} // Ошибки вложенных методов
 
-		_log.Debug("START: requestID, EntityName", requestID, rowOut.Entity.Name)
+        _log.Debug("START: requestID, EntityName", requestID, rowOut.Entity.Name)
 
-		// Обрабатываем только структуры
-		if rowOut.IsSlice {
-			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowOut.IsSlice {}", []interface{}{s, rowOut}).PrintfError()
-		}
+        // Консолидируем все ошибки
+        defer func() {
+            if innerErrors.HasError() {
+                errors.AppendErrors(innerErrors)
+            }
+        }()
 
-		errors := _err.Errors{}
+        // Обрабатываем только структуры
+        if rowOut.IsSlice {
+            return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowOut.IsSlice {}", []interface{}{s, rowOut}).PrintfError(), errors
+        }
 
-		//// Обработать FK M:1 - при отрицательном cascadeUp - обрабатываем все уровни без ограничений
-		//if rowOut.Entity.HasAssociations() && cascadeUp != 0 {
-		//    //  уровень уменьшаем на 1, 0 - означает только себя
-		//    if err = s.processAssociations(ctx, requestID, rowIn, rowOut, action, cascadeUp-1, 0, validate, calculate, s.createAssociation); err != nil {
-		//        errors.Append(requestID, err)
-		//    }
-		//}
+        //// Обработать FK M:1 - при отрицательном cascadeUp - обрабатываем все уровни без ограничений
+        //if rowOut.Entity.HasAssociations() && cascadeUp != 0 {
+        //    //  уровень уменьшаем на 1, 0 - означает только себя
+        //    localErrors := _err.Errors{} // локальные ошибки вложенного метода
+        //    if err, localErrors = s.processAssociations(ctx, requestID, rowIn, rowOut, _meta.EXPR_ACTION_NULL, cascadeUp-1, 0, false, false, s.createAssociation); err != nil {
+        //        errors.Append(requestID, err)
+        //    }
+        //    innerErrors.AppendErrors(localErrors)
+        //}
 
-		// Обработать FK 1:M - при отрицательном cascadeDown - обрабатываем все уровни без ограничений
-		if rowOut.Entity.HasCompositions() && cascadeDown != 0 {
-			//  уровень уменьшаем на 1, 0 - означает только себя
-			if err = s.processCompositions(ctx, requestID, rowIn, rowOut, _meta.EXPR_ACTION_NULL, cascadeUp, cascadeDown-1, false, false, s.createComposition); err != nil {
-				errors.Append(requestID, err)
-			}
-		}
+        // Обработать FK 1:M - при отрицательном cascadeDown - обрабатываем все уровни без ограничений
+        if rowOut.Entity.HasCompositions() && cascadeDown != 0 {
+            //  уровень уменьшаем на 1, 0 - означает только себя
+            localErrors := _err.Errors{} // локальные ошибки вложенного метода
+            if err, localErrors = s.processCompositions(ctx, requestID, rowIn, rowOut, _meta.EXPR_ACTION_NULL, cascadeUp, cascadeDown-1, false, false, s.createComposition); err != nil {
+                errors.Append(requestID, err)
+            }
+            innerErrors.AppendErrors(localErrors)
+        }
 
-		_log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), len(errors))
-		_, err = s.processErrors(requestID, rowOut, errors, rowOut.Options.Global.EmbedError, "Create - process Composition")
-		return err
-	}
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowIn != nil && rowOut != nil && rowIn.Options != nil {}", []interface{}{s, rowIn, rowOut}).PrintfError()
+        _log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), len(errors))
+        err = s.processErrors(requestID, rowOut, errors, rowOut.Options.Global.EmbedError, "Create - process Composition")
+        return err, errors
+    }
+    return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowIn != nil && rowOut != nil && rowIn.Options != nil {}", []interface{}{s, rowIn, rowOut}).PrintfError(), errors
 }
 
-func (s *Service) createComposition(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (compositionOutRows *_meta.Object, keyArgs []interface{}, err error) {
-	if s != nil && rowIn != nil && compositionField != nil && rowIn.Options != nil {
+func (s *Service) createComposition(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (compositionOutRows *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
+    if s != nil && rowIn != nil && compositionField != nil && rowIn.Options != nil {
 
-		// Функция восстановления после паники в reflect
-		defer func() {
-			r := recover()
-			if r != nil {
-				compositionOutRows = nil
-				keyArgs = nil
-				err = _recover.GetRecoverError(r, requestID, "createComposition", rowIn.Entity.Name)
-			}
-		}()
+        tic := time.Now()
+        innerErrors := _err.Errors{} // Ошибки вложенных методов
+        reference := compositionField.Reference()
+        toEntity := reference.ToEntity()
+        toKey := reference.ToKey()
 
-		_log.Debug("START: requestID, entityName", requestID, rowIn.Entity.Name)
+        _log.Debug("START: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, rowIn.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString()) // Консолидируем все ошибки
 
-		tic := time.Now()
-		reference := compositionField.Reference()
-		toEntity := reference.ToEntity()
-		toKey := reference.ToKey()
+        defer func() {
+            if innerErrors.HasError() {
+                errors.AppendErrors(innerErrors)
+            }
+        }()
 
-		_log.Debug("Reference: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, rowIn.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
+        // Функция восстановления после паники в reflect
+        defer func() {
+            r := recover()
+            if r != nil {
+                compositionOutRows = nil
+                keyArgs = nil
+                err = _recover.GetRecoverError(r, requestID, "createComposition", rowIn.Entity.Name)
+            }
+        }()
 
-		// Найдем входной slice composition в исходной строке rowIn
-		if compositionInRows, ok := rowIn.CompositionMap[reference]; ok {
+        // Найдем входной slice composition в исходной строке rowIn
+        if compositionInRows, ok := rowIn.CompositionMap[reference]; ok {
 
-			// Обрабатываем только slice
-			if !compositionInRows.IsSlice {
-				return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if !compositionInRows.IsSlice {}", []interface{}{s, compositionInRows}).PrintfError()
-			}
+            // Обрабатываем только slice
+            if !compositionInRows.IsSlice {
+                return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if !compositionInRows.IsSlice {}", []interface{}{s, compositionInRows}).PrintfError(), errors
+            }
 
-			// Обрабатываем только непустые slice
-			if compositionInRowsLen := len(compositionInRows.Objects); compositionInRowsLen > 0 {
+            // Обрабатываем только непустые slice
+            if compositionInRowsLen := len(compositionInRows.Objects); compositionInRowsLen > 0 {
 
-				errors := _err.Errors{}
+                //// Сформируем список критериев для поиска по ключу - порядок полей должен совпадать
+                //keyArgs, err = rowIn.ReferenceFieldsValue(reference)
+                //if err != nil {
+                //    return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s', Composition '%s' - error get fields value", rowIn.Entity.Name, reference.Name))
+                //}
 
-				//// Сформируем список критериев для поиска по ключу - порядок полей должен совпадать
-				//keyArgs, err = rowIn.ReferenceFieldsValue(reference)
-				//if err != nil {
-				//    return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s', Composition '%s' - error get fields value", rowIn.Entity.Name, reference.Name))
-				//}
+                optionsRef, err := s.parseQueryOptions(ctx, requestID, rowIn.Options.Key+".composition."+toEntity.Name, toEntity, compositionField, rowIn.Options.QueryOptionsDown, rowIn.Options.Global)
+                if err != nil {
+                    return nil, nil, err, errors
+                }
 
-				optionsRef, err := s.parseQueryOptions(ctx, requestID, rowIn.Options.Key+".composition."+toEntity.Name, toEntity, compositionField, rowIn.Options.QueryOptionsDown, rowIn.Options.Global)
-				if err != nil {
-					return nil, nil, err
-				}
+                // Создадим выходной slice composition под список полей
+                if compositionOutRows, err = s.newSliceRestrict(requestID, toEntity, optionsRef, 0, compositionInRowsLen); err != nil {
+                    return nil, nil, err, errors
+                }
 
-				// Создадим выходной slice composition под список полей
-				if compositionOutRows, err = s.newSliceRestrict(requestID, toEntity, optionsRef, 0, compositionInRowsLen); err != nil {
-					return nil, nil, err
-				}
+                // Собственно выходной slice, в который будем вставлять
+                compositionOutRowsRV := reflect.Indirect(compositionOutRows.RV) // *[]struct{} -> []struct{}
 
-				// Собственно выходной slice, в который будем вставлять
-				compositionOutRowsRV := reflect.Indirect(compositionOutRows.RV) // *[]struct{} -> []struct{}
+                // Обработаем все строки во входной структуре
+                for _, compositionInRow := range compositionInRows.Objects {
 
-				// Обработаем все строки во входной структуре
-				for _, compositionInRow := range compositionInRows.Objects {
+                    // Рекурсивно создадим объект и получим указатель на структуру - при сохранении композиции не кешировать
+                    compositionOutRow, err, localErrors := s.persistCreateSingleUnsafe(ctx, requestID, compositionInRow, cascadeUp, cascadeDown, false)
+                    if err != nil {
+                        errors.Append(requestID, err)
+                    }
+                    innerErrors.AppendErrors(localErrors)
 
-					// Рекурсивно создадим объект и получим указатель на структуру - при сохранении композиции не кешировать
-					compositionOutRow, err := s.persistCreateSingleUnsafe(ctx, requestID, compositionInRow, cascadeUp, cascadeDown, false)
-					if err != nil {
-						errors.Append(requestID, err)
-					}
+                    // Добавляем в массив объектов - даже если были ошибки
+                    if compositionOutRow != nil {
+                        compositionOutRows.AppendObject(compositionOutRow)                                   // Добавляем в массив объектов
+                        compositionOutRowsRV.Set(reflect.Append(compositionOutRowsRV, compositionOutRow.RV)) // Успешная обработка - вставляем в slice *struct{}
+                    }
+                }
 
-					// Добавляем в массив объектов - даже если были ошибки
-					if compositionOutRow != nil {
-						compositionOutRows.AppendObject(compositionOutRow)                                   // Добавляем в массив объектов
-						compositionOutRowsRV.Set(reflect.Append(compositionOutRowsRV, compositionOutRow.RV)) // Успешная обработка - вставляем в slice *struct{}
-					}
-				}
-
-				if len(errors) > 0 {
-					_log.Debug("ERROR: requestID, entityName, duration", requestID, rowIn.Entity.Name, time.Now().Sub(tic))
-					return nil, nil, errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Composition '%s' - create error", rowIn.Entity.Name, rowIn.KeysValueString(), compositionField.Name))
-				} else {
-					_log.Debug("SUCCESS: requestID, entityName, duration", requestID, rowIn.Entity.Name, time.Now().Sub(tic))
-					return compositionOutRows, keyArgs, nil
-				}
-			}
-		}
-		// Данных нет, обрабатывать нечего
-		return nil, nil, nil
-	}
-	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowIn != nil && compositionField != nil && rowIn.Options != nil {}", []interface{}{s, rowIn, compositionField}).PrintfError()
+                if errors.HasError() {
+                    _log.Debug("ERROR: requestID, entityName, duration", requestID, rowIn.Entity.Name, time.Now().Sub(tic))
+                    return nil, nil, errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Composition '%s' - error 'Create'", rowIn.Entity.Name, rowIn.KeysValueString(), compositionField.Name)), errors
+                } else {
+                    _log.Debug("SUCCESS: requestID, entityName, duration", requestID, rowIn.Entity.Name, time.Now().Sub(tic))
+                    return compositionOutRows, keyArgs, nil, errors
+                }
+            }
+        }
+        // Данных нет, обрабатывать нечего
+        return nil, nil, nil, errors
+    }
+    return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowIn != nil && compositionField != nil && rowIn.Options != nil {}", []interface{}{s, rowIn, compositionField}).PrintfError(), errors
 }

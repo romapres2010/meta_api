@@ -71,7 +71,7 @@ func (s *Service) processFieldsExpressions(requestID uint64, rowIn *_meta.Object
             }
         }
 
-        if len(errors) > 0 {
+        if errors.HasError() {
             return errors.Error(requestID, fmt.Sprintf("Entity '%s' - calculation error", row.Entity.Name))
         } else {
             _log.Debug("SUCCESS: requestID, entityName, duration", requestID, row.Entity.Name, time.Now().Sub(tic))

@@ -196,7 +196,7 @@ func (v *Validator) ValidateObject(externalId uint64, row *_meta.Object) (err er
                 }
             }
 
-            if len(errors) > 0 {
+            if errors.HasError() {
                 return errors.Error(externalId, fmt.Sprintf("Entity '%s' - validation error", row.Entity.Name))
             } else {
                 _log.Debug("SUCCESS: requestID, entityName, duration", externalId, row.Entity.Name, time.Now().Sub(tic))
