@@ -60,7 +60,7 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 			}
 
 			// Обработать FK M:1 - при отрицательном cascadeUp - обрабатываем все уровни без ограничений
-			if len(row.Entity.AssociationMap()) > 0 {
+			if row.Entity.HasAssociation() {
 				if cascadeUp != 0 {
 					//  уровень уменьшаем на 1, 0 - означает только себя
 					if err = s.processAssociations(ctx, requestID, nil, row, action, cascadeUp-1, cascadeDown, validate, calculate, s.marshalAssociation); err != nil {
@@ -76,7 +76,7 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 			}
 
 			// Обработать FK 1:M - при отрицательном cascadeDown - обрабатываем все уровни без ограничений
-			if len(row.Entity.CompositionMap()) > 0 {
+			if row.Entity.HasComposition() {
 				if cascadeDown != 0 {
 					//  уровень уменьшаем на 1, 0 - означает только себя
 					if err = s.processCompositions(ctx, requestID, nil, row, action, cascadeUp, cascadeDown-1, validate, calculate, s.marshalComposition); err != nil {

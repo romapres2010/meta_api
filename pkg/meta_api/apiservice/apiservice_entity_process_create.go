@@ -36,7 +36,7 @@ func (s *Service) processCreate(ctx context.Context, requestID uint64, rowIn *_m
 		//}
 
 		// Обработать FK 1:M - при отрицательном cascadeDown - обрабатываем все уровни без ограничений
-		if len(rowOut.Entity.CompositionMap()) > 0 && cascadeDown != 0 {
+		if rowOut.Entity.HasComposition() && cascadeDown != 0 {
 			//  уровень уменьшаем на 1, 0 - означает только себя
 			if err = s.processCompositions(ctx, requestID, rowIn, rowOut, _meta.EXPR_ACTION_NULL, cascadeUp, cascadeDown-1, false, false, s.createComposition); err != nil {
 				errors.Append(requestID, err)
@@ -116,7 +116,7 @@ func (s *Service) createComposition(ctx context.Context, requestID uint64, rowIn
 					// Добавляем в массив объектов - даже если были ошибки
 					if compositionOutRow != nil {
 						compositionOutRows.AppendObject(compositionOutRow)                                   // Добавляем в массив объектов
-						compositionOutRowsRV.Set(reflect.Append(compositionOutRowsRV, compositionOutRow.RV)) // Успешная обработка - вставляем в slice *struct{} TODO - не работает если одна строка не создана RowIn не прокидывается в выходной файл
+						compositionOutRowsRV.Set(reflect.Append(compositionOutRowsRV, compositionOutRow.RV)) // Успешная обработка - вставляем в slice *struct{}
 					}
 				}
 
@@ -129,7 +129,7 @@ func (s *Service) createComposition(ctx context.Context, requestID uint64, rowIn
 				}
 			}
 		}
-		// Данных нет, обрабатывать не чего
+		// Данных нет, обрабатывать нечего
 		return nil, nil, nil
 	}
 	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowIn != nil && compositionField != nil && rowIn.Options != nil {}", []interface{}{s, rowIn, compositionField}).PrintfError()

@@ -159,6 +159,13 @@ func (entity *Entity) StructFields() Fields {
 	return nil
 }
 
+func (entity *Entity) HasAssociation() bool {
+	if entity != nil {
+		return entity.associationMap != nil && len(entity.associationMap) > 0
+	}
+	return false
+}
+
 func (entity *Entity) AssociationMap() FieldsMap {
 	if entity != nil {
 		return entity.associationMap
@@ -174,6 +181,13 @@ func (entity *Entity) GetAssociation(name string) *Reference {
 		}
 	}
 	return nil
+}
+
+func (entity *Entity) HasComposition() bool {
+	if entity != nil {
+		return entity.compositionMap != nil && len(entity.compositionMap) > 0
+	}
+	return false
 }
 
 func (entity *Entity) CompositionMap() FieldsMap {
