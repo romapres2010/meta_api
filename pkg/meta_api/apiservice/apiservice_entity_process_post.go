@@ -11,16 +11,17 @@ import (
 )
 
 // processPost - рекурсивная пост обработка, включая валидацию и вычисление полей
-func (s *Service) processPost(ctx context.Context, requestID uint64, objectOut *_meta.Object, action _meta.ExprAction, validate bool, calculate bool, filter bool, checkExists bool, checkNotExists bool) (err error) {
-	if s != nil && objectOut != nil && objectOut.Options != nil {
+func (s *Service) processPost(ctx context.Context, requestID uint64, object *_meta.Object, action _meta.ExprAction, validate bool, calculate bool, filter bool, checkExists bool, checkNotExists bool) (err error) {
+	if s != nil && object != nil && object.Options != nil {
 
+		entity := object.Entity
 		tic := time.Now()
 
-		_log.Debug("START: requestID, entityName, objectOut.IsSlice", requestID, objectOut.Entity.Name, objectOut.IsSlice)
+		_log.Debug("START: requestID, entityName, object.IsSlice", requestID, entity.Name, object.IsSlice)
 
-		if objectOut.IsSlice {
+		if object.IsSlice {
 
-			rowsOut := objectOut // обработка массива - slice
+			rowsOut := object // обработка массива - slice
 			errors := _err.Errors{}
 
 			for _, rowOut := range rowsOut.Objects {
@@ -31,20 +32,20 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, objectOut *
 
 			// Обработать ошибку - встраивать в slice некуда
 			if len(errors) > 0 {
-				_log.Debug("ERROR: requestID, entityName, duration, errors", requestID, objectOut.Entity.Name, time.Now().Sub(tic), len(errors))
+				_log.Debug("ERROR: requestID, entityName, duration, errors", requestID, entity.Name, time.Now().Sub(tic), len(errors))
 				if rowsOut.Reference == nil {
-					return errors.Error(requestID, fmt.Sprintf("Entity '%s' Slice - error 'Post process'", objectOut.Entity.Name))
+					return errors.Error(requestID, fmt.Sprintf("Entity '%s' Slice - error 'Post process'", entity.Name))
 				} else {
-					return errors.Error(requestID, fmt.Sprintf("Entity '%s', Referense '%s', Referense Entity '%s' - error 'Post process'", objectOut.Entity.Name, rowsOut.Reference.Name, rowsOut.Reference.ToEntity().Name))
+					return errors.Error(requestID, fmt.Sprintf("Entity '%s', Referense '%s', Referense Entity '%s' - error 'Post process'", entity.Name, rowsOut.Reference.Name, rowsOut.Reference.ToEntity().Name))
 				}
 			} else {
-				_log.Debug("SUCCESS: requestID, entityName, duration", requestID, objectOut.Entity.Name, time.Now().Sub(tic))
+				_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
 				return nil
 			}
 
 		} else {
 
-			rowOut := objectOut // обработка одного объекта - struct
+			rowOut := object // обработка одного объекта - struct
 			errors := _err.Errors{}
 
 			// Обработать Association
@@ -62,7 +63,7 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, objectOut *
 
 				if filter {
 					// Выполним статическую фильтрацию, встроенную в Meta
-					if objectOut.Options.Global.StaticFiltering {
+					if object.Options.Global.StaticFiltering {
 						for _, expr := range composition.Exprs {
 
 							// Только выражения, которые применимы к типу запроса
@@ -86,10 +87,10 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, objectOut *
 					}
 
 					// Если в опциях есть динамическая фильтрация, то отработаем ее
-					if objectOut.Options.FilterPostRefExprs != nil {
+					if object.Options.FilterPostRefExprs != nil {
 
 						// Если определено выражение для расчета composition - выполним его
-						if expr, ok := objectOut.Options.FilterPostRefExprs[composition]; ok {
+						if expr, ok := object.Options.FilterPostRefExprs[composition]; ok {
 
 							// Только выражения, которые применимы к типу запроса
 							if !expr.CheckAction(action) {
@@ -161,6 +162,6 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, objectOut *
 			return err
 		}
 	} else {
-		return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && objectOut != nil && objectOut.Options != nil {}", []interface{}{s, objectOut}).PrintfError()
+		return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && object != nil && object.Options != nil {}", []interface{}{s, object}).PrintfError()
 	}
 }

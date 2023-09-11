@@ -525,12 +525,22 @@ func (entity *Entity) initTypeCache() error {
 		{ // Все поля включаем в ключ без tag
 			entity.defTypeCacheKeyEmptyTag = entity.TypeCacheKey(TYPE_CACHE_KEY_PREFIX_EMPTY_TAG, nil) // Все поля включаем в ключ без tag
 
-			rowType, err := entity.StructOf(nil, false, true, true, true, true, true, false, false)
-			//rowType, err := entity.StructOf(nil, false, false, false, false, false, false, false)
+			rowType, err := entity.StructOf(nil, false, false, false, false, false, false, false, false)
 			if err != nil {
 				return err
 			} else {
 				_ = entity.SetTypeCache(entity.defTypeCacheKeyEmptyTag, rowType)
+			}
+		} // Все поля включаем в ключ без tag
+
+		{ // Все поля включаем в ключ без tag
+			entity.defTypeCacheKeyEmptyRef = entity.TypeCacheKey(TYPE_CACHE_KEY_PREFIX_EMPTY_REF, nil) // Все поля включаем в ключ без tag
+
+			rowType, err := entity.StructOf(nil, false, true, true, true, true, true, false, false)
+			if err != nil {
+				return err
+			} else {
+				_ = entity.SetTypeCache(entity.defTypeCacheKeyEmptyRef, rowType)
 			}
 		} // Все поля включаем в ключ без tag
 

@@ -16,7 +16,7 @@ type processCompositionFn func(ctx context.Context, requestID uint64, rowIn *_me
 
 // processCompositions - обработать все Composition обработчиком
 func (s *Service) processCompositions(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, processFn processCompositionFn) (err error) {
-	if s != nil && rowOut != nil && rowOut.Entity != nil && processFn != nil {
+	if s != nil && rowOut != nil && processFn != nil {
 
 		entity := rowOut.Entity
 
@@ -37,11 +37,6 @@ func (s *Service) processCompositions(ctx context.Context, requestID uint64, row
 		if rowOut.IsSlice {
 			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowOut.IsSlice {}", []interface{}{s, rowOut}).PrintfError()
 		}
-
-		//// На вход получаем только указатели на struct
-		//if rowOut.RV.Kind() != reflect.Ptr || reflect.Indirect(rowOut.RV).Kind() != reflect.Struct {
-		//    return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowOut.Value must be pointer to struct", []interface{}{rowOut.RV.Kind().String(), reflect.Indirect(rowOut.RV).Kind()}).PrintfError()
-		//}
 
 		// По всем виртуальным поля
 		compositionMap := entity.CompositionMap()
@@ -111,7 +106,9 @@ func (s *Service) processCompositions(ctx context.Context, requestID uint64, row
 
 										// Создать копию объекта без тегов, чтобы исключить рекурсии при выводе в JSON / XML
 										// Сформировать выходную структуру - все поля, но без tag
-										if rowAssociation, err = s.newRowAllEmptyTag(requestID, entity, rowOut.Options); err != nil {
+										// TODO - добавить входной параметр для отключения вывода родителя
+										//if rowAssociation, err = s.newRowAllEmptyTag(requestID, entity, rowOut.Options); err != nil {
+										if rowAssociation, err = s.newRowAllEmptyRef(requestID, entity, rowOut.Options); err != nil {
 											errors.Append(requestID, err)
 										} else {
 											_log.Debug("Deep CopyField Struct - rowAssociation: entityName", entity.Name)
@@ -172,11 +169,11 @@ func (s *Service) processCompositions(ctx context.Context, requestID uint64, row
 			return nil
 		}
 	}
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowOut != nil && rowOut.Entity != nil && processFn != nil {", []interface{}{s, rowOut, processFn}).PrintfError()
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowOut != nil && processFn != nil {", []interface{}{s, rowOut, processFn}).PrintfError()
 }
 
 func (s *Service) clearCompositions(ctx context.Context, requestID uint64, row *_meta.Object) (err error) {
-	if s != nil && row != nil && row.Entity != nil {
+	if s != nil && row != nil {
 
 		entity := row.Entity
 
@@ -197,11 +194,6 @@ func (s *Service) clearCompositions(ctx context.Context, requestID uint64, row *
 		if row.IsSlice {
 			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowOut.IsSlice {}", []interface{}{s, row}).PrintfError()
 		}
-
-		//// На вход получаем только указатели на struct
-		//if row.RV.Kind() != reflect.Ptr || reflect.Indirect(row.RV).Kind() != reflect.Struct {
-		//	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "row.Value must be pointer to struct", []interface{}{row.RV.Kind().String(), reflect.Indirect(row.RV).Kind()}).PrintfError()
-		//}
 
 		// По всем виртуальным поля
 		compositionMap := entity.CompositionMap()
@@ -240,5 +232,5 @@ func (s *Service) clearCompositions(ctx context.Context, requestID uint64, row *
 			return nil
 		}
 	}
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil && row.Entity != nil {", []interface{}{s, row}).PrintfError()
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil {}", []interface{}{s, row}).PrintfError()
 }

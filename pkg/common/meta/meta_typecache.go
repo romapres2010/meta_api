@@ -13,6 +13,7 @@ import (
 
 const TYPE_CACHE_KEY_PREFIX_ALL = "ALL"
 const TYPE_CACHE_KEY_PREFIX_EMPTY_TAG = "EMPTY_TAG"
+const TYPE_CACHE_KEY_PREFIX_EMPTY_REF = "EMPTY_REF"
 
 func (entity *Entity) StructOf(restrictFields FieldsMap, validate, processJson, processDb, processXml, processYaml, processXls bool, addXmlName bool, processReference bool) (structType reflect.Type, err error) {
 	if entity != nil {

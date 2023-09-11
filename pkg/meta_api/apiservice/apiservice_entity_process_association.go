@@ -15,7 +15,7 @@ import (
 type processAssociationFn func(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, associationField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (associationRow *_meta.Object, keyArgs []interface{}, err error)
 
 func (s *Service) processAssociations(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, processFn processAssociationFn) (err error) {
-	if s != nil && rowOut != nil && rowOut.Entity != nil && processFn != nil {
+	if s != nil && rowOut != nil && processFn != nil {
 
 		entity := rowOut.Entity
 
@@ -36,11 +36,6 @@ func (s *Service) processAssociations(ctx context.Context, requestID uint64, row
 		if rowOut.IsSlice {
 			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowOut.IsSlice {}", []interface{}{s, rowOut}).PrintfError()
 		}
-
-		//// На вход получаем только указатели на struct
-		//if rowOut.RV.Kind() != reflect.Ptr || reflect.Indirect(rowOut.RV).Kind() != reflect.Struct {
-		//    return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "rowOut.Value must be pointer to struct", []interface{}{rowOut.RV.String(), reflect.Indirect(rowOut.RV).Kind()}).PrintfError()
-		//}
 
 		// По всем виртуальным поля Association
 		associationMap := entity.AssociationMap()
@@ -123,11 +118,11 @@ func (s *Service) processAssociations(ctx context.Context, requestID uint64, row
 			return nil
 		}
 	}
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowOut != nil && rowOut.Entity != nil && processFn != nil {}", []interface{}{s, rowOut, processFn}).PrintfError()
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowOut != nil && processFn != nil {}", []interface{}{s, rowOut, processFn}).PrintfError()
 }
 
 func (s *Service) clearAssociations(ctx context.Context, requestID uint64, row *_meta.Object) (err error) {
-	if s != nil && row != nil && row.Entity != nil {
+	if s != nil && row != nil {
 
 		entity := row.Entity
 
@@ -148,11 +143,6 @@ func (s *Service) clearAssociations(ctx context.Context, requestID uint64, row *
 		if row.IsSlice {
 			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowOut.IsSlice {}", []interface{}{s, row}).PrintfError()
 		}
-
-		//// На вход получаем только указатели на struct
-		//if row.RV.Kind() != reflect.Ptr || reflect.Indirect(row.RV).Kind() != reflect.Struct {
-		//    return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "row.Value must be pointer to struct", []interface{}{row.RV.Kind().String(), reflect.Indirect(row.RV).Kind()}).PrintfError()
-		//}
 
 		// По всем виртуальным поля Association
 		associationMap := entity.AssociationMap()
@@ -191,5 +181,5 @@ func (s *Service) clearAssociations(ctx context.Context, requestID uint64, row *
 			return nil
 		}
 	}
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil && row.Entity != nil {", []interface{}{s, row}).PrintfError()
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil {", []interface{}{s, row}).PrintfError()
 }

@@ -87,6 +87,13 @@ func (s *Service) newRowAll(requestID uint64, entity *_meta.Entity, options *_me
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
 }
 
+func (s *Service) newRowAllEmptyRef(requestID uint64, entity *_meta.Entity, options *_meta.Options) (row *_meta.Object, err error) {
+	if s != nil && entity != nil {
+		return s.newRow(requestID, entity, options, nil, entity.DefTypeCacheKeyEmptyRef())
+	}
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
+}
+
 func (s *Service) newRowAllEmptyTag(requestID uint64, entity *_meta.Entity, options *_meta.Options) (row *_meta.Object, err error) {
 	if s != nil && entity != nil {
 		return s.newRow(requestID, entity, options, nil, entity.DefTypeCacheKeyEmptyTag())
