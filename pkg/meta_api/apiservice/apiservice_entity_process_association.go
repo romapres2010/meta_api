@@ -77,9 +77,18 @@ func (s *Service) processAssociations(ctx context.Context, requestID uint64, row
 				errors.Append(requestID, err)
 			} else {
 				if associationRow != nil {
+
 					// Если типы можно присваивать
 					if reflect.TypeOf(associationRow.Value).AssignableTo(associationField.ReflectType()) {
 						_log.Debug("Reference Association - Entity FOUND: requestID, rowOut.EntityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
+
+						// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
+						if associationRow.Options.Global.OutFormat == "xml" {
+							xmlName := associationField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
+							if err = associationRow.SetXmlNameValue(xmlName); err != nil {
+								errors.Append(requestID, err) // накапливаем ошибки
+							}
+						}
 
 						associationFieldRV.Set(associationRow.RV)
 

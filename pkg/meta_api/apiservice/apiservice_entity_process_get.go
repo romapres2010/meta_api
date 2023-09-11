@@ -86,7 +86,6 @@ func (s *Service) getAssociation(ctx context.Context, requestID uint64, rowIn *_
 		reference := associationField.Reference()
 		toEntity := reference.ToEntity()
 		toKey := reference.ToKey()
-		exists := false
 
 		_log.Debug("Reference: requestID, rowOut.EntityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, rowOut.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
@@ -107,17 +106,9 @@ func (s *Service) getAssociation(ctx context.Context, requestID uint64, rowIn *_
 		}
 
 		// Найти в globalCache или считать из внешнего сервиса
-		exists, associationRow, err = s.getUnsafe(ctx, requestID, optionsRef.Entity, optionsRef, cascadeUp, cascadeDown, toKey, keyArgs...)
+		_, associationRow, err = s.getUnsafe(ctx, requestID, optionsRef.Entity, optionsRef, cascadeUp, cascadeDown, toKey, keyArgs...)
 		if err != nil {
 			return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Association '%s', reference Entity '%s' - ERROR get", rowOut.Entity.Name, associationField.Name, optionsRef.Entity.Name))
-		}
-
-		if exists && associationRow != nil && associationRow.Options.Global.OutFormat == "xml" {
-			// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
-			xmlName := associationField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
-			if err = associationRow.SetXmlNameValue(xmlName); err != nil {
-				return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Association '%s', reference Entity '%s' - ERROR set XMLName", rowOut.Entity.Name, associationField.Name, optionsRef.Entity.Name))
-			}
 		}
 
 		_log.Debug("SUCCESS: requestID, rowOut.EntityName, duration", requestID, rowOut.Entity.Name, time.Now().Sub(tic))
@@ -142,7 +133,6 @@ func (s *Service) getComposition(ctx context.Context, requestID uint64, rowIn *_
 
 		_log.Debug("START: requestID, entityName", requestID, rowOut.Entity.Name)
 
-		exists := false
 		tic := time.Now()
 		reference := compositionField.Reference()
 		toEntity := reference.ToEntity()
@@ -167,17 +157,9 @@ func (s *Service) getComposition(ctx context.Context, requestID uint64, rowIn *_
 		}
 
 		// Найти в globalCache или считать из внешнего сервиса
-		exists, compositionRows, err = s.selectUnsafe(ctx, requestID, optionsRef.Entity, optionsRef, cascadeUp, cascadeDown, toKey, keyArgs...)
+		_, compositionRows, err = s.selectUnsafe(ctx, requestID, optionsRef.Entity, optionsRef, cascadeUp, cascadeDown, toKey, keyArgs...)
 		if err != nil {
 			return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition '%s', reference Entity '%s' - ERROR get", rowOut.Entity.Name, compositionField.Name, optionsRef.Entity.Name))
-		}
-
-		if exists && compositionRows != nil && compositionRows.Options.Global.OutFormat == "xml" {
-			// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
-			xmlName := compositionField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
-			if err = compositionRows.SetXmlNameValueSlice(xmlName); err != nil {
-				return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition '%s', reference Entity '%s' - ERROR set XMLName", rowOut.Entity.Name, compositionField.Name, optionsRef.Entity.Name))
-			}
 		}
 
 		_log.Debug("SUCCESS: requestID, entityName, duration", requestID, rowOut.Entity.Name, time.Now().Sub(tic))

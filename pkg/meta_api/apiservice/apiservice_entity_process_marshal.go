@@ -3,18 +3,18 @@ package apiservice
 import (
 	"context"
 	"fmt"
-	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
 	"reflect"
 	"time"
 
 	_err "github.com/romapres2010/meta_api/pkg/common/error"
 	_log "github.com/romapres2010/meta_api/pkg/common/logger"
 	_meta "github.com/romapres2010/meta_api/pkg/common/meta"
+	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
 // processMarshal - в ходе разбора сообщения marshaling
 func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, useExistRow bool) (err error) {
-	if s != nil && row != nil && row.Entity != nil && row.Options != nil {
+	if s != nil && row != nil && row.Options != nil {
 
 		tic := time.Now()
 		errors := _err.Errors{}
@@ -105,11 +105,11 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 		}
 	}
 
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil && row.Entity != nil && row.Options != nil {}", []interface{}{s, row}).PrintfError()
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil && row.Options != nil {}", []interface{}{s, row}).PrintfError()
 }
 
 func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, associationField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (associationRow *_meta.Object, keyArgs []interface{}, err error) {
-	if s != nil && rowOut != nil && rowOut.Entity != nil && associationField != nil && rowOut.Options != nil {
+	if s != nil && rowOut != nil && associationField != nil && rowOut.Options != nil {
 
 		// Функция восстановления после паники в reflect
 		defer func() {
@@ -123,7 +123,6 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 
 		_log.Debug("START: requestID, entityName", requestID, rowOut.Entity.Name)
 
-		var optionsRef *_meta.Options
 		tic := time.Now()
 		reference := associationField.Reference()
 		toEntity := reference.ToEntity()
@@ -141,7 +140,8 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 		// Проверим, что есть данные для копирования
 		if associationFieldRV.IsValid() && !associationFieldRV.IsNil() && !associationFieldRV.IsZero() {
 
-			if optionsRef, err = s.parseQueryOptions(ctx, requestID, rowOut.Options.Key+".association."+toEntity.Name, toEntity, associationField, rowOut.Options.QueryOptionsDown, rowOut.Options.Global); err != nil {
+			optionsRef, err := s.parseQueryOptions(ctx, requestID, rowOut.Options.Key+".association."+toEntity.Name, toEntity, associationField, rowOut.Options.QueryOptionsDown, rowOut.Options.Global)
+			if err != nil {
 				return nil, nil, err
 			}
 
@@ -175,15 +175,6 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 					}
 				}
 			} // Два режима работы, либо получаем на вход *struct{}, либо *map[string]interface{}
-
-			{ // Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
-				if associationRow != nil && associationRow.Options.Global.OutFormat == "xml" {
-					xmlName := associationField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
-					if err = associationRow.SetXmlNameValue(xmlName); err != nil {
-						errors.Append(requestID, err) // накапливаем ошибки
-					}
-				}
-			} // Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
 
 			//{ // Если строка существует по PK UK - взять ее, иначе ошибка
 			//	var rowsByKey = make(map[*_meta.Key]*_meta.Object, len(associationRow.Entity.Keys)) // извлеченные строки по всем ключам, они могут не совпадать при ошибке в ключах
@@ -251,11 +242,11 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 			return nil, nil, nil
 		}
 	}
-	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowOut != nil && rowOut.Entity != nil  && associationField != nil && rowOut.Options != nil {}", []interface{}{s, rowOut, associationField}).PrintfError()
+	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowOut != nil  && associationField != nil && rowOut.Options != nil {}", []interface{}{s, rowOut, associationField}).PrintfError()
 }
 
 func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (compositionRows *_meta.Object, keyArgs []interface{}, err error) {
-	if s != nil && rowOut != nil && rowOut.Entity != nil && compositionField != nil && rowOut.Options != nil {
+	if s != nil && rowOut != nil && compositionField != nil && rowOut.Options != nil {
 
 		// Функция восстановления после паники в reflect
 		defer func() {
@@ -269,7 +260,6 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowI
 
 		_log.Debug("START: requestID, entityName", requestID, rowOut.Entity.Name)
 
-		var optionsRef *_meta.Options
 		tic := time.Now()
 		reference := compositionField.Reference()
 		toEntity := reference.ToEntity()
@@ -298,7 +288,8 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowI
 			//    return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s', Composition '%s' - error get fields value", rowOut.Entity.Name, reference.Name))
 			//}
 
-			if optionsRef, err = s.parseQueryOptions(ctx, requestID, rowOut.Options.Key+".composition."+toEntity.Name, toEntity, compositionField, rowOut.Options.QueryOptionsDown, rowOut.Options.Global); err != nil {
+			optionsRef, err := s.parseQueryOptions(ctx, requestID, rowOut.Options.Key+".composition."+toEntity.Name, toEntity, compositionField, rowOut.Options.QueryOptionsDown, rowOut.Options.Global)
+			if err != nil {
 				return nil, nil, err
 			}
 
@@ -357,15 +348,6 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowI
 				errors.Append(requestID, err)
 			}
 
-			{ // Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
-				if compositionRows != nil && compositionRows.Options.Global.OutFormat == "xml" {
-					xmlName := compositionField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
-					if err = compositionRows.SetXmlNameValueSlice(xmlName); err != nil {
-						errors.Append(requestID, err) // накапливаем ошибки
-					}
-				}
-			} // Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
-
 			if len(errors) > 0 {
 				_log.Debug("ERROR: requestID, entityName, duration", requestID, rowOut.Entity.Name, time.Now().Sub(tic))
 				return nil, nil, errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Composition '%s' - marshal error", rowOut.Entity.Name, rowOut.KeysValueString(), compositionField.Name))
@@ -379,5 +361,5 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowI
 			return nil, nil, nil
 		}
 	}
-	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowOut != nil && rowOut.Entity != nil && compositionField != nil && rowOut.Options != nil {}", []interface{}{s, rowOut, compositionField}).PrintfError()
+	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowOut != nil && compositionField != nil && rowOut.Options != nil {}", []interface{}{s, rowOut, compositionField}).PrintfError()
 }

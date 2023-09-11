@@ -120,14 +120,6 @@ func (s *Service) createComposition(ctx context.Context, requestID uint64, rowIn
 					}
 				}
 
-				// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
-				if compositionOutRows != nil && compositionOutRows.Options.Global.OutFormat == "xml" {
-					xmlName := compositionField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
-					if err = compositionOutRows.SetXmlNameValueSlice(xmlName); err != nil {
-						errors.Append(requestID, err) // накапливаем ошибки
-					}
-				}
-
 				if len(errors) > 0 {
 					_log.Debug("ERROR: requestID, entityName, duration", requestID, rowIn.Entity.Name, time.Now().Sub(tic))
 					return nil, nil, errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Composition '%s' - create error", rowIn.Entity.Name, rowIn.KeysValueString(), compositionField.Name))

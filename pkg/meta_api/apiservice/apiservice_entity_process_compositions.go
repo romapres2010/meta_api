@@ -85,6 +85,14 @@ func (s *Service) processCompositions(ctx context.Context, requestID uint64, row
 
 						_log.Debug("Reference Composition - Entity FOUND: requestID, entityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
+						// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
+						if compositionRows.Options.Global.OutFormat == "xml" {
+							xmlName := compositionField.GetXmlNameFromTag(true) // Считаем со ссылочного поля
+							if err = compositionRows.SetXmlNameValueSlice(xmlName); err != nil {
+								errors.Append(requestID, err) // накапливаем ошибки
+							}
+						}
+
 						compositionFieldRV.Set(compositionRows.RV) // Встроим ссылку на slice в структуру
 
 						// Сохранить объект как reference на поле
