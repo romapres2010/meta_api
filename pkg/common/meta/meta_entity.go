@@ -159,7 +159,7 @@ func (entity *Entity) StructFields() Fields {
 	return nil
 }
 
-func (entity *Entity) HasAssociation() bool {
+func (entity *Entity) HasAssociations() bool {
 	if entity != nil {
 		return entity.associationMap != nil && len(entity.associationMap) > 0
 	}
@@ -183,7 +183,7 @@ func (entity *Entity) GetAssociation(name string) *Reference {
 	return nil
 }
 
-func (entity *Entity) HasComposition() bool {
+func (entity *Entity) HasCompositions() bool {
 	if entity != nil {
 		return entity.compositionMap != nil && len(entity.compositionMap) > 0
 	}

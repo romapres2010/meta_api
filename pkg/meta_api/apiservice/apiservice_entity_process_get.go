@@ -26,7 +26,7 @@ func (s *Service) processGet(ctx context.Context, requestID uint64, rowIn *_meta
 		}
 
 		// Обработать FK M:1 - при отрицательном cascadeUp - обрабатываем все уровни без ограничений
-		if rowOut.Entity.HasAssociation() && cascadeUp != 0 {
+		if rowOut.Entity.HasAssociations() && cascadeUp != 0 {
 			//  уровень уменьшаем на 1, 0 - означает только себя
 			if err = s.processAssociations(ctx, requestID, rowIn, rowOut, action, cascadeUp-1, 0, validate, calculate, s.getAssociation); err != nil {
 				errors.Append(requestID, err)
@@ -34,7 +34,7 @@ func (s *Service) processGet(ctx context.Context, requestID uint64, rowIn *_meta
 		}
 
 		// Обработать FK 1:M - при отрицательном cascadeDown - обрабатываем все уровни без ограничений
-		if rowOut.Entity.HasComposition() && cascadeDown != 0 {
+		if rowOut.Entity.HasCompositions() && cascadeDown != 0 {
 			//  уровень уменьшаем на 1, 0 - означает только себя
 			if err = s.processCompositions(ctx, requestID, rowIn, rowOut, action, 0, cascadeDown-1, validate, calculate, s.getComposition); err != nil {
 				errors.Append(requestID, err)
