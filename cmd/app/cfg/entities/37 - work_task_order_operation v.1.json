@@ -23,6 +23,19 @@
         "update_restrict": true,
         "delete_restrict": true
     },
+	"keys": [
+    {
+        "status": "ENABLED",
+        "name": "FK1",
+        "type": "FK",
+        "fields": [
+            "WorkTaskOrderId"
+        ],
+        "db_storage": {
+			"direct_sql_where": "deleted_date is null"
+            }
+        }
+	],
     "references": [
         {
             "status": "ENABLED",
@@ -158,24 +171,23 @@
         },
         {
             "status": "ENABLED",
-            "name": "WorkTaskOrder",
+            "name": "WtoOperationResource",
             "required": false,
-            "to_entity": "WorkTaskOrder",
-            "to_key": "PK",
-            "type": "Association",
+            "to_entity": "WtoOperationResource",
+            "to_key": "FK1",
+            "type": "Composition",
             "fields": [
-                "WorkTaskOrderId"
+                "Id"
             ],
-            "validate_rule": "",
+            "validate_rule": "-",
             "alias": {
-                "display_name": "Work Task Order",
-                "full_name": "Work Task Order (Заказ)"
+                "display_name": "Wto Operation Resource",
+                "full_name": "Wto Operation Resource (Ресурсы операции заказа)"
             },
-            "db_storage": {},
             "tag": {
-                "json": "work_task_order,omitempty",
-                "xml": "work_task_order",
-                "xls": "Заказ"
+                "json": "wto_operation_resource,omitempty",
+                "xml": "wto_operation_resource,omitempty",
+                "xls": "Ресурсы операции заказа"
             }
         }
     ],
@@ -304,20 +316,7 @@
                 "xml": "work_task_order_id",
                 "xls": "Id заказа",
                 "sql": ",type:uuid"
-            },
-            "expressions": [
-                {
-                    "status": "ENABLED",
-                    "name": "Get 'WorkTaskOrderId' from association 'WorkTaskOrder'",
-                    "type": "Calculate",
-                    "action": "POST_MARSHAL",
-                    "code": "WorkTaskOrderId != nil ? WorkTaskOrderId : (WorkTaskOrder?.Id ?? PtrEmptyUUID())",
-                    "fields": [
-                        "WorkTaskOrderId",
-                        "WorkTaskOrder"
-                    ]
-                }
-            ]
+            }
         },
         {
             "status": "ENABLED",

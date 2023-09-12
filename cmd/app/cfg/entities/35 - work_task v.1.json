@@ -353,6 +353,27 @@
                 "xml": "cron_rule_condition",
                 "xls": "Правило cron"
             }
+        },
+        {
+            "status": "ENABLED",
+            "name": "WorkTaskOrder",
+            "required": false,
+            "to_entity": "WorkTaskOrder",
+            "to_key": "FK1",
+            "type": "Composition",
+            "fields": [
+                "Id"
+            ],
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Work Task Order",
+                "full_name": "Work Task Order (Заказы задания)"
+            },
+            "tag": {
+                "json": "work_task_order,omitempty",
+                "xml": "work_task_order,omitempty",
+                "xls": "Заказы задания"
+            }
         }
     ],
     "fields": [

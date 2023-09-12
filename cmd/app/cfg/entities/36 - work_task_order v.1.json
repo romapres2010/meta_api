@@ -23,7 +23,42 @@
         "update_restrict": true,
         "delete_restrict": true
     },
+	"keys": [
+        {
+            "status": "ENABLED",
+            "name": "FK1",
+            "type": "FK",
+            "fields": [
+                "WorkTaskId"
+            ],
+            "db_storage": {
+                "direct_sql_where": "deleted_date is null"
+            }
+        }
+	],
     "references": [
+        {
+            "status": "ENABLED",
+            "name": "WorkTask",
+            "required": true,
+            "to_entity": "WorkTask",
+            "to_key": "PK",
+            "type": "Association",
+            "fields": [
+                "WorkTaskId"
+            ],
+            "validate_rule": "",
+            "alias": {
+                "display_name": "Work Task",
+                "full_name": "Work Task (---------------)"
+            },
+            "db_storage": {},
+            "tag": {
+                "json": "work_task,omitempty",
+                "xml": "work_task",
+                "xls": "------------"
+            }
+        },
         {
             "status": "ENABLED",
             "name": "PreviousOrder",
@@ -44,28 +79,6 @@
                 "json": "previous_order,omitempty",
                 "xml": "previous_order",
                 "xls": "Предыдущий заказ"
-            }
-        },
-        {
-            "status": "ENABLED",
-            "name": "WorkTask",
-            "required": false,
-            "to_entity": "WorkTask",
-            "to_key": "PK",
-            "type": "Association",
-            "fields": [
-                "WorkTaskId"
-            ],
-            "validate_rule": "-",
-            "alias": {
-                "display_name": "Work TaskId",
-                "full_name": "Work TaskId (Задание)"
-            },
-            "db_storage": {},
-            "tag": {
-                "json": "work_task,omitempty",
-                "xml": "work_task",
-                "xls": "Задание"
             }
         },
         {
@@ -133,6 +146,27 @@
                 "xml": "asset",
                 "xls": "Объект контроля"
             }
+        },
+        {
+            "status": "ENABLED",
+            "name": "WorkTaskOrderOperation",
+            "required": false,
+            "to_entity": "WorkTaskOrderOperation",
+            "to_key": "FK1",
+            "type": "Composition",
+            "fields": [
+                "Id"
+            ],
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Work Task Order Operation",
+                "full_name": "Work Task Order Operation (Операции заказа)"
+            },
+            "tag": {
+                "json": "work_task_order_operation,omitempty",
+                "xml": "work_task_order_operation,omitempty",
+                "xls": "Операции заказа"
+            }
         }
     ],
     "fields": [
@@ -156,20 +190,7 @@
                 "xml": "work_task_id",
                 "xls": "Id задания",
                 "sql": ",type:uuid"
-            },
-            "expressions": [
-                {
-                    "status": "ENABLED",
-                    "name": "Get 'WorkTaskId' from association 'WorkTask'",
-                    "type": "Calculate",
-                    "action": "POST_MARSHAL",
-                    "code": "WorkTaskId != nil ? WorkTaskId : (WorkTask?.Id ?? PtrEmptyUUID())",
-                    "fields": [
-                        "WorkTaskId",
-                        "WorkTask"
-                    ]
-                }
-            ]
+            }
         },
         {
             "status": "ENABLED",
