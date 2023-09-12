@@ -1,6 +1,7 @@
 package sqlxx
 
 import (
+	"context"
 	"fmt"
 	"reflect"
 	"time"
@@ -42,6 +43,7 @@ type Config struct {
 type DB struct {
 	*sqlx.DB
 
+	Name    string
 	cfg     *Config
 	sqlStms SQLStms // SQL команды
 }
@@ -90,7 +92,8 @@ func New(cfg *Config, sqlStms SQLStms) (db *DB, myerr error) {
 
 	// Создаем новый сервис
 	db = &DB{
-		cfg: cfg,
+		Name: cfg.Name,
+		cfg:  cfg,
 	}
 
 	if sqlStms != nil {
@@ -214,6 +217,29 @@ func (db *DB) Beginx(externalId uint64) (tx *Tx, myerr error) {
 	if err != nil {
 		return nil, _err.WithCauseTyped(_err.ERR_DB_TX_CREATE_ERROR, externalId, err).PrintfInfo()
 	}
+	return &Tx{sqlxTx}, nil
+}
+
+// BeginTxx - begin a new transaction
+func (db *DB) BeginTxx(ctx context.Context, externalId uint64, opts *sql.TxOptions) (tx *Tx, myerr error) {
+
+	// функция восстановления после паники
+	defer func() {
+		r := recover()
+		if r != nil {
+			myerr = _recover.GetRecoverError(r, externalId)
+		}
+	}()
+
+	if db == nil || db.DB == nil {
+		return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if db == nil || db.DB == nil {}").PrintfError()
+	}
+
+	sqlxTx, err := db.DB.BeginTxx(ctx, opts)
+	if err != nil {
+		return nil, _err.WithCauseTyped(_err.ERR_DB_TX_CREATE_ERROR, externalId, err).PrintfInfo()
+	}
+
 	return &Tx{sqlxTx}, nil
 }
 

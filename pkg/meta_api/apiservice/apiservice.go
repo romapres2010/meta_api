@@ -123,7 +123,7 @@ func (cfg *QueryOptionConfig) init() {
 type ctxKeType int
 
 const ctxCacheKey ctxKeType = 3
-const ctxErrorKey ctxKeType = 4
+const ctxTxIdKey ctxKeType = 4
 
 // Service represent API service
 type Service struct {
@@ -289,7 +289,14 @@ func (cfg *Config) loadYamlConfig() error {
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if cfg != nil {}").PrintfError()
 }
 
-func (s *Service) getStorage(name string) (storage.Service, error) {
+func (s *Service) getStorageByEntity(entity *_meta.Entity) (storage.Service, error) {
+	if s != nil && s.storageMap != nil && entity != nil {
+		return s.getStorageByName(entity.StorageName)
+	}
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if s != nil && s.storageMap != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
+}
+
+func (s *Service) getStorageByName(name string) (storage.Service, error) {
 	if s != nil && s.storageMap != nil && name != "" {
 		if db, ok := s.storageMap[name]; ok {
 			return db, nil

@@ -13,6 +13,11 @@ import (
 
 type OptionsCache map[string]*_meta.Options
 
+func contextWithOptionsCache(ctx context.Context) context.Context {
+	optionCache := make(OptionsCache)
+	return context.WithValue(ctx, ctxCacheKey, optionCache)
+}
+
 // fromContextOptionsCache extracts the OptionsCache from ctx, if present.
 func fromContextOptionsCache(ctx context.Context) OptionsCache {
 	if ctx != nil {
@@ -25,9 +30,19 @@ func fromContextOptionsCache(ctx context.Context) OptionsCache {
 	return nil
 }
 
-func contextWithOptionsCache(ctx context.Context) context.Context {
-	optionCache := make(OptionsCache)
-	return context.WithValue(ctx, ctxCacheKey, optionCache)
+func fromContextTxId(ctx context.Context) uint64 {
+	if ctx != nil {
+		txId, ok := ctx.Value(ctxTxIdKey).(uint64)
+		if !ok {
+			return 0
+		}
+		return txId
+	}
+	return 0
+}
+
+func contextWithTxId(ctx context.Context, txId uint64) context.Context {
+	return context.WithValue(ctx, ctxTxIdKey, txId)
 }
 
 func (s *Service) GetOptionFromCache(ctx context.Context, key string) *_meta.Options {

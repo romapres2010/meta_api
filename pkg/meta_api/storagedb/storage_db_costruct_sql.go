@@ -366,6 +366,7 @@ func (s *Storage) constructSqlInsertArgs(requestID uint64, entity *_meta.Entity,
 					}
 				}
 
+				// TODO - переделать на rowIn
 				if value, err := entity.FieldValuePtr(field, rowInValue); err != nil {
 					return nil, err
 				} else {

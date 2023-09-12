@@ -12,7 +12,7 @@ import (
 )
 
 // Get извлечь данные из БД
-func (s *Storage) Get(ctx context.Context, requestID uint64, txExternalId uint64, rowOut *_meta.Object, key *_meta.Key, keyArgs ...interface{}) (exists bool, err error) {
+func (s *Storage) Get(ctx context.Context, requestID uint64, txId uint64, rowOut *_meta.Object, key *_meta.Key, keyArgs ...interface{}) (exists bool, err error) {
 	if s != nil && s.db != nil && rowOut != nil && rowOut.Value != nil {
 
 		_log.Debug("START: requestID, entityName, keyArgs", requestID, rowOut.Entity.Name, keyArgs)
@@ -21,7 +21,7 @@ func (s *Storage) Get(ctx context.Context, requestID uint64, txExternalId uint64
 		var sqlFull string
 		var sqlArgs []interface{}
 		var tx *_sql.Tx
-		var externalTx = txExternalId != 0
+		var externalTx = txId != 0
 		_ = externalTx
 
 		// На вход получаем только указатели на struct
