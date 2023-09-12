@@ -21,8 +21,6 @@ func (s *Storage) Get(ctx context.Context, requestID uint64, txId uint64, rowOut
 		var sqlFull string
 		var sqlArgs []interface{}
 		var tx *_sql.Tx
-		var externalTx = txId != 0
-		_ = externalTx
 
 		// На вход получаем только указатели на struct
 		if rowOut.RV.Kind() != reflect.Ptr || reflect.Indirect(rowOut.RV).Kind() != reflect.Struct {
@@ -43,11 +41,13 @@ func (s *Storage) Get(ctx context.Context, requestID uint64, txId uint64, rowOut
 			return false, err
 		}
 
-		if !externalTx { // работаем в контексте локальной транзакции
-			// Транзакцию не начинать
+		if txId == 0 {
+			// работаем в контексте локальной транзакции - транзакцию не начинать
 		} else {
-			// TODO добавить кеш внешних транзакций
-			// tx = getTx
+			// Транзакция должна существовать в cache
+			if tx, err = s.GetTxFromCache(txId); err != nil {
+				return false, err
+			}
 		}
 
 		// Запросить данные

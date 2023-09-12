@@ -106,7 +106,7 @@ func (s *Service) Shutdown() (err error) {
 			_log.Info("Rollback DB transactions: dbName, txCount", dbName, len(strg.txCache.c))
 			if strg.txCache != nil {
 				for _, cacheEntry := range strg.txCache.c {
-					err = cacheEntry.tx.Rollback()
+					err = strg.db.Rollback(_err.ERR_UNDEFINED_ID, cacheEntry.tx)
 					if err != nil {
 						_err.WithCauseTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("DB '%s' transaction '%v' error rollback", dbName, cacheEntry.txId)).PrintfError()
 					}

@@ -100,11 +100,11 @@ func (s *Storage) Begin(ctx context.Context, requestID uint64) (txId uint64, err
 	return 0, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.db != nil {}", []interface{}{s}).PrintfError()
 }
 
-func (s *Storage) Commit(ctx context.Context, requestID uint64, txId uint64) (err error) {
+func (s *Storage) Commit(requestID uint64, txId uint64) (err error) {
 	if s != nil && s.db != nil {
 		if s.txCache != nil {
 			if tx := s.txCache.Get(txId); tx != nil {
-				err = tx.Commit()
+				err = s.db.Commit(requestID, tx)
 				s.txCache.Del(txId)
 				return err
 			} else {
@@ -116,11 +116,11 @@ func (s *Storage) Commit(ctx context.Context, requestID uint64, txId uint64) (er
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.db != nil {}", []interface{}{s}).PrintfError()
 }
 
-func (s *Storage) Rollback(ctx context.Context, requestID uint64, txId uint64) (err error) {
+func (s *Storage) Rollback(requestID uint64, txId uint64) (err error) {
 	if s != nil && s.db != nil {
 		if s.txCache != nil {
 			if tx := s.txCache.Get(txId); tx != nil {
-				err = tx.Rollback()
+				err = s.db.Rollback(requestID, tx)
 				s.txCache.Del(txId)
 				return err
 			} else {

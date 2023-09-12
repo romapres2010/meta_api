@@ -272,8 +272,8 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, rowI
 
 		// Если требуется сохранение
 		if rowIn.Options.Global.Persist {
-			if true {
-				//if !errors.HasError() && !innerErrors.HasError() {
+			//if true {
+			if !errors.HasError() && !innerErrors.HasError() {
 
 				localCtx := ctx // Контекст, в котором будем создавать
 				isGlobalTx := rowIn.Options.Global.TxExternal != 0
@@ -298,8 +298,8 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, rowI
 				}
 
 				// Поместить данные в globalCache или внешнего источника
-				if true {
-					//if !errors.HasError() && !innerErrors.HasError() {
+				//if true {
+				if !errors.HasError() && !innerErrors.HasError() {
 					localErrors := _err.Errors{} // локальные ошибки вложенного метода
 					if rowOut, err, localErrors = s.persistCreateSingleUnsafe(localCtx, requestID, rowIn, cascadeUp, cascadeDown, useCache); err != nil {
 						errors.Append(requestID, err)
@@ -309,11 +309,11 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, rowI
 					// Если работаем в локальной транзакции
 					if localTxId != 0 && strg != nil {
 						if localErrors.HasError() {
-							if err = strg.Rollback(ctx, requestID, localTxId); err != nil {
+							if err = strg.Rollback(requestID, localTxId); err != nil {
 								errors.Append(requestID, err)
 							}
 						} else {
-							if err = strg.Commit(ctx, requestID, localTxId); err != nil {
+							if err = strg.Commit(requestID, localTxId); err != nil {
 								errors.Append(requestID, err)
 							}
 						}
