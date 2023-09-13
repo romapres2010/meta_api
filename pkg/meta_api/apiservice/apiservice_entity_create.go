@@ -273,7 +273,6 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, rowI
 
 		// Если требуется сохранение
 		if rowIn.Options.Global.Persist {
-			//if true {
 			if !errors.HasError() && !innerErrors.HasError() {
 
 				localCtx := ctx // Контекст, в котором будем создавать
@@ -299,7 +298,6 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, rowI
 				}
 
 				// Поместить данные в globalCache или внешнего источника
-				//if true {
 				if !errors.HasError() && !innerErrors.HasError() {
 					localErrors := _err.Errors{} // локальные ошибки вложенного метода
 					if rowOut, err, localErrors = s.persistCreateSingleUnsafe(localCtx, requestID, rowIn, cascadeUp, cascadeDown, useCache); err != nil {
@@ -402,7 +400,6 @@ func (s *Service) persistCreateSingleUnsafe(ctx context.Context, requestID uint6
 				// При прямом создании возвращаются только запрошенные поля копировать не нужно
 				if rowResult, err = s.createExternalSingle(ctx, requestID, rowIn); err != nil {
 					errors.Append(requestID, err)
-					//rowOut = rowIn // TODO - на время тестирования каскадного создания
 				} else {
 					rowOut = rowResult // копировать структуры не нужно, так как возвращаются только нужные поля
 				}
@@ -418,7 +415,6 @@ func (s *Service) persistCreateSingleUnsafe(ctx context.Context, requestID uint6
 			innerErrors.AppendErrors(localErrors)
 		}
 
-		// TODO - добавить отключение globalCache, иначе подхватывается валидацией
 		// Пост обработка только для полей, которые нужно возвращать - каскадно вниз не делать иначе потеряем накопленные ошибки
 		if !errors.HasError() && !innerErrors.HasError() {
 			// Каскадно вниз не делать, иначе потеряем накопленные ошибки в несозданных записях

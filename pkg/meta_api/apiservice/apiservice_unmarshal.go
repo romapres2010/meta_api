@@ -91,30 +91,30 @@ func (s *Service) unmarshalSingle(requestID uint64, entity *_meta.Entity, option
 				}
 			}
 
-			//{ // Формирование ограниченного набора полей по тегам, которые есть в запросе
-			//  var inFieldsName []string
-			//
-			//	{ // считаем данные из JSON для анализа тегов
-			//		gjson.ParseBytes(inBuf).ForEach(func(key, value gjson.Result) bool {
-			//			if key.Str != "" {
-			//				inFieldsName = append(inFieldsName, key.Str)
-			//			}
-			//			return true // keep iterating
-			//		})
-			//	} // считаем данные из JSON для анализа тегов
-			//
-			//	// Подготовим map с полями, которые нужны, лишние поля игнорируем
-			//	inFields, err = s.constructFieldsMap(requestID, entity, inFieldsName, "json", ignoreExtra, true)
-			//	if err != nil {
-			//		return nil, nil, err
-			//	}
-			//
-			//	// Сформировать входную структуру
-			//	if rowInPtr, rowInType, err = s.newRowPtrRestrict(requestID, entity, inFields); err != nil {
-			//		return nil, nil, err
-			//	}
-			//
-			//} // Формирование ограниченного набора полей по тегам, которые есть в запросе
+			{ // Формирование ограниченного набора полей по тегам, которые есть в запросе
+				var inFieldsName []string
+
+				{ // считаем данные из JSON для анализа тегов
+					gjson.ParseBytes(inBuf).ForEach(func(key, value gjson.Result) bool {
+						if key.Str != "" {
+							inFieldsName = append(inFieldsName, key.Str)
+						}
+						return true // keep iterating
+					})
+				} // считаем данные из JSON для анализа тегов
+
+				//// Подготовим map с полями, которые нужны, лишние поля игнорируем
+				//inFields, err := s.constructFieldsMap(requestID, entity, inFieldsName, "json", ignoreExtra, true)
+				//if err != nil {
+				//	return nil, err
+				//}
+				//
+				//// Сформировать входную структуру
+				//if rowInPtr, rowInType, err = s.newRowPtrRestrict(requestID, entity, inFields); err != nil {
+				//	return nil, err
+				//}
+
+			} // Формирование ограниченного набора полей по тегам, которые есть в запросе
 
 			{ // Формирование полного набора полей
 
