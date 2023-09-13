@@ -16,7 +16,7 @@ import (
 	_validator "github.com/romapres2010/meta_api/pkg/common/validator"
 
 	cache "github.com/romapres2010/meta_api/pkg/meta_api/cacheservice"
-	storage "github.com/romapres2010/meta_api/pkg/meta_api/storageservice"
+	_storage "github.com/romapres2010/meta_api/pkg/meta_api/storageservice"
 )
 
 // Config конфигурационные настройки
@@ -133,16 +133,16 @@ type Service struct {
 	errCh  chan<- error       // канал ошибок
 	stopCh chan struct{}      // канал подтверждения об успешном закрытии сервиса
 
-	meta        *_meta.Meta                // метаданные сервиса
-	storageMap  map[string]storage.Service // Сервисы внешнего хранения данных
-	globalCache cache.CacheService         // Глобальный сервис кеширования данных
-	validator   *_validator.Validator      // Валидатор модели данных, настроенный по правилам
+	meta        *_meta.Meta                 // метаданные сервиса
+	storageMap  map[string]_storage.Service // Сервисы внешнего хранения данных
+	globalCache cache.CacheService          // Глобальный сервис кеширования данных
+	validator   *_validator.Validator       // Валидатор модели данных, настроенный по правилам
 
 	mx sync.RWMutex
 }
 
 // New returns a new Service
-func New(ctx context.Context, errCh chan<- error, cfg *Config, storageMap map[string]storage.Service, cache cache.CacheService, gMeta *_meta.Meta) (*Service, error) {
+func New(ctx context.Context, errCh chan<- error, cfg *Config, storageMap map[string]_storage.Service, cache cache.CacheService, gMeta *_meta.Meta) (*Service, error) {
 	var err error
 	var requestID = _err.ERR_UNDEFINED_ID
 
@@ -172,7 +172,7 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config, storageMap map[st
 	if storageMap != nil {
 		service.storageMap = storageMap
 	} else {
-		service.storageMap = make(map[string]storage.Service)
+		service.storageMap = make(map[string]_storage.Service)
 	}
 
 	service.meta.Status = _meta.STATUS_ENABLED
@@ -289,14 +289,14 @@ func (cfg *Config) loadYamlConfig() error {
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if cfg != nil {}").PrintfError()
 }
 
-func (s *Service) getStorageByEntity(entity *_meta.Entity) (storage.Service, error) {
+func (s *Service) getStorageByEntity(entity *_meta.Entity) (_storage.Service, error) {
 	if s != nil && s.storageMap != nil && entity != nil {
 		return s.getStorageByName(entity.StorageName)
 	}
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if s != nil && s.storageMap != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
 }
 
-func (s *Service) getStorageByName(name string) (storage.Service, error) {
+func (s *Service) getStorageByName(name string) (_storage.Service, error) {
 	if s != nil && s.storageMap != nil && name != "" {
 		if db, ok := s.storageMap[name]; ok {
 			return db, nil
@@ -307,10 +307,10 @@ func (s *Service) getStorageByName(name string) (storage.Service, error) {
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if s != nil && s.storageMap != nil && name != \"\" {}", []interface{}{s, name}).PrintfError()
 }
 
-func (s *Service) RegisterStorages(storageMap map[string]storage.Service) (err error) {
+func (s *Service) RegisterStorages(storageMap map[string]_storage.Service) (err error) {
 	if s != nil && s.storageMap != nil && storageMap != nil {
-		for name, strg := range storageMap {
-			if err = s.RegisterStorage(name, strg); err != nil {
+		for name, storage := range storageMap {
+			if err = s.RegisterStorage(name, storage); err != nil {
 				return err
 			}
 		}
@@ -319,7 +319,7 @@ func (s *Service) RegisterStorages(storageMap map[string]storage.Service) (err e
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if s != nil && s.storageMap != nil && storageMap != nil {}", []interface{}{s, storageMap}).PrintfError()
 }
 
-func (s *Service) RegisterStorage(name string, storage storage.Service) (err error) {
+func (s *Service) RegisterStorage(name string, storage _storage.Service) (err error) {
 	if s != nil && s.storageMap != nil && storage != nil {
 		if _, ok := s.storageMap[name]; ok {
 			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Storage with name '%s' already exists", name))

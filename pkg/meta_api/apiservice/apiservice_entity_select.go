@@ -330,7 +330,7 @@ func (s *Service) selectExternal(ctx context.Context, requestID uint64, entity *
 
 		_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
-		strg, err := s.getStorageByEntity(entity)
+		storage, err := s.getStorageByEntity(entity)
 		if err != nil {
 			return false, nil, err
 		}
@@ -345,7 +345,7 @@ func (s *Service) selectExternal(ctx context.Context, requestID uint64, entity *
 		}
 
 		// Запрос во внешний сервис - массив срок с пагинацией
-		exists, err = strg.Select(ctx, requestID, txId, rowsOut, key, keyArgs...)
+		exists, err = storage.Select(ctx, requestID, txId, rowsOut, key, keyArgs...)
 		if err != nil {
 			return false, nil, err
 		}

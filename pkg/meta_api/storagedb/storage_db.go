@@ -8,7 +8,7 @@ import (
 	_log "github.com/romapres2010/meta_api/pkg/common/logger"
 	_sql "github.com/romapres2010/meta_api/pkg/common/sqlxx"
 
-	storage "github.com/romapres2010/meta_api/pkg/meta_api/storageservice"
+	_storage "github.com/romapres2010/meta_api/pkg/meta_api/storageservice"
 )
 
 // Config конфигурационные настройки
@@ -24,8 +24,8 @@ type Service struct {
 	errCh  chan<- error       // канал ошибок
 	stopCh chan struct{}      // канал подтверждения об успешном закрытии сервиса
 
-	storageServiceMap map[string]storage.Service // Набор сервисов хранения для обработки
-	storageMap        map[string]*Storage        // Сервисы внешнего хранения данных
+	storageServiceMap map[string]_storage.Service // Набор сервисов хранения для обработки
+	storageMap        map[string]*Storage         // Сервисы внешнего хранения данных
 }
 
 // Storage represent DB API service
@@ -63,20 +63,20 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config) (*Service, error)
 
 	if cfg.DbMapCfg != nil {
 		service.storageMap = make(map[string]*Storage, len(cfg.DbMapCfg))
-		service.storageServiceMap = make(map[string]storage.Service, len(cfg.DbMapCfg))
+		service.storageServiceMap = make(map[string]_storage.Service, len(cfg.DbMapCfg))
 
 		for dbName, dbConfig := range cfg.DbMapCfg {
 			if db, err := _sql.New(dbConfig, nil); err != nil {
 				return nil, err
 			} else {
-				strg := &Storage{
+				storage := &Storage{
 					db:      db,
 					dbCfg:   dbConfig,
 					service: service,
 					txCache: newTxCache(),
 				}
-				service.storageMap[dbName] = strg
-				service.storageServiceMap[dbName] = strg
+				service.storageMap[dbName] = storage
+				service.storageServiceMap[dbName] = storage
 			}
 		}
 	}
@@ -85,7 +85,7 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config) (*Service, error)
 	return service, nil
 }
 
-func (s *Service) StorageServiceMap() map[string]storage.Service {
+func (s *Service) StorageServiceMap() map[string]_storage.Service {
 	if s != nil {
 		return s.storageServiceMap
 	}
@@ -100,13 +100,13 @@ func (s *Service) Shutdown() (err error) {
 		defer s.cancel() // закрываем контекст
 
 		// Откатить все транзакции и закроем все БД
-		for dbName, strg := range s.storageMap {
+		for dbName, storage := range s.storageMap {
 
 			// Откатить все транзакции, ошибки игнорируем
-			_log.Info("Rollback DB transactions: dbName, txCount", dbName, len(strg.txCache.c))
-			if strg.txCache != nil {
-				for _, cacheEntry := range strg.txCache.c {
-					err = strg.db.Rollback(_err.ERR_UNDEFINED_ID, cacheEntry.tx)
+			_log.Info("Rollback DB transactions: dbName, txCount", dbName, len(storage.txCache.c))
+			if storage.txCache != nil {
+				for _, cacheEntry := range storage.txCache.c {
+					err = storage.db.Rollback(_err.ERR_UNDEFINED_ID, cacheEntry.tx)
 					if err != nil {
 						_err.WithCauseTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("DB '%s' transaction '%v' error rollback", dbName, cacheEntry.txId)).PrintfError()
 					}
@@ -114,7 +114,7 @@ func (s *Service) Shutdown() (err error) {
 			}
 
 			_log.Info("Close DB: dbName", dbName)
-			err = strg.db.Close()
+			err = storage.db.Close()
 			if err != nil {
 				_err.WithCauseTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, err, "Error close db:"+dbName).PrintfError()
 			}

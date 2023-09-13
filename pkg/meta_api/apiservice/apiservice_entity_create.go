@@ -3,7 +3,6 @@ package apiservice
 import (
 	"context"
 	"fmt"
-	storage "github.com/romapres2010/meta_api/pkg/meta_api/storageservice"
 	"reflect"
 	"strings"
 	"time"
@@ -14,6 +13,8 @@ import (
 	_meta "github.com/romapres2010/meta_api/pkg/common/meta"
 	_metrics "github.com/romapres2010/meta_api/pkg/common/metrics"
 	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
+
+	_storage "github.com/romapres2010/meta_api/pkg/meta_api/storageservice"
 )
 
 // CreateMarshal создать строку во внешнем сервисе
@@ -278,17 +279,17 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, rowI
 				localCtx := ctx // Контекст, в котором будем создавать
 				isGlobalTx := rowIn.Options.Global.TxExternal != 0
 				localTxId := uint64(0)
-				var strg storage.Service
+				var storage _storage.Service
 
 				if !isGlobalTx {
 					// Если не работаем в глобальной транзакции, то создадим новую локальную транзакцию
-					if strg, err = s.getStorageByEntity(entity); err != nil {
+					if storage, err = s.getStorageByEntity(entity); err != nil {
 						errors.Append(requestID, err)
 					} else {
 						// Проверим, что нет уже локальной транзакции в текущем контексте
 						if txId := fromContextTxId(ctx); txId == 0 {
 							// создаем новую транзакцию и помещаем в контекст
-							if localTxId, err = strg.Begin(ctx, requestID); err != nil {
+							if localTxId, err = storage.Begin(ctx, requestID); err != nil {
 								errors.Append(requestID, err)
 							} else {
 								localCtx = contextWithTxId(ctx, localTxId)
@@ -307,13 +308,13 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, rowI
 					innerErrors.AppendErrors(localErrors)
 
 					// Если работаем в локальной транзакции
-					if localTxId != 0 && strg != nil {
+					if localTxId != 0 && storage != nil {
 						if localErrors.HasError() {
-							if err = strg.Rollback(requestID, localTxId); err != nil {
+							if err = storage.Rollback(requestID, localTxId); err != nil {
 								errors.Append(requestID, err)
 							}
 						} else {
-							if err = strg.Commit(requestID, localTxId); err != nil {
+							if err = storage.Commit(requestID, localTxId); err != nil {
 								errors.Append(requestID, err)
 							}
 						}
@@ -477,7 +478,7 @@ func (s *Service) createExternalSingle(ctx context.Context, requestID uint64, ro
 
 		_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
-		strg, err := s.getStorageByEntity(entity)
+		storage, err := s.getStorageByEntity(entity)
 		if err != nil {
 			return nil, err
 		}
@@ -492,7 +493,7 @@ func (s *Service) createExternalSingle(ctx context.Context, requestID uint64, ro
 		}
 
 		// создать строку и получить назад указанные поля из БД
-		if err = strg.Create(ctx, requestID, txId, rowIn, rowOut); err != nil {
+		if err = storage.Create(ctx, requestID, txId, rowIn, rowOut); err != nil {
 			return nil, err
 		}
 

@@ -348,7 +348,7 @@ func (s *Service) getExternal(ctx context.Context, requestID uint64, entity *_me
 
 		_log.Debug("START: requestID, entityName, keyName, keyArgs", requestID, entity.Name, key.Name, keyArgs)
 
-		strg, err := s.getStorageByEntity(entity)
+		storage, err := s.getStorageByEntity(entity)
 		if err != nil {
 			return false, nil, err
 		}
@@ -363,7 +363,7 @@ func (s *Service) getExternal(ctx context.Context, requestID uint64, entity *_me
 		}
 
 		// Запрос во внешний сервис
-		exists, err = strg.Get(ctx, requestID, txId, rowOut, key, keyArgs...)
+		exists, err = storage.Get(ctx, requestID, txId, rowOut, key, keyArgs...)
 		if err != nil {
 			return false, nil, err
 		}
