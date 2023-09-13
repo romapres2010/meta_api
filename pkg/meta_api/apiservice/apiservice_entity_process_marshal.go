@@ -317,7 +317,7 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowI
 				} // Рекурсивная обработка каскадно
 
 				_log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), len(errors))
-				err = s.processErrors(requestID, compositionRow, errors, rowOut.Options.Global.EmbedError, "Composition marshal")
+				err = s.processErrors(requestID, compositionRow, rowErrors, rowOut.Options.Global.EmbedError, "Composition marshal")
 				errors.Append(requestID, err)
 			}
 

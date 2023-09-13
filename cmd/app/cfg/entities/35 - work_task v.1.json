@@ -357,9 +357,10 @@
         {
             "status": "ENABLED",
             "name": "WorkTaskOrder",
-            "required": false,
+            "required": true,
             "to_entity": "WorkTaskOrder",
             "to_key": "FK1",
+            "to_reference": "WorkTask",
             "type": "Composition",
             "fields": [
                 "Id"

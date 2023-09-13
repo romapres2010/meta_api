@@ -79,9 +79,9 @@ func (entity *Entity) init(meta *Meta) (err error) {
 			return err
 		}
 
-		//if err = entity.initTypeCache(); err != nil {
-		//    return err
-		//}
+		if err = entity.initReferencesSetEntity(); err != nil {
+			return err
+		}
 
 		entity.isInit = true
 
@@ -470,7 +470,7 @@ func (entity *Entity) initAddReferencesField() error {
 	return nil
 }
 
-func (entity *Entity) initReferences() error {
+func (entity *Entity) initReferencesSetEntity() error {
 	entity.referencesMap = make(ReferencesMap, len(entity.References))
 	entity.referencesBy = make(References, 0)
 
@@ -482,10 +482,20 @@ func (entity *Entity) initReferences() error {
 			if _, ok := entity.referencesMap[ref.Name]; ok {
 				return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - duplicate Reference '%s'", entity.Name, ref.Name)).PrintfError()
 			} else {
-				if err := ref.init(entity); err != nil {
-					return err
-				}
+				ref.setEntity(entity)
 				entity.referencesMap[ref.Name] = ref
+			}
+		}
+	}
+	return nil
+}
+
+func (entity *Entity) initReferencesComplete() error {
+	for _, ref := range entity.References {
+		// Только включенные ключи
+		if ref.Status == STATUS_ENABLED {
+			if err := ref.init(); err != nil {
+				return err
 			}
 		}
 	}

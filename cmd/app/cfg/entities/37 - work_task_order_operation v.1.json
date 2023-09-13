@@ -39,6 +39,28 @@
     "references": [
         {
             "status": "ENABLED",
+            "name": "WorkTaskOrder",
+            "required": false,
+            "to_entity": "WorkTaskOrder",
+            "to_key": "PK",
+            "type": "Association",
+            "fields": [
+                "WorkTaskOrderId"
+            ],
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Work Task Order",
+                "full_name": "Work Task Order (Заказы заданий)"
+            },
+            "db_storage": {},
+            "tag": {
+                "json": "work_task_order",
+                "xml": "work_task_order",
+                "xls": "Заказы заданий"
+            }
+        },
+        {
+            "status": "ENABLED",
             "name": "ResultInputOption",
             "required": false,
             "to_entity": "ResultInputOption",
@@ -316,7 +338,20 @@
                 "xml": "work_task_order_id",
                 "xls": "Id заказа",
                 "sql": ",type:uuid"
-            }
+            },
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'WorkTaskOrderId' from association 'WorkTaskOrder'",
+                    "type": "Calculate",
+                    "action": "POST_MARSHAL",
+                    "code": "WorkTaskOrderId != nil ? WorkTaskOrderId : (WorkTaskOrder?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "WorkTaskOrderId",
+                        "WorkTaskOrder"
+                    ]
+                }
+            ]
         },
         {
             "status": "ENABLED",

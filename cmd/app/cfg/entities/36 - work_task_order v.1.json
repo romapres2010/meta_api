@@ -40,23 +40,23 @@
         {
             "status": "ENABLED",
             "name": "WorkTask",
-            "required": true,
+            "required": false,
             "to_entity": "WorkTask",
             "to_key": "PK",
             "type": "Association",
             "fields": [
                 "WorkTaskId"
             ],
-            "validate_rule": "",
+            "validate_rule": "-",
             "alias": {
                 "display_name": "Work Task",
-                "full_name": "Work Task (---------------)"
+                "full_name": "Work Task (Журнал заданий)"
             },
             "db_storage": {},
             "tag": {
-                "json": "work_task,omitempty",
+                "json": "work_task",
                 "xml": "work_task",
-                "xls": "------------"
+                "xls": "Журнал заданий"
             }
         },
         {
@@ -153,6 +153,7 @@
             "required": false,
             "to_entity": "WorkTaskOrderOperation",
             "to_key": "FK1",
+            "to_reference": "WorkTaskOrder",
             "type": "Composition",
             "fields": [
                 "Id"
@@ -190,7 +191,20 @@
                 "xml": "work_task_id",
                 "xls": "Id задания",
                 "sql": ",type:uuid"
-            }
+            },
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'WorkTaskId' from association 'WorkTask'",
+                    "type": "Calculate",
+                    "action": "POST_MARSHAL",
+                    "code": "WorkTaskId != nil ? WorkTaskId : (WorkTask?.Id ?? PtrEmptyUUID())",
+                    "fields": [
+                        "WorkTaskId",
+                        "WorkTask"
+                    ]
+                }
+            ]
         },
         {
             "status": "ENABLED",

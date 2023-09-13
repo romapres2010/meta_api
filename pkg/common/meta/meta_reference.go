@@ -185,14 +185,23 @@ func (ref *Reference) GetTagName(format string, useNameAsDefault bool) string {
 	return ""
 }
 
-func (ref *Reference) init(entity *Entity) error {
-	if entity != nil {
+func (ref *Reference) setEntity(entity *Entity) {
+	if ref != nil && entity != nil {
+		if !ref.isInit {
+			ref.entity = entity
+		}
+	}
+}
+
+// func (ref *Reference) init(entity *Entity) error {
+func (ref *Reference) init() error {
+	if ref != nil && ref.entity != nil {
 
 		if ref.isInit {
 			return nil
 		}
 
-		ref.entity = entity // TODO - определить место присвоения
+		//ref.entity = entity // TODO - определить место присвоения
 
 		if ref.Name == "" {
 			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Reference '%s' - empty 'name'", ref.entity.Name, ref.Name))
