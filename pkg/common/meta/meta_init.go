@@ -79,7 +79,7 @@ func (meta *Meta) InitUnsafe() error {
 			//}
 		}
 
-		// Пересоздаем References
+		// Пересоздаем ReferencesDef
 		for _, entity := range meta.Entities {
 			if err := entity.initReferencesComplete(); err != nil {
 				return err

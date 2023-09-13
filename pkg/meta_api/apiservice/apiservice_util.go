@@ -486,7 +486,7 @@ package apiservice
 //
 //                    // Если поле входит в состав ссылки, то нужно добавить эту ссылку как поле и все поля этой ссылки
 //                    if addRefFields {
-//                        for _, ref := range field.References() {
+//                        for _, ref := range field.ReferencesDef() {
 //                            if ref != nil {
 //                                ref.AddFieldsToMap(&fieldsMap)
 //                            } else {

@@ -34,7 +34,7 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 
 			{ // Если строка существует по PK UK - взять ее, иначе ошибка
 				if useExistRow {
-					for _, key := range row.Entity.Keys {
+					for _, key := range row.Entity.Keys() {
 						if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
 							// TODO - добавить локальный cache на время выполнения запроса -целостность чтения на уровне транзакции
 							exists, rowUK, keyArgs, err, localErrors := s.getByKeyUnsafe(ctx, requestID, row.Entity, row.Options, row, key)

@@ -26,12 +26,12 @@ func (entity *Entity) init(meta *Meta) (err error) {
 			}
 		}
 
-		countFields := len(entity.Fields) + len(entity.References) + 1
+		countFields := len(entity.Fields) + len(entity.ReferencesDef) + 1
 		entity.fieldsMap = make(FieldsMap, countFields)
 		entity.structFields = make(Fields, 0, countFields)
 		entity.structFieldsMap = make(FieldsMap, countFields)
-		entity.associationMap = make(FieldsMap, len(entity.References))
-		entity.compositionMap = make(FieldsMap, len(entity.References))
+		entity.associationMap = make(FieldsMap, len(entity.ReferencesDef))
+		entity.compositionMap = make(FieldsMap, len(entity.ReferencesDef))
 		entity.dbNameMap = make(FieldsMap, countFields)
 		entity.jsonNameMap = make(FieldsMap, countFields)
 		entity.xmlNameMap = make(FieldsMap, countFields)
@@ -43,8 +43,12 @@ func (entity *Entity) init(meta *Meta) (err error) {
 		// Разберем tag и заполним имена
 		entity.Tag.init()
 
+		if err = entity.initReferencesSetEntity(); err != nil {
+			return err
+		}
+
 		// Для отношений добавим виртуальные поля, в которые будем парсить данные
-		if err = entity.initAddReferencesField(); err != nil {
+		if err = entity.initReferencesAddFields(); err != nil {
 			return err
 		}
 
@@ -76,10 +80,6 @@ func (entity *Entity) init(meta *Meta) (err error) {
 		}
 
 		if err = entity.initFieldsExpr(); err != nil {
-			return err
-		}
-
-		if err = entity.initReferencesSetEntity(); err != nil {
 			return err
 		}
 
@@ -378,9 +378,10 @@ func (entity *Entity) initFieldTagMap(field *Field, errDetail *[]string) {
 }
 
 func (entity *Entity) initKeys() error {
-	entity.keysMap = make(KeysMap, len(entity.Keys))
+	entity.keysMap = make(KeysMap, len(entity.KeysDef))
+	entity.keys = make(Keys, 0, len(entity.KeysDef))
 
-	for _, key := range entity.Keys {
+	for _, key := range entity.KeysDef {
 
 		// Только включенные ключи
 		if key.Status == STATUS_ENABLED {
@@ -395,21 +396,20 @@ func (entity *Entity) initKeys() error {
 
 				entity.keysMap[key.Name] = key
 
-				// поддерживается только PK с одним полем для целей кеширования
 				if key.Type == KEY_TYPE_PK {
 					entity.pkKey = key
 				}
 
-				entity.keysMap[key.Name] = key
+				entity.keys = append(entity.keys, key)
 			}
 		}
 	}
 	return nil
 }
 
-// initAddReferencesField - для отношений добавим виртуальные поля, в которые будем парсить данные
-func (entity *Entity) initAddReferencesField() error {
-	for _, ref := range entity.References {
+// initReferencesAddFields - для отношений добавим виртуальные поля, в которые будем парсить данные
+func (entity *Entity) initReferencesAddFields() error {
+	for _, ref := range entity.references {
 		if ref != nil {
 
 			if ref.Status == "" {
@@ -471,10 +471,11 @@ func (entity *Entity) initAddReferencesField() error {
 }
 
 func (entity *Entity) initReferencesSetEntity() error {
-	entity.referencesMap = make(ReferencesMap, len(entity.References))
+	entity.referencesMap = make(ReferencesMap, len(entity.ReferencesDef))
 	entity.referencesBy = make(References, 0)
+	entity.references = make(References, 0, len(entity.ReferencesDef))
 
-	for _, ref := range entity.References {
+	for _, ref := range entity.ReferencesDef {
 
 		// Только включенные ключи
 		if ref.Status == STATUS_ENABLED {
@@ -484,6 +485,7 @@ func (entity *Entity) initReferencesSetEntity() error {
 			} else {
 				ref.setEntity(entity)
 				entity.referencesMap[ref.Name] = ref
+				entity.references = append(entity.references, ref)
 			}
 		}
 	}
@@ -491,7 +493,7 @@ func (entity *Entity) initReferencesSetEntity() error {
 }
 
 func (entity *Entity) initReferencesComplete() error {
-	for _, ref := range entity.References {
+	for _, ref := range entity.references {
 		// Только включенные ключи
 		if ref.Status == STATUS_ENABLED {
 			if err := ref.init(); err != nil {
@@ -504,7 +506,7 @@ func (entity *Entity) initReferencesComplete() error {
 
 func (entity *Entity) initKeyFieldsMap() FieldsMap {
 	if entity != nil {
-		for _, key := range entity.Keys {
+		for _, key := range entity.keys {
 			if key != nil {
 				for _, field := range key.fields {
 					if field != nil {

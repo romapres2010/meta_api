@@ -126,7 +126,7 @@ func (o *Object) KeysValueString() string {
 
 		var keysValues []string
 
-		for _, key := range o.Entity.Keys {
+		for _, key := range o.Entity.Keys() {
 			if key != nil && (key.Type == KEY_TYPE_PK || key.Type == KEY_TYPE_UK) {
 				keyValues := o.KeyValueString(key)
 				keysValues = append(keysValues, keyValues)

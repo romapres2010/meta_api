@@ -63,8 +63,8 @@ func (entity *Entity) inheritFromName(name string) (err error) {
 						}
 					} // Наследуем поля
 
-					{ // Наследуем key
-						for _, from := range fromEntity.Keys {
+					{ // Наследуем key из определения
+						for _, from := range fromEntity.KeysDef {
 
 							// копируем только включенные
 							if from.Status != STATUS_ENABLED {
@@ -72,12 +72,12 @@ func (entity *Entity) inheritFromName(name string) (err error) {
 							}
 
 							// Если существует в текущей сущности, то скопировать незаполненное из наследованной, иначе создать как копию
-							if key := entity.keyByNameUnsafe(from.Name); key == nil {
+							if key := entity.keyDefByNameUnsafe(from.Name); key == nil {
 								newKey := entity.newKey(from.Name)
 								if err = newKey.inheritFromKey(from); err != nil {
 									return err
 								} else {
-									entity.addKey(newKey)
+									entity.addKeyDef(newKey)
 								}
 							} else {
 								if key.CopyFromName == "" { // Явное CopyFrom имеет приоритет над InheritFrom
@@ -89,10 +89,10 @@ func (entity *Entity) inheritFromName(name string) (err error) {
 							}
 
 						}
-					} // Наследуем keyentity = {*meta.Entity | 0xc000075c00}
+					} // Наследуем key из определения
 
 					{ // Наследуем reference
-						for _, from := range fromEntity.References {
+						for _, from := range fromEntity.ReferencesDef {
 
 							// копируем только включенные
 							if from.Status != STATUS_ENABLED {
@@ -100,12 +100,12 @@ func (entity *Entity) inheritFromName(name string) (err error) {
 							}
 
 							// Если существует в текущей сущности, то скопировать незаполненное из наследованной, иначе создать как копию
-							if ref := entity.referenceByNameUnsafe(from.Name); ref == nil {
+							if ref := entity.referenceDefByNameUnsafe(from.Name); ref == nil {
 								newReference := entity.newReference(from.Name)
 								if err = newReference.inheritFromReference(from); err != nil {
 									return err
 								} else {
-									entity.addReference(newReference)
+									entity.addReferenceDef(newReference)
 								}
 							} else {
 								if ref.CopyFromName == "" { // Явное CopyFrom имеет приоритет над InheritFrom

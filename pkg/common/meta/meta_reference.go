@@ -287,7 +287,7 @@ func (ref *Reference) init() error {
 
 			// Найти связанный reference
 			if ref.ToReferenceName != "" {
-				if ref.toReference = ref.toEntity.referenceByNameUnsafe(ref.ToReferenceName); ref.toReference == nil {
+				if ref.toReference = ref.toEntity.referenceDefByNameUnsafe(ref.ToReferenceName); ref.toReference == nil {
 					return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Reference '%s'['%s'] - reference Entity '%s' ToReference '%s' does not exist", ref.entity.Name, ref.Name, ref.fieldsString, ref.ToEntityName, ref.ToReferenceName))
 				}
 

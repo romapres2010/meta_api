@@ -91,7 +91,7 @@ func (s *Service) cacheSetRowUnsafe(cache cache.CacheService, key *_meta.Key, ro
 
 			if key == nil {
 				// Если key пустой, кешируем на все ключи, которые есть в сущности
-				for _, k := range row.Entity.Keys {
+				for _, k := range row.Entity.Keys() {
 					if k.Type == _meta.KEY_TYPE_PK || k.Type == _meta.KEY_TYPE_UK {
 						if err = s.cacheSetRowUnsafeByKey(cache, k, row); err != nil {
 							return err

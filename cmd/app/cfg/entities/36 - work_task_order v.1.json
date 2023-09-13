@@ -25,6 +25,22 @@
     },
 	"keys": [
         {
+            "status": "DISABLE",
+            "name": "UK1"
+        },
+        {
+            "status": "ENABLED",
+            "name": "UK2",
+            "type": "UK",
+            "fields": [
+                "WorkTaskId",
+                "Code"
+            ],
+            "db_storage": {
+                "direct_sql_where": "deleted_date is null"
+            }
+        },
+        {
             "status": "ENABLED",
             "name": "FK1",
             "type": "FK",

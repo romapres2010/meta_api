@@ -25,11 +25,13 @@ type Entity struct {
 	Modify    Modify    `yaml:"modify,omitempty" json:"modify,omitempty" xml:"modify,omitempty"`                // Разрешенные операции с сущностью
 	Exprs     Exprs     `yaml:"expressions,omitempty" json:"expressions,omitempty" xml:"expressions,omitempty"` // Выражение для вычисления или проверки
 
-	Keys    Keys    `yaml:"keys,omitempty" json:"keys,omitempty" xml:"keys,omitempty"` // Ключи сущности
+	KeysDef Keys    `yaml:"keys,omitempty" json:"keys,omitempty" xml:"keys,omitempty"` // Ключи сущности из определения
+	keys    Keys    // Ключи сущности, созданные и доступные
 	pkKey   *Key    // Первичный ключ сущности
 	keysMap KeysMap // Ключи сущности - map для быстрого поиска
 
-	References    References    `yaml:"references,omitempty" json:"references,omitempty" xml:"references,omitempty"` // Ссылки на родительские и дочерние сущности
+	ReferencesDef References    `yaml:"references,omitempty" json:"references,omitempty" xml:"references,omitempty"` // Ссылки на родительские и дочерние сущности
+	references    References    // Ссылки на родительские и дочерние сущности, созданные и доступные
 	referencesMap ReferencesMap // Ссылки на родительские и дочерние сущности - map для быстрого поиска
 	referencesBy  References    // TODO - Доделать - Кто ссылается на нас
 
@@ -102,8 +104,10 @@ func (entity *Entity) clear() {
 		entity.DbStorage = DbStorage{}
 		entity.Tag = Tag{}
 		entity.Modify = Modify{}
-		entity.Keys = nil
-		entity.References = nil
+		entity.KeysDef = nil
+		entity.keys = nil
+		entity.ReferencesDef = nil
+		entity.references = nil
 		entity.Fields = nil
 		entity.Definition = nil
 
@@ -148,6 +152,20 @@ func (entity *Entity) clearInternal() {
 func (entity *Entity) PKKey() *Key {
 	if entity != nil {
 		return entity.pkKey
+	}
+	return nil
+}
+
+func (entity *Entity) References() References {
+	if entity != nil {
+		return entity.references
+	}
+	return nil
+}
+
+func (entity *Entity) Keys() Keys {
+	if entity != nil {
+		return entity.keys
 	}
 	return nil
 }
@@ -433,23 +451,23 @@ func (entity *Entity) fieldByNameUnsafe(name string) *Field {
 	}
 }
 
-func (entity *Entity) keyByNameUnsafe(name string) *Key {
+func (entity *Entity) keyDefByNameUnsafe(name string) *Key {
 	//if entity.keysMap != nil {
 	//	return entity.keysMap.Get(name)
 	//} else
-	if entity.Keys != nil {
-		return entity.Keys.getUnsafe(name)
+	if entity.KeysDef != nil {
+		return entity.KeysDef.getUnsafe(name)
 	} else {
 		return nil
 	}
 }
 
-func (entity *Entity) referenceByNameUnsafe(name string) *Reference {
+func (entity *Entity) referenceDefByNameUnsafe(name string) *Reference {
 	//if entity.referencesMap != nil {
 	//	return entity.referencesMap.Get(name)
 	//} else
-	if entity.References != nil {
-		return entity.References.getUnsafe(name)
+	if entity.ReferencesDef != nil {
+		return entity.ReferencesDef.getUnsafe(name)
 	} else {
 		return nil
 	}
@@ -546,15 +564,15 @@ func (entity *Entity) addField(field *Field) {
 	}
 }
 
-func (entity *Entity) addReference(reference *Reference) {
+func (entity *Entity) addReferenceDef(reference *Reference) {
 	if entity != nil && reference != nil {
-		entity.References = append(entity.References, reference)
+		entity.ReferencesDef = append(entity.ReferencesDef, reference)
 	}
 }
 
-func (entity *Entity) addKey(key *Key) {
+func (entity *Entity) addKeyDef(key *Key) {
 	if entity != nil && key != nil {
-		entity.Keys = append(entity.Keys, key)
+		entity.KeysDef = append(entity.KeysDef, key)
 	}
 }
 
