@@ -36,13 +36,17 @@ func (s *Service) unmarshal(requestID uint64, buf []byte, val any, operation, na
 			if sonic.ConfigDefault.Valid(buf) {
 				// сформируем пример сообщения для вывода в ошибки
 				valJson, _ := json.MarshalIndent(val, "", "    ")
-				outMes := fmt.Sprintf("{\"message\": \"Incorrect JSON format\"," + "\n\"expected_json\": " + string(valJson) + ", \n\"received_json\":" + string(buf) + "}")
-				return _err.WithCauseTyped(_err.ERR_JSON_UNMARSHAL_ERROR, requestID, err, outMes).PrintfError()
+				outMes := fmt.Sprintf("{\"expected_json\": " + string(valJson) + ", \n\"received_json\":" + string(buf) + "}")
+				errMy := _err.WithCauseTyped(_err.ERR_JSON_UNMARSHAL_ERROR, requestID, err, "Incorrect JSON format")
+				errMy.MessageJson = []byte(outMes)
+				return errMy
 			} else {
 				// сформируем пример сообщения для вывода в ошибки
 				valJson, _ := json.MarshalIndent(val, "", "    ")
-				outMes := fmt.Sprintf("{\"message\": \"Can not parse JSON\"," + "\n\"expected_json\": " + string(valJson) + "}")
-				return _err.WithCauseTyped(_err.ERR_JSON_UNMARSHAL_ERROR, requestID, err, outMes).PrintfError()
+				outMes := fmt.Sprintf("{\"expected_json\": " + string(valJson) + "}")
+				errMy := _err.WithCauseTyped(_err.ERR_JSON_UNMARSHAL_ERROR, requestID, err, "Can not parse JSON")
+				errMy.MessageJson = []byte(outMes)
+				return errMy
 			}
 		}
 	case "xml":

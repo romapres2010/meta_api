@@ -235,7 +235,7 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, entity *_meta
 		}
 
 		if errors.HasError() {
-			err = s.processErrors(requestID, rowOut, errors, rowOut.Options.Global.EmbedError, "Get")
+			err = s.processErrors(requestID, rowOut, errors, options.Global.EmbedError, "Get")
 			return false, nil, err, errors
 		} else {
 			return exists, rowOut, nil, errors
