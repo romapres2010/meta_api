@@ -124,6 +124,14 @@ func (key *Key) FieldsMap() FieldsMap {
 	return nil
 }
 
+func (key *Key) setEntity(entity *Entity) {
+	if key != nil && entity != nil {
+		if !key.isInit {
+			key.entity = entity
+		}
+	}
+}
+
 func (key *Key) init(entity *Entity) error {
 	if entity != nil {
 

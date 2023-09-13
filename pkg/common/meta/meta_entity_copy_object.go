@@ -91,13 +91,11 @@ func (entity *Entity) CopyObjectStruct(fromStruct *Object, toStruct *Object, out
 						continue
 					}
 
-					// TODO - переключиться на CopyRestrict?
 					// поля, которые запрещено извлекать не копируем
-					if field.Modify.RetrieveRestrict {
+					if field.Modify.CopyRestrict {
 						_log.Debug("field forbidden to copy", field.Name)
 						continue
 					}
-					// TODO - переключиться на CopyRestrict?
 
 					toFieldIndex := field.indexMap[toRowType]
 					if toFieldIndex == nil {

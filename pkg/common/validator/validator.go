@@ -17,7 +17,6 @@ import (
 
     _err "github.com/romapres2010/meta_api/pkg/common/error"
     _log "github.com/romapres2010/meta_api/pkg/common/logger"
-    _mes "github.com/romapres2010/meta_api/pkg/common/message"
     _meta "github.com/romapres2010/meta_api/pkg/common/meta"
     _recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
@@ -207,59 +206,6 @@ func (v *Validator) ValidateObject(externalId uint64, row *_meta.Object) (err er
         }
     }
     return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if v != nil && v.Validator != nil && row != nil && row.Entity != nil {}", []interface{}{v, row}).PrintfError()
-}
-
-func (v *Validator) ValidateStructByEntityPtr(externalId uint64, entity *_meta.Entity, val any, mess *_mes.Messages) (err error) {
-
-    if v != nil && v.Validator != nil && entity != nil && mess != nil {
-        // Функция восстановления после паники
-        defer func() {
-            r := recover()
-            if r != nil {
-                errRecover := _recover.GetRecoverError(r, externalId, "validateStruct '"+entity.Alias.FullName+"'")
-                err = _err.WithCauseTyped(_err.ERR_VALIDATOR_COMMON_ERROR, externalId, errRecover, fmt.Sprintf("%+v", errRecover)).PrintfError()
-            }
-        }()
-
-        v.mx.RLock()
-        defer v.mx.RUnlock()
-
-        // returns nil or ValidationErrors ( []FieldError )
-        if err = v.Validator.Struct(val); err != nil {
-
-            entityFullName := entity.Name
-
-            //var valCode = reflect.ValueOf(val).field(0).String() // В качестве кода используем первый атрибут
-
-            // this check is only needed when your code could produce
-            // an invalid value for validation such as interface with nil
-            if _, ok := err.(*validator.InvalidValidationError); ok {
-                //mess.AddTypedMessage(externalId, _mes.MES_VALIDATOR_COMMON_ERROR, entityFullName, err.Error())
-                return _err.WithCauseTyped(_err.ERR_VALIDATOR_COMMON_ERROR, externalId, err, fmt.Sprintf("%+v", err)).PrintfError()
-            }
-
-            // Дополнительные сообщения об ошибке с переводом
-            for _, validationError := range err.(validator.ValidationErrors) {
-                errorFieldName := validationError.StructField()
-                field := entity.FieldByName(errorFieldName)
-
-                if field != nil && field.Status == _meta.STATUS_ENABLED {
-                    entityFieldName := field.Name
-                    mess.AddTypedMessage(externalId, _mes.MES_VALIDATE_COMMON_ERROR, entityFullName, entityFieldName, validationError.Namespace(), validationError.Tag(), validationError.Type(), validationError.Value(), validationError.Param(), validationError.Translate(v.Translator))
-                }
-            }
-
-            // Основное сообщения об ошибке
-            //causeMes := fmt.Sprintf("%+v", err)
-            //valJson, _ := json.MarshalIndent(val, "", "    ")
-            //return _err.NewTyped(_err.ERR_VALIDATOR_STRUCT_ERROR, externalId, causeMes, valJson)
-            return nil
-        } else {
-            return nil
-        }
-    }
-    //mess.AddTypedMessage(externalId, _mes.MES_DS_VALIDATOR_COMMON_ERROR, "if v != nil && v.Validator != nil && entity != nil && mess != nil {}")
-    return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if v != nil && v.Validator != nil && entity != nil && mess != nil {}", []interface{}{v, val, entity, mess}).PrintfError()
 }
 
 //// ValidateMyVal implements validator.Func

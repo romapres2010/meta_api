@@ -81,7 +81,7 @@ func (entity *Entity) inheritFromName(name string) (err error) {
 								}
 							} else {
 								if key.CopyFromName == "" { // Явное CopyFrom имеет приоритет над InheritFrom
-									key.entity = entity // TODO - определить место присвоения
+									key.setEntity(entity) // TODO - определить место присвоения
 									if err = key.copyFromKey(from); err != nil {
 										return err
 									}
@@ -109,7 +109,7 @@ func (entity *Entity) inheritFromName(name string) (err error) {
 								}
 							} else {
 								if ref.CopyFromName == "" { // Явное CopyFrom имеет приоритет над InheritFrom
-									ref.entity = entity // TODO - определить место присвоения
+									ref.setEntity(entity) // TODO - определить место присвоения
 									if err = ref.copyFromReference(from); err != nil {
 										return err
 									}
