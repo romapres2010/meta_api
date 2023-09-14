@@ -255,8 +255,16 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, rowI
 
 		// Предобработка Marshal - каскадная обработка, вычисления - валидацию не делать
 		if !errors.HasError() && !innerErrors.HasError() {
+			// Вычисляемые поля перед обработкой
+			if !rowIn.Options.Global.SkipCalculation {
+				if err = s.processFieldsExpressions(requestID, nil, rowIn, _meta.EXPR_ACTION_PRE_MARSHAL); err != nil {
+					errors.Append(requestID, err)
+				}
+			}
+
 			localErrors := _err.Errors{} // локальные ошибки вложенного метода
-			if err, localErrors = s.processMarshal(ctx, requestID, rowIn, _meta.EXPR_ACTION_PRE_MARSHAL, cascadeUp, cascadeDown, false, true, false); err != nil {
+			// Разбираем сообщение, делаем вычисления PRE_MARSHAL, POST_MARSHAL
+			if err, localErrors = s.processMarshal(ctx, requestID, rowIn, _meta.EXPR_ACTION_MARSHAL, cascadeUp, cascadeDown, false, true, false); err != nil {
 				errors.Append(requestID, err)
 			}
 			innerErrors.AppendErrors(localErrors)
@@ -264,16 +272,17 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, rowI
 
 		// Постобработка Marshal - каскадная обработка, вычисления, валидация, фильтрация
 		if !errors.HasError() && !innerErrors.HasError() {
+
 			localErrors := _err.Errors{} // локальные ошибки вложенного метода
 
-			// Обрабатываем проверки на существование записей, фильтруем, делаем вычисления POST_MARSHAL
-			if err, localErrors = s.processPost(ctx, requestID, rowIn, _meta.EXPR_ACTION_POST_MARSHAL, false, true, true, true, false); err != nil {
-				errors.Append(requestID, err)
-			}
-			innerErrors.AppendErrors(localErrors)
+			//// Обрабатываем проверки на существование записей, фильтруем, делаем вычисления PRE_MARSHAL, POST_MARSHAL
+			//if err, localErrors = s.processPost(ctx, requestID, rowIn, _meta.EXPR_ACTION_MARSHAL, false, true, true, false, false); err != nil {
+			//	errors.Append(requestID, err)
+			//}
+			//innerErrors.AppendErrors(localErrors)
 
-			// Обрабатываем делаем вычисления PRE_PUT, валидацию
-			if err, localErrors = s.processPost(ctx, requestID, rowIn, _meta.EXPR_ACTION_PRE_PUT, true, true, false, false, false); err != nil {
+			// Обрабатываем фильтруем делаем вычисления PRE_PUT, валидацию
+			if err, localErrors = s.processPost(ctx, requestID, rowIn, _meta.EXPR_ACTION_PRE_PUT, true, true, false, true, false); err != nil {
 				errors.Append(requestID, err)
 			}
 			innerErrors.AppendErrors(localErrors)

@@ -186,7 +186,7 @@
                     "status": "ENABLED",
                     "name": "FullCode calculation",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "PRE_PUT",
                     "code": "FullCode.Valid ? FullCode : ((Parent?.FullCode.Valid ?? false) ? StringFrom((Parent?.FullCode.String) + '.' + (Code.String)) : StringFrom(Code.String))",
                     "fields": [
                         "Code",

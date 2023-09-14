@@ -196,10 +196,42 @@
                     "name": "Get 'Code' from association 'Resource'",
                     "type": "Calculate",
                     "action": "PRE_PUT",
-                    "code": "Code.Valid ? Code : (Resource?.FullCode ?? StringFrom('CODE_NOT_DEFINED'))",
+                    "code": "Code.Valid ? Code : (Resource?.FullCode ?? NullString())",
                     "fields": [
                         "Code",
                         "Resource"
+                    ]
+                },
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'Code' from association 'Asset'",
+                    "type": "Calculate",
+                    "action": "PRE_PUT",
+                    "code": "Code.Valid ? Code : (Asset?.FullCode ?? NullString())",
+                    "fields": [
+                        "Code",
+                        "Asset"
+                    ]
+                },
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'Code' from association 'Staff'",
+                    "type": "Calculate",
+                    "action": "PRE_PUT",
+                    "code": "Code.Valid ? Code : (Staff != nil? (StringFrom(Staff.FirstName.String + ' ' + Staff.LastName.String + ' [' + Staff.UserName + ']')) : NullString())",
+                    "fields": [
+                        "Code",
+                        "Staff"
+                    ]
+                },
+                {
+                    "status": "ENABLED",
+                    "name": "Set default code",
+                    "type": "Calculate",
+                    "action": "PRE_PUT",
+                    "code": "Code.Valid ? Code : StringFrom('CODE_NOT_DEFINED')",
+                    "fields": [
+                        "Code"
                     ]
                 }
             ]
@@ -213,10 +245,42 @@
                     "name": "Get 'Name' from association 'Resource'",
                     "type": "Calculate",
                     "action": "PRE_PUT",
-                    "code": "Name.Valid ? Name : (Resource?.Name ?? StringFrom('NAME_NOT_DEFINED'))",
+                    "code": "Name.Valid ? Name : (Resource?.Name ?? NullString())",
                     "fields": [
                         "Name",
                         "Resource"
+                    ]
+                },
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'Name' from association 'Asset'",
+                    "type": "Calculate",
+                    "action": "PRE_PUT",
+                    "code": "Name.Valid ? Name : (Asset?.Name ?? NullString())",
+                    "fields": [
+                        "Name",
+                        "Asset"
+                    ]
+                },
+                {
+                    "status": "ENABLED",
+                    "name": "Get 'Name' from association 'Staff'",
+                    "type": "Calculate",
+                    "action": "PRE_PUT",
+                    "code": "Name.Valid ? Name : (Staff != nil? (StringFrom(Staff.FirstName.String + ' ' + Staff.LastName.String + ' [' + Staff.UserName + ']')) : NullString())",
+                    "fields": [
+                        "Name",
+                        "Staff"
+                    ]
+                },
+                {
+                    "status": "ENABLED",
+                    "name": "Set default Name",
+                    "type": "Calculate",
+                    "action": "PRE_PUT",
+                    "code": "Name.Valid ? Name : StringFrom('CODE_NOT_DEFINED')",
+                    "fields": [
+                        "Name"
                     ]
                 }
             ]
