@@ -265,7 +265,15 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, rowI
 		// Постобработка Marshal - каскадная обработка, вычисления, валидация, фильтрация
 		if !errors.HasError() && !innerErrors.HasError() {
 			localErrors := _err.Errors{} // локальные ошибки вложенного метода
-			if err, localErrors = s.processPost(ctx, requestID, rowIn, _meta.EXPR_ACTION_POST_MARSHAL, true, true, false, true, false); err != nil {
+
+			// Обрабатываем проверки на существование записей, фильтруем, делаем вычисления POST_MARSHAL
+			if err, localErrors = s.processPost(ctx, requestID, rowIn, _meta.EXPR_ACTION_POST_MARSHAL, false, true, true, true, false); err != nil {
+				errors.Append(requestID, err)
+			}
+			innerErrors.AppendErrors(localErrors)
+
+			// Обрабатываем делаем вычисления PRE_PUT, валидацию
+			if err, localErrors = s.processPost(ctx, requestID, rowIn, _meta.EXPR_ACTION_PRE_PUT, true, true, false, false, false); err != nil {
 				errors.Append(requestID, err)
 			}
 			innerErrors.AppendErrors(localErrors)

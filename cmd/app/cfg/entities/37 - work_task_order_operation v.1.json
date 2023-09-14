@@ -213,6 +213,7 @@
             "required": false,
             "to_entity": "WtoOperationResource",
             "to_key": "FK1",
+            "to_reference": "WorkTaskOrderOperation",
             "type": "Composition",
             "fields": [
                 "Id"
@@ -264,7 +265,8 @@
                     ]
                 }
             ]
-        },{
+        },
+        {
             "status": "ENABLED",
             "required": true,
             "name": "AssetNodeId",
