@@ -213,7 +213,7 @@
                     "status": "ENABLED",
                     "name": "Get 'WorkTaskId' from association 'WorkTask'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "WorkTaskId != nil ? WorkTaskId : (WorkTask?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "WorkTaskId",
@@ -248,7 +248,7 @@
                     "status": "ENABLED",
                     "name": "Get 'PreviousOrderId' from association 'PreviousOrder'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "PreviousOrderId != nil ? PreviousOrderId : (PreviousOrder?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "PreviousOrderId",
@@ -283,7 +283,7 @@
                     "status": "ENABLED",
                     "name": "Get 'WorkerId' from association 'WorkerUser'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "WorkerId != nil ? WorkerId : (WorkerUser?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "WorkerId",
@@ -318,7 +318,7 @@
                     "status": "ENABLED",
                     "name": "Get 'UserId' from association 'User'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "UserId != nil ? UserId : (User?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "UserId",
@@ -353,7 +353,7 @@
                     "status": "ENABLED",
                     "name": "Get 'AssetId' from association 'Asset'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "AssetId != nil ? AssetId : (Asset?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "AssetId",

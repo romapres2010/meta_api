@@ -32,35 +32,35 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if row.IsSlice {}", []interface{}{s, row}).PrintfError(), errors
 		} else {
 
-			{ // Если строка существует по PK UK - взять ее, иначе ошибка
-				if useExistRow {
-					for _, key := range row.Entity.Keys() {
-						if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
-							// TODO - добавить локальный cache на время выполнения запроса -целостность чтения на уровне транзакции
-							exists, rowUK, keyArgs, err, localErrors := s.getByKeyUnsafe(ctx, requestID, row.Entity, row.Options, row, key)
-							innerErrors.AppendErrors(localErrors)
-							if err != nil {
-								errors.Append(requestID, err)
-							} else {
-								if exists {
-									row.SetFromRV(rowUK.RV) // возьмем найденную строку
-									break                   // Не проверяем, что по разным PK UK, получены разные строки
-								} else {
-									// Данных не найдено при заполненном ключе
-									if !_meta.ArgsAllEmpty(keyArgs) {
-										errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_NO_DATA_FOUND, requestID, row.Entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", keyArgs...)))
-									}
-								}
-							}
-						}
-					}
-				}
-			} // Если строка существует по PK UK - взять ее, иначе ошибка
+			//{ // Если строка существует по PK UK - взять ее, иначе ошибка
+			//	if useExistRow {
+			//		for _, key := range row.Entity.Keys() {
+			//			if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
+			//				// TODO - добавить локальный cache на время выполнения запроса - целостность чтения на уровне транзакции
+			//				exists, rowUK, keyArgs, err, localErrors := s.getByKeyUnsafe(ctx, requestID, row.Entity, row.Options, row, key)
+			//				innerErrors.AppendErrors(localErrors)
+			//				if err != nil {
+			//					errors.Append(requestID, err)
+			//				} else {
+			//					if exists {
+			//						row.SetFromRV(rowUK.RV) // возьмем найденную строку
+			//						break                   // Не проверяем, что по разным PK UK, получены разные строки
+			//					} else {
+			//						// Данных не найдено при заполненном ключе
+			//						if !_meta.ArgsAllEmpty(keyArgs) {
+			//							errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_NO_DATA_FOUND, requestID, row.Entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", keyArgs...)))
+			//						}
+			//					}
+			//				}
+			//			}
+			//		}
+			//	}
+			//} // Если строка существует по PK UK - взять ее, иначе ошибка
 
 			// Вычисляемые поля
 			if calculate {
 				if !row.Options.Global.SkipCalculation {
-					if err = s.processFieldsExpressions(requestID, nil, row, action); err != nil {
+					if err = s.processFieldsExpressions(requestID, nil, row, _meta.EXPR_ACTION_PRE_MARSHAL); err != nil {
 						errors.Append(requestID, err)
 					}
 				}
@@ -81,8 +81,41 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 						errors.Append(requestID, err)
 					}
 				}
-
 			}
+
+			//// Вычисляемые поля
+			//if calculate {
+			//	if !row.Options.Global.SkipCalculation {
+			//		if err = s.processFieldsExpressions(requestID, nil, row, _meta.EXPR_ACTION_INSIDE_MARSHAL); err != nil {
+			//			errors.Append(requestID, err)
+			//		}
+			//	}
+			//}
+			//
+			//{ // Если строка существует по PK UK - взять ее, иначе ошибка
+			//	if useExistRow {
+			//		for _, key := range row.Entity.Keys() {
+			//			if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
+			//				// TODO - добавить локальный cache на время выполнения запроса - целостность чтения на уровне транзакции
+			//				exists, rowUK, keyArgs, err, localErrors := s.getByKeyUnsafe(ctx, requestID, row.Entity, row.Options, row, key)
+			//				innerErrors.AppendErrors(localErrors)
+			//				if err != nil {
+			//					errors.Append(requestID, err)
+			//				} else {
+			//					if exists {
+			//						row.SetFromRV(rowUK.RV) // возьмем найденную строку
+			//						break                   // Не проверяем, что по разным PK UK, получены разные строки
+			//					} else {
+			//						// Данных не найдено при заполненном ключе
+			//						if !_meta.ArgsAllEmpty(keyArgs) {
+			//							errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_NO_DATA_FOUND, requestID, row.Entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", keyArgs...)))
+			//						}
+			//					}
+			//				}
+			//			}
+			//		}
+			//	}
+			//} // Если строка существует по PK UK - взять ее, иначе ошибка
 
 			// Обработать FK 1:M - при отрицательном cascadeDown - обрабатываем все уровни без ограничений
 			if row.Entity.HasCompositions() {
@@ -96,6 +129,15 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 				} else {
 					// Если разбираем не на всю глубину, то нужно очистить лишние уровни
 					if err = s.clearCompositions(ctx, requestID, row); err != nil {
+						errors.Append(requestID, err)
+					}
+				}
+			}
+
+			// Вычисляемые поля
+			if calculate {
+				if !row.Options.Global.SkipCalculation {
+					if err = s.processFieldsExpressions(requestID, nil, row, _meta.EXPR_ACTION_INSIDE_MARSHAL); err != nil {
 						errors.Append(requestID, err)
 					}
 				}
@@ -200,6 +242,49 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 					innerErrors.AppendErrors(localErrors)
 				}
 			} // Рекурсивная обработка каскадно
+
+			//// Вычисляемые поля - вычисляется все через родительские association
+			//if calculate {
+			//	if !associationRow.Options.Global.SkipCalculation {
+			//		if err = s.processFieldsExpressions(requestID, nil, associationRow, _meta.EXPR_ACTION_INSIDE_MARSHAL); err != nil {
+			//			errors.Append(requestID, err)
+			//		}
+			//	}
+			//}
+
+			{ // Если строка существует по PK UK - взять ее, иначе ошибка
+				//if useExistRow {
+				for _, key := range associationRow.Entity.Keys() {
+					if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
+						// TODO - добавить локальный cache на время выполнения запроса - целостность чтения на уровне транзакции
+						exists, rowUK, keyArgs, err, localErrors := s.getByKeyUnsafe(ctx, requestID, associationRow.Entity, associationRow.Options, associationRow, key)
+						innerErrors.AppendErrors(localErrors)
+						if err != nil {
+							errors.Append(requestID, err)
+						} else {
+							if exists {
+								associationRow.SetFromRV(rowUK.RV) // возьмем найденную строку
+								break                              // Не проверяем, что по разным PK UK, получены разные строки
+							} else {
+								// Данных не найдено при заполненном ключе
+								if !_meta.ArgsAllEmpty(keyArgs) {
+									errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_NO_DATA_FOUND, requestID, associationRow.Entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", keyArgs...)))
+								}
+							}
+						}
+					}
+				}
+				//}
+			} // Если строка существует по PK UK - взять ее, иначе ошибка
+
+			// Вычисляемые поля - вычисляются остальные формулы
+			if calculate {
+				if !associationRow.Options.Global.SkipCalculation {
+					if err = s.processFieldsExpressions(requestID, nil, associationRow, _meta.EXPR_ACTION_POST_MARSHAL); err != nil {
+						errors.Append(requestID, err)
+					}
+				}
+			}
 
 			_log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), len(errors))
 			err = s.processErrors(requestID, associationRow, errors, rowOut.Options.Global.EmbedError, "Association marshal")
@@ -315,6 +400,15 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowI
 						innerErrors.AppendErrors(localErrors)
 					}
 				} // Рекурсивная обработка каскадно
+
+				// Вычисляемые поля - вычисляются остальные формулы
+				if calculate {
+					if !compositionRow.Options.Global.SkipCalculation {
+						if err = s.processFieldsExpressions(requestID, nil, compositionRow, _meta.EXPR_ACTION_POST_MARSHAL); err != nil {
+							errors.Append(requestID, err)
+						}
+					}
+				}
 
 				_log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), len(errors))
 				err = s.processErrors(requestID, compositionRow, rowErrors, rowOut.Options.Global.EmbedError, "Composition marshal")

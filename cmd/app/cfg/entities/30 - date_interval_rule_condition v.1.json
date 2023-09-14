@@ -119,7 +119,7 @@
                     "status": "ENABLED",
                     "name": "Get 'ServiceTypeId' from association 'ServiceType'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "ServiceTypeId != nil ? ServiceTypeId : (ServiceType?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "ServiceTypeId",
@@ -154,7 +154,7 @@
                     "status": "ENABLED",
                     "name": "Get 'ServiceRuleId' from association 'ServiceRule'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "ServiceRuleId != nil ? ServiceRuleId : (ServiceRule?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "ServiceRuleId",
@@ -189,7 +189,7 @@
                     "status": "ENABLED",
                     "name": "Get 'ParentId' from association 'ParentDateInterval'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "ParentId != nil ? ParentId : (ParentDateInterval?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "ParentId",

@@ -126,7 +126,7 @@ func (s *Service) Get(ctx context.Context, requestID uint64, entity *_meta.Entit
 		// Постобработка - каскадная обработка, вычисления, валидация
 		if exists && !errors.HasError() && !innerErrors.HasError() {
 			localErrors := _err.Errors{} // локальные ошибки вложенного метода
-			if err, localErrors = s.processPost(ctx, requestID, rowOut, _meta.EXPR_ACTION_POST_GET, true, true, true, false, false); err != nil {
+			if err, localErrors = s.processPost(ctx, requestID, rowOut, _meta.EXPR_ACTION_POST_GET, true, true, true, false, false, false); err != nil {
 				errors.Append(requestID, err)
 			}
 			innerErrors.AppendErrors(localErrors)

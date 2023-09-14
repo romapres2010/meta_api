@@ -162,7 +162,7 @@
                     "status": "ENABLED",
                     "name": "Get 'AssetClassId' from association 'AssetClass'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "AssetClassId != nil ? AssetClassId : (AssetClass?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "AssetClassId",
@@ -196,7 +196,7 @@
                     "status": "ENABLED",
                     "name": "Get 'AssetNodeId' from association 'AssetNode'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "AssetNodeId != nil ? AssetNodeId : (AssetNode?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "AssetNodeId",
@@ -231,7 +231,7 @@
                     "status": "ENABLED",
                     "name": "Get 'ParentId' from association 'ParentTypicalDefect'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "ParentId != nil ? ParentId : (ParentTypicalDefect?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "ParentId",
@@ -266,7 +266,7 @@
                     "status": "ENABLED",
                     "name": "Get 'TechnicalCardId' from association 'TechnicalCard'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "TechnicalCardId != nil ? TechnicalCardId : (TechnicalCard?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "TechnicalCardId",
@@ -301,7 +301,7 @@
                     "status": "ENABLED",
                     "name": "Get 'WorkGroupId' from association 'WorkGroup'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "WorkGroupId != nil ? WorkGroupId : (WorkGroup?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "WorkGroupId",
