@@ -75,6 +75,15 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 
 			}
 
+			// Вычисляемые поля
+			if calculate {
+				if !row.Options.Global.SkipCalculation {
+					if err = s.processFieldsExpressions(requestID, nil, row, _meta.EXPR_ACTION_POST_MARSHAL); err != nil {
+						errors.Append(requestID, err)
+					}
+				}
+			}
+
 			// Обработать FK 1:M - при отрицательном cascadeDown - обрабатываем все уровни без ограничений
 			if row.Entity.HasCompositions() {
 				if cascadeDown != 0 {
@@ -342,9 +351,11 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowI
 
 				// Вычисляемые поля перед рекурсивной обработкой, чтобы они попали в подчиненные объекты
 				if calculate {
-					if !compositionRow.Options.Global.SkipCalculation {
-						if err = s.processFieldsExpressions(requestID, nil, compositionRow, _meta.EXPR_ACTION_PRE_MARSHAL); err != nil {
-							errors.Append(requestID, err)
+					if compositionRow != nil {
+						if !compositionRow.Options.Global.SkipCalculation {
+							if err = s.processFieldsExpressions(requestID, nil, compositionRow, _meta.EXPR_ACTION_PRE_MARSHAL); err != nil {
+								rowErrors.Append(requestID, err)
+							}
 						}
 					}
 				}

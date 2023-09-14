@@ -272,14 +272,13 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, rowI
 
 		// Постобработка Marshal - каскадная обработка, вычисления, валидация, фильтрация
 		if !errors.HasError() && !innerErrors.HasError() {
-
 			localErrors := _err.Errors{} // локальные ошибки вложенного метода
 
-			//// Обрабатываем проверки на существование записей, фильтруем, делаем вычисления PRE_MARSHAL, POST_MARSHAL
-			//if err, localErrors = s.processPost(ctx, requestID, rowIn, _meta.EXPR_ACTION_MARSHAL, false, true, true, false, false); err != nil {
-			//	errors.Append(requestID, err)
-			//}
-			//innerErrors.AppendErrors(localErrors)
+			// Обрабатываем проверки на существование записей, фильтруем, делаем вычисления POST_MARSHAL
+			if err, localErrors = s.processPost(ctx, requestID, rowIn, _meta.EXPR_ACTION_POST_MARSHAL, false, true, true, false, false); err != nil {
+				errors.Append(requestID, err)
+			}
+			innerErrors.AppendErrors(localErrors)
 
 			// Обрабатываем фильтруем делаем вычисления PRE_PUT, валидацию
 			if err, localErrors = s.processPost(ctx, requestID, rowIn, _meta.EXPR_ACTION_PRE_PUT, true, true, false, true, false); err != nil {
@@ -436,7 +435,7 @@ func (s *Service) persistCreateSingleUnsafe(ctx context.Context, requestID uint6
 		if !errors.HasError() && !innerErrors.HasError() {
 			// Каскадно вниз не делать, иначе потеряем накопленные ошибки в несозданных записях
 			localErrors := _err.Errors{} // локальные ошибки вложенного метода
-			if err, localErrors = s.processGet(ctx, requestID, rowIn, rowOut, _meta.EXPR_ACTION_POST_GET, cascadeUp, 0, rowOut.Options.Global.Validate, true); err != nil {
+			if err, localErrors = s.processGet(ctx, requestID, rowIn, rowOut, _meta.EXPR_ACTION_POST_GET, 1, 0, rowOut.Options.Global.Validate, true); err != nil {
 				errors.Append(requestID, err)
 			}
 			innerErrors.AppendErrors(localErrors)
