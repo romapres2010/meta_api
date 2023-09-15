@@ -257,7 +257,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, rowI
 		if !errors.HasError() && !innerErrors.HasError() {
 			// Вычисляемые поля перед обработкой
 			if !rowIn.Options.Global.SkipCalculation {
-				if err = s.processFieldsExprs(requestID, nil, rowIn, _meta.EXPR_ACTION_PRE_MARSHAL); err != nil {
+				if err = s.processFieldsExprs(ctx, requestID, nil, rowIn, _meta.EXPR_ACTION_PRE_MARSHAL); err != nil {
 					errors.Append(requestID, err)
 				}
 			}

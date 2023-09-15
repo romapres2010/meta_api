@@ -392,8 +392,8 @@ func (db *DB) Get(externalId uint64, tx *Tx, sqlT string, dest interface{}, args
 	return false, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "dest != nil && !reflect.ValueOf(dest).IsNil()").PrintfError()
 }
 
-// Exec - represent common task in process DML statement
-func (db *DB) Exec(externalId uint64, tx *Tx, sqlT string, args interface{}) (rowsAffected int64, lastInsertId int64, myerr error) {
+// NamedExec - represent common task in process DML statement
+func (db *DB) NamedExec(externalId uint64, tx *Tx, sqlT string, args interface{}) (rowsAffected int64, lastInsertId int64, myerr error) {
 	sqlID := GetNextSQLID()
 
 	if db == nil || db.DB == nil {
@@ -415,7 +415,7 @@ func (db *DB) Exec(externalId uint64, tx *Tx, sqlT string, args interface{}) (ro
 	}()
 
 	if args != nil && !reflect.ValueOf(args).IsNil() {
-		_log.Debug("EXEC - name, reqID, sqlID, SQL, args", db.cfg.Name, externalId, sqlID, sqlStm.Text, args)
+		_log.Debug("NamedExec - name, reqID, sqlID, SQL, args", db.cfg.Name, externalId, sqlID, sqlStm.Text, args)
 
 		// Проверяем определен ли контекст транзакции
 		if tx == nil {
@@ -447,6 +447,49 @@ func (db *DB) Exec(externalId uint64, tx *Tx, sqlT string, args interface{}) (ro
 		return rowsAffected, lastInsertId, nil
 	}
 	return 0, 0, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if args != nil && !reflect.ValueOf(args).IsNil() {}").PrintfError()
+}
+
+// Exec - represent common task in process DML statement
+func (db *DB) Exec(externalId uint64, tx *Tx, sqlT string, args ...interface{}) (res sql.Result, err error) {
+	sqlID := GetNextSQLID()
+
+	if db == nil || db.DB == nil {
+		return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if db == nil || db.DB == nil {}").PrintfError()
+	}
+
+	sqlStm, ok := db.sqlStms[sqlT]
+	if !ok {
+		return nil, _err.NewTyped(_err.ERR_DB_SQL_STM_NOT_DEFINED_ERROR, externalId, sqlT).PrintfError()
+	}
+
+	// функция восстановления после паники
+	defer func() {
+		r := recover()
+		if r != nil {
+			arg := fmt.Sprintf("sqlID=[%v], sql=[%s], args=[%s]", []interface{}{sqlID, sqlStm.Text, args}...)
+			err = _recover.GetRecoverError(r, externalId, arg)
+		}
+	}()
+
+	_log.Debug("EXEC - name, reqID, sqlID, SQL, args", db.cfg.Name, externalId, sqlID, sqlStm.Text, args)
+
+	// Проверяем определен ли контекст транзакции
+	if tx == nil {
+		return nil, _err.NewTyped(_err.ERR_DB_TX_NOT_DEFINED_ERROR, externalId).PrintfError()
+	}
+
+	// Выполняем DML
+	tic := time.Now()
+	res, err = tx.Exec(sqlStm.Text, args...)
+	_metrics.IncDBCountVec("Exec", db.cfg.Name, sqlT)
+	_metrics.AddDBDurationVec("Exec", db.cfg.Name, sqlT, time.Now().Sub(tic))
+	_metrics.AddDBDuration(time.Now().Sub(tic))
+
+	if err != nil {
+		return nil, _err.WithCauseTyped(_err.ERR_DB_EXEC_ERROR, externalId, err, sqlID, sqlStm.Text, fmt.Sprint(args)).PrintfInfo()
+	}
+
+	return res, nil
 }
 
 // QueryRowxStructScan - represent common task in process SQL Select statement with only one rows

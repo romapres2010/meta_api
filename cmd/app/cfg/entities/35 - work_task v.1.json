@@ -1513,8 +1513,8 @@
                     "status": "ENABLED",
                     "name": "Get next 'TaskNumber' from sequence 'work_task_number'",
                     "type": "DB Calculate",
-                    "action": "PRE_PUT",
-                    "code": "nextval('work_task_number')",
+                    "action": "PRE_MARSHAL",
+                    "code": "Select nextval('work_task_number')",
                     "fields": [
                         "TaskNumber"
                     ]

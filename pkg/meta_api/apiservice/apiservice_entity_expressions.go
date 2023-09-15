@@ -1,9 +1,9 @@
 package apiservice
 
 import (
+	"context"
 	"fmt"
 	"reflect"
-	"strings"
 	"time"
 
 	"github.com/antonmedv/expr/vm"
@@ -15,7 +15,7 @@ import (
 )
 
 // processFieldsExprs выполнить расчет полей
-func (s *Service) processFieldsExprs(requestID uint64, rowIn *_meta.Object, row *_meta.Object, action _meta.ExprAction) (err error) {
+func (s *Service) processFieldsExprs(ctx context.Context, requestID uint64, rowIn *_meta.Object, row *_meta.Object, action _meta.ExprAction) (err error) {
 	if s != nil && row != nil && row.Entity != nil {
 
 		tic := time.Now()
@@ -64,15 +64,15 @@ func (s *Service) processFieldsExprs(requestID uint64, rowIn *_meta.Object, row 
 						} else {
 							_log.Debug("Success calculate: entityName, exprName, action, output", row.Entity.Name, expr.Name, action, output)
 						}
-					} else if expr.Type == _meta.EXPR_COPY && rowIn != nil {
-						// Скопируем поля из входной структуры, если ее нет - то не считать ошибкой
-						if output, err := expr.CopyField(requestID, rowIn, row, exprVm); err != nil {
+					} else if expr.Type == _meta.EXPR_DB_CALCULATE {
+						if output, err := s.CalculateFieldDb(ctx, requestID, row, expr); err != nil {
 							errors.Append(requestID, err)
 						} else {
 							_log.Debug("Success copy: entityName, exprName, action, output", row.Entity.Name, expr.Name, action, output)
 						}
-					} else if expr.Type == _meta.EXPR_DB_CALCULATE && rowIn != nil {
-						if output, err := s.CalculateFieldDb(requestID, row, expr); err != nil {
+					} else if expr.Type == _meta.EXPR_COPY && rowIn != nil {
+						// Скопируем поля из входной структуры, если ее нет - то не считать ошибкой
+						if output, err := expr.CopyField(requestID, rowIn, row, exprVm); err != nil {
 							errors.Append(requestID, err)
 						} else {
 							_log.Debug("Success copy: entityName, exprName, action, output", row.Entity.Name, expr.Name, action, output)
@@ -93,7 +93,7 @@ func (s *Service) processFieldsExprs(requestID uint64, rowIn *_meta.Object, row 
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil && row.Entity != nil {}", []interface{}{s, row}).PrintfError()
 }
 
-func (s *Service) CalculateFieldDb(externalId uint64, row *_meta.Object, ex *_meta.Expr) (output interface{}, err error) {
+func (s *Service) CalculateFieldDb(ctx context.Context, externalId uint64, row *_meta.Object, ex *_meta.Expr) (output interface{}, err error) {
 	if ex != nil && row != nil && row.RV.IsValid() {
 
 		// Функция восстановления после паники в reflect
@@ -121,7 +121,7 @@ func (s *Service) CalculateFieldDb(externalId uint64, row *_meta.Object, ex *_me
 			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression '%s' Code=['%s'] - incorrect 'type' '%s'. Must be '%s'", ex.Entity().Name, ex.Field().Name, ex.Name, ex.Code, ex.Type, _meta.EXPR_DB_CALCULATE))
 		}
 
-		env := make(map[string]interface{}, len(ex.Fields()))
+		env := make([]interface{}, 0, len(ex.Fields()))
 
 		// Сформируем набор значений полей для вычисления
 		for _, exprField := range ex.Fields() {
@@ -129,18 +129,36 @@ func (s *Service) CalculateFieldDb(externalId uint64, row *_meta.Object, ex *_me
 				return nil, err
 			} else {
 				// В выражении может быть указано не имя поля, а его таг 'expr'
-				env[exprField.GetTag("expr", true)] = fieldValue
+				env = append(env, fieldValue)
 			}
 		}
 
-		// TODO пустое вычисление может быть нормальной ситуацией
-		if output == nil {
-			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression '%s' Code=['%s'] - empty calculation result, fields ['%s'], values ['%s']", ex.Entity().Name, ex.Field().Name, ex.Name, ex.Code, strings.Join(ex.FieldsName, "','"), _meta.ArgsMapToStrings("','", env)))
+		storage, err := s.getStorageByEntity(ex.Entity())
+		if err != nil {
+			return nil, err
 		}
 
-		// Установим поле по результатам расчета
-		if err = row.SetFieldRV(ex.Field(), reflect.ValueOf(output)); err != nil {
+		txId := fromContextTxId(ctx)
+
+		// создать строку и получить назад указанные поля из БД
+		//if err = storage.Execute(ctx, externalId, txId, ex.Code, row, env...); err != nil {
+		if err = storage.Execute(ctx, externalId, txId, ex.Code); err != nil {
+			//if err = storage.Get(ctx, externalId, txId, ex.Code, row); err != nil {
 			return nil, err
+		}
+
+		//// TODO пустое вычисление может быть нормальной ситуацией
+		//if output == nil {
+		//	return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression '%s' Code=['%s'] - empty calculation result, fields ['%s'], values ['%s']", ex.Entity().Name, ex.Field().Name, ex.Name, ex.Code, strings.Join(ex.FieldsName, "','"), _meta.ArgsToStrings("','", env)))
+		//}
+
+		if output != nil {
+			// Установим поле по результатам расчета
+			if err = row.SetFieldRV(ex.Field(), reflect.ValueOf(output)); err != nil {
+				return nil, err
+			}
+		} else {
+			//associationFieldRV.Set(reflect.Zero(reflect.TypeOf(output))) // Очищаем associationFieldRV
 		}
 
 		return output, nil
