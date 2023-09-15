@@ -12,14 +12,14 @@ import (
 type ExprType string
 
 const (
-	EXPR_CALCULATE ExprType = "Calculate"
-	EXPR_VALIDATE  ExprType = "Validate"
-	EXPR_FILTER    ExprType = "Filter"
-	EXPR_COPY      ExprType = "CopyField"
-	EXPR_CONVERT   ExprType = "Convert"
+	EXPR_DB_CALCULATE ExprType = "DB Calculate"
+	EXPR_CALCULATE    ExprType = "Calculate"
+	EXPR_VALIDATE     ExprType = "Validate"
+	EXPR_FILTER       ExprType = "Filter"
+	EXPR_COPY         ExprType = "CopyField"
+	EXPR_CONVERT      ExprType = "Convert"
 )
 
-// TODO - заменить на битовую матрицу
 type ExprAction string
 
 const (
@@ -38,6 +38,8 @@ const (
 )
 
 type Exprs []*Expr
+
+type ExprsByAction map[ExprAction]*Exprs
 
 func (exs *Exprs) copyFrom(exsFrom Exprs, overwrite bool) {
 	if exsFrom != nil {
@@ -135,11 +137,24 @@ func (ex *Expr) Entity() *Entity {
 	return nil
 }
 
+func (ex *Expr) Fields() Fields {
+	if ex != nil {
+		return ex.fields
+	}
+	return nil
+}
 func (ex *Expr) Field() *Field {
 	if ex != nil {
 		return ex.field
 	}
 	return nil
+}
+
+func (ex *Expr) IsInit() bool {
+	if ex != nil {
+		return ex.isInit
+	}
+	return false
 }
 
 func (ex *Expr) CheckAction(action ExprAction) bool {

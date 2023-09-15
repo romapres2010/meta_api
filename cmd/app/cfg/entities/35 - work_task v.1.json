@@ -1507,7 +1507,19 @@
                 "json": "task_number",
                 "xml": "task_number",
                 "xls": "Номер задания"
-            }
+            },
+            "expressions": [
+                {
+                    "status": "ENABLED",
+                    "name": "Get next 'TaskNumber' from sequence 'work_task_number'",
+                    "type": "DB Calculate",
+                    "action": "PRE_PUT",
+                    "code": "nextval('work_task_number')",
+                    "fields": [
+                        "TaskNumber"
+                    ]
+                }
+            ]
         }
     ]
 }

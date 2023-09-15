@@ -53,7 +53,8 @@ type Entity struct {
 	associationMap FieldsMap // Поля, которые имеют отношения 1:M
 	compositionMap FieldsMap // Поля, которые имеют отношения 1:M
 
-	fieldsExpr Exprs // Формулы вычисления полей
+	fieldsExprs         Exprs         // Формулы вычисления полей
+	fieldsExprsByAction ExprsByAction // Формулы вычисления полей по Action
 
 	validationRules map[string]string // Правила проверки
 
@@ -133,7 +134,8 @@ func (entity *Entity) clearInternal() {
 		entity.keyFieldsMap = nil
 		entity.associationMap = nil
 		entity.compositionMap = nil
-		entity.fieldsExpr = nil
+		entity.fieldsExprs = nil
+		entity.fieldsExprsByAction = nil
 		entity.validationRules = nil
 		entity.inheritFrom = nil
 		entity.inheritTo = nil
@@ -225,9 +227,15 @@ func (entity *Entity) GetComposition(name string) *Reference {
 	return nil
 }
 
-func (entity *Entity) FieldsExpr() Exprs {
+func (entity *Entity) FieldsExprsByAction(action ExprAction) *Exprs {
+	if entity != nil && entity.fieldsExprsByAction != nil {
+		return entity.fieldsExprsByAction[action]
+	}
+	return nil
+}
+func (entity *Entity) FieldsExprs() Exprs {
 	if entity != nil {
-		return entity.fieldsExpr
+		return entity.fieldsExprs
 	}
 	return nil
 }

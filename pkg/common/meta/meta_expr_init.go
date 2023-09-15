@@ -120,7 +120,12 @@ func (ex *Expr) init(entity *Entity, field *Field) (err error) {
 			baseFieldName = field.Name // Выражение может быть привязано к сущности в целом
 		}
 
-		if ex.Type != EXPR_CALCULATE && ex.Type != EXPR_VALIDATE && ex.Type != EXPR_FILTER && ex.Type != EXPR_COPY && ex.Type != EXPR_CONVERT {
+		if ex.Type != EXPR_CALCULATE &&
+			ex.Type != EXPR_DB_CALCULATE &&
+			ex.Type != EXPR_VALIDATE &&
+			ex.Type != EXPR_FILTER &&
+			ex.Type != EXPR_COPY &&
+			ex.Type != EXPR_CONVERT {
 			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - incorrect 'type' '%s'", ex.entity.Name, baseFieldName, ex.Name, ex.Type))
 		}
 
@@ -146,7 +151,7 @@ func (ex *Expr) init(entity *Entity, field *Field) (err error) {
 			ex.Name = ex.Code // В качестве имени используем собственно выражение
 		}
 
-		if ex.Code != "-" { // Не требуется настраивать компилятор
+		if ex.Code != "-" && ex.Type != EXPR_DB_CALCULATE { // Не требуется настраивать компилятор
 
 			// TODO - вынести все глобальные опции отдельно
 			TimeNow := expr.Function(

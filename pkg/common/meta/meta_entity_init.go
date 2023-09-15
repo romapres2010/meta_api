@@ -282,7 +282,20 @@ func (entity *Entity) initFieldsExpr() error {
 		if err := field.initExpr(); err != nil {
 			return err
 		}
-		entity.fieldsExpr = append(entity.fieldsExpr, field.Exprs...)
+		entity.fieldsExprs = append(entity.fieldsExprs, field.Exprs...)
+	}
+
+	if len(entity.fieldsExprs) > 0 {
+		entity.fieldsExprsByAction = make(ExprsByAction)
+
+		for _, expr := range entity.fieldsExprs {
+			fieldsExprs, ok := entity.fieldsExprsByAction[expr.Action]
+			if !ok {
+				fieldsExprs = &Exprs{}
+				entity.fieldsExprsByAction[expr.Action] = fieldsExprs
+			}
+			*fieldsExprs = append(*fieldsExprs, expr)
+		}
 	}
 
 	return nil

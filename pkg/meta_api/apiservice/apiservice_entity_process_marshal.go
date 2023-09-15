@@ -78,7 +78,7 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 			// Вычисляемые поля
 			if calculate {
 				if !row.Options.Global.SkipCalculation {
-					if err = s.processFieldsExpressions(requestID, nil, row, _meta.EXPR_ACTION_POST_MARSHAL); err != nil {
+					if err = s.processFieldsExprs(requestID, nil, row, _meta.EXPR_ACTION_POST_MARSHAL); err != nil {
 						errors.Append(requestID, err)
 					}
 				}
@@ -104,7 +104,7 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 			// Вычисляемые поля
 			if calculate {
 				if !row.Options.Global.SkipCalculation {
-					if err = s.processFieldsExpressions(requestID, nil, row, _meta.EXPR_ACTION_POST_MARSHAL); err != nil {
+					if err = s.processFieldsExprs(requestID, nil, row, _meta.EXPR_ACTION_POST_MARSHAL); err != nil {
 						errors.Append(requestID, err)
 					}
 				}
@@ -238,7 +238,7 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 			// Вычисляемые поля после рекурсивной обработкой, чтобы они попали в родительские объекты
 			if calculate {
 				if !associationRow.Options.Global.SkipCalculation {
-					if err = s.processFieldsExpressions(requestID, nil, associationRow, _meta.EXPR_ACTION_PRE_MARSHAL); err != nil {
+					if err = s.processFieldsExprs(requestID, nil, associationRow, _meta.EXPR_ACTION_PRE_MARSHAL); err != nil {
 						errors.Append(requestID, err)
 					}
 				}
@@ -353,7 +353,7 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowI
 				if calculate {
 					if compositionRow != nil {
 						if !compositionRow.Options.Global.SkipCalculation {
-							if err = s.processFieldsExpressions(requestID, nil, compositionRow, _meta.EXPR_ACTION_PRE_MARSHAL); err != nil {
+							if err = s.processFieldsExprs(requestID, nil, compositionRow, _meta.EXPR_ACTION_PRE_MARSHAL); err != nil {
 								rowErrors.Append(requestID, err)
 							}
 						}

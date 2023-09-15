@@ -129,7 +129,7 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, object *_me
 			// Вычисляемые поля
 			if calculate {
 				if !rowOut.Options.Global.SkipCalculation {
-					if err = s.processFieldsExpressions(requestID, nil, rowOut, action); err != nil {
+					if err = s.processFieldsExprs(requestID, nil, rowOut, action); err != nil {
 						errors.Append(requestID, err)
 					}
 				}
