@@ -1514,7 +1514,7 @@
                     "name": "Get next 'TaskNumber' from sequence 'work_task_number'",
                     "type": "DB Calculate",
                     "action": "PRE_MARSHAL",
-                    "code": "Select nextval('work_task_number')",
+                    "code": "Select case when $1::int is null then nextval('work_task_number') else $1::int end",
                     "fields": [
                         "TaskNumber"
                     ]

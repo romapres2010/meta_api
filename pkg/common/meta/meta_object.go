@@ -223,6 +223,13 @@ func (o *Object) SetFieldRV(field *Field, val reflect.Value) (err error) {
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
 }
 
+func (o *Object) ZeroFieldRV(field *Field) (err error) {
+	if o != nil && o.Entity != nil {
+		return o.Entity.ZeroFieldRV(field, o)
+	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
+}
+
 func (o *Object) KeyFieldsValue(key *Key) (values []interface{}, err error) {
 	if o != nil && o.Entity != nil {
 		return o.Entity.KeyFieldsValue(key, o)

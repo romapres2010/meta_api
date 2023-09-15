@@ -18,23 +18,6 @@ func (s *Storage) Execute(ctx context.Context, requestID uint64, txId uint64, sq
 		tic := time.Now()
 		var tx *_sql.Tx
 
-		//// Обрабатываем только структуры
-		//if rowOut.IsSlice {
-		//	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowOut.IsSlice {}", []interface{}{s, rowOut}).PrintfError()
-		//}
-
-		//// Сформировать SQL
-		//// TODO - добавить кеширование SQL по списку полей запроса и ответа
-		//if sqlFull, err = s.constructSqlInsertReturning(requestID, rowOut.Entity, rowOut.Fields, rowOut.Fields); err != nil {
-		//	return err
-		//}
-		//
-		//// Сформировать список аргументов вызова
-		//// TODO - переделать на rowOut
-		//if sqlArgs, err = s.constructSqlInsertArgs(requestID, rowOut.Entity, rowOut.Fields, rowOut.RV); err != nil {
-		//	return err
-		//}
-
 		{ // Обработка в БД
 			// При необходимости разобрать SQL
 			if err = s.db.PreparexAddSql(sqlQuery, true); err != nil {
@@ -73,4 +56,53 @@ func (s *Storage) Execute(ctx context.Context, requestID uint64, txId uint64, sq
 		return nil
 	}
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.db != nil {}", []interface{}{s}).PrintfError()
+}
+
+// ExecuteGet выполнить код в БД и вернуть результат
+func (s *Storage) ExecuteGet(ctx context.Context, requestID uint64, txId uint64, out *interface{}, sqlQuery string, sqlArgs ...interface{}) (exists bool, err error) {
+	if s != nil && s.db != nil {
+
+		_log.Debug("START: requestID", requestID)
+
+		tic := time.Now()
+		var tx *_sql.Tx
+
+		{ // Обработка в БД
+			// При необходимости разобрать SQL
+			if err = s.db.PreparexAddSql(sqlQuery, true); err != nil {
+				return false, err
+			}
+
+			if txId == 0 {
+				// работаем в контексте локальной транзакции - не помещаем ее в cache
+				if tx, err = s.db.BeginTxx(ctx, requestID, nil); err != nil {
+					return false, err
+				}
+			} else {
+				// Транзакция должна существовать в cache
+				if tx, err = s.GetTxFromCache(txId); err != nil {
+					return false, err
+				}
+			}
+
+			// Создать строку и считать назад данные
+			if exists, err = s.db.Get(requestID, tx, sqlQuery, out, sqlArgs...); err != nil {
+				if txId == 0 { // работаем в контексте локальной транзакции
+					_ = s.db.Rollback(requestID, tx)
+				}
+				return false, err
+			}
+
+			if txId == 0 { // работаем в контексте локальной транзакции
+				if err = s.db.Commit(requestID, tx); err != nil {
+					return false, err
+				}
+			}
+		} // Обработка в БД
+
+		_log.Debug("SUCCESS: requestID, duration", requestID, time.Now().Sub(tic))
+
+		return exists, nil
+	}
+	return false, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.db != nil {}", []interface{}{s}).PrintfError()
 }

@@ -250,6 +250,39 @@ func (entity *Entity) SetFieldRV(field *Field, row *Object, inRV reflect.Value) 
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if entity != nil && field != nil && row != nil && entity == row.Entity {}", []interface{}{entity, row}).PrintfError()
 }
 
+// ZeroFieldRV - обнулить в указанной структуре поле по его индексу
+func (entity *Entity) ZeroFieldRV(field *Field, row *Object) (err error) {
+	if entity != nil && field != nil && row != nil && entity == row.Entity {
+
+		// Функция восстановления после паники в reflect
+		defer func() {
+			if r := recover(); r != nil {
+				err = _recover.GetRecoverError(r, _err.ERR_UNDEFINED_ID, "SetFieldRV", entity.Name)
+			}
+		}()
+
+		if !row.RV.IsValid() {
+			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s', field '%s' - 'row' is not valid", entity.Name, field.Name)).PrintfError()
+		}
+
+		// Функция восстановления после паники в reflect
+		defer func() {
+			if r := recover(); r != nil {
+				err = _recover.GetRecoverError(r, _err.ERR_UNDEFINED_ID, "SetFieldRV", entity.Name)
+			}
+		}()
+
+		if fieldRV, err := entity.FieldRV(field, row); err != nil {
+			return _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - ERROR get field '%s' by index", entity.Name, field.Name)).PrintfError()
+		} else {
+			fieldRV.Set(reflect.Zero(fieldRV.Type())) // Очищаем associationFieldRV
+		}
+
+		return nil
+	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if entity != nil && field != nil && row != nil && entity == row.Entity {}", []interface{}{entity, row}).PrintfError()
+}
+
 func (entity *Entity) SetXmlNameValue(row *Object, xmlName *xml.Name) (err error) {
 	if entity != nil && row != nil && entity == row.Entity {
 

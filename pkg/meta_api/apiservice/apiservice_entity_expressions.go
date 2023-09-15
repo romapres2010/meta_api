@@ -113,10 +113,6 @@ func (s *Service) CalculateFieldDb(ctx context.Context, externalId uint64, row *
 			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "row.Value must be pointer to struct", []interface{}{row.RV.Kind().String(), reflect.Indirect(row.RV).Kind().String()}).PrintfError()
 		}
 
-		if ex.Field() == nil {
-			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' Expression '%s' Code=['%s'] - empty field pointer", ex.Entity().Name, ex.Name, ex.Code)).PrintfError()
-		}
-
 		if ex.Type != _meta.EXPR_DB_CALCULATE {
 			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression '%s' Code=['%s'] - incorrect 'type' '%s'. Must be '%s'", ex.Entity().Name, ex.Field().Name, ex.Name, ex.Code, ex.Type, _meta.EXPR_DB_CALCULATE))
 		}
@@ -140,25 +136,31 @@ func (s *Service) CalculateFieldDb(ctx context.Context, externalId uint64, row *
 
 		txId := fromContextTxId(ctx)
 
-		// создать строку и получить назад указанные поля из БД
-		//if err = storage.Execute(ctx, externalId, txId, ex.Code, row, env...); err != nil {
-		if err = storage.Execute(ctx, externalId, txId, ex.Code); err != nil {
-			//if err = storage.Get(ctx, externalId, txId, ex.Code, row); err != nil {
-			return nil, err
-		}
+		if ex.Field() != nil {
 
-		//// TODO пустое вычисление может быть нормальной ситуацией
-		//if output == nil {
-		//	return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression '%s' Code=['%s'] - empty calculation result, fields ['%s'], values ['%s']", ex.Entity().Name, ex.Field().Name, ex.Name, ex.Code, strings.Join(ex.FieldsName, "','"), _meta.ArgsToStrings("','", env)))
-		//}
-
-		if output != nil {
-			// Установим поле по результатам расчета
-			if err = row.SetFieldRV(ex.Field(), reflect.ValueOf(output)); err != nil {
+			// Выполнить выражение
+			fieldRV, err := row.FieldRV(ex.Field())
+			if err != nil {
 				return nil, err
 			}
-		} else {
-			//associationFieldRV.Set(reflect.Zero(reflect.TypeOf(output))) // Очищаем associationFieldRV
+			output1 := fieldRV.Interface()
+
+			exists, err := storage.ExecuteGet(ctx, externalId, txId, &output1, ex.Code, env...)
+			//exists, err := storage.ExecuteGet(ctx, externalId, txId, &fieldRV.Interface(), ex.Code, env...)
+			if err != nil {
+				return nil, _err.WithCauseTyped(_err.ERR_ERROR, externalId, err, fmt.Sprintf("Entity '%s' field '%s' Expression '%s' Code=['%s'] - error", ex.Entity().Name, ex.Field().Name, ex.Name, ex.Code))
+			}
+
+			if exists && output1 != nil {
+				// Установим поле по результатам расчета
+				if err = row.SetFieldRV(ex.Field(), reflect.ValueOf(output1)); err != nil {
+					return nil, err
+				}
+			} else {
+				if err = row.ZeroFieldRV(ex.Field()); err != nil {
+					return nil, err
+				}
+			}
 		}
 
 		return output, nil
