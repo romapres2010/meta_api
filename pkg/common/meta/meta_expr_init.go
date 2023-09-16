@@ -74,17 +74,18 @@ func ptrUUID(uuidValFrom *uuid.UUID) *uuid.UUID {
 	}
 }
 
-func NewExpr(entity *Entity, field *Field, Status string, Name string, Type ExprType, Action ExprAction, Code string, FieldsName []string, doInit bool) (ex *Expr, err error) {
+func NewExpr(entity *Entity, field *Field, status string, name string, type_ ExprType, action ExprAction, code string, fieldsArsName []string, fieldsDestName []string, doInit bool) (ex *Expr, err error) {
 	if entity != nil {
 
 		// Создадим и инициируем новое Expression
 		ex = &Expr{
-			Status:     Status,
-			Name:       Name,
-			Type:       Type,
-			Action:     Action,
-			Code:       Code,
-			FieldsName: FieldsName,
+			Status:         status,
+			Name:           name,
+			Type:           type_,
+			Action:         action,
+			Code:           code,
+			FieldsArgsName: fieldsArsName,
+			FieldsDestName: fieldsDestName,
 		}
 
 		if doInit {
@@ -97,7 +98,7 @@ func NewExpr(entity *Entity, field *Field, Status string, Name string, Type Expr
 		}
 
 	}
-	return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Expression '%s' - empty Entity or field", Name))
+	return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Expression '%s' - empty Entity or field", name))
 }
 
 func (ex *Expr) init(entity *Entity, field *Field) (err error) {
@@ -341,30 +342,57 @@ func (ex *Expr) init(entity *Entity, field *Field) (err error) {
 			}
 		}
 
-		if len(ex.FieldsName) > 0 {
-			ex.fieldsMap = make(FieldsMap, len(ex.FieldsName))
-			ex.fields = make(Fields, 0, len(ex.FieldsName))
+		if len(ex.FieldsArgsName) > 0 {
+			ex.argsFieldsMap = make(FieldsMap, len(ex.FieldsArgsName))
+			ex.argsFields = make(Fields, 0, len(ex.FieldsArgsName))
 
-			for _, fieldName := range ex.FieldsName {
+			for _, fieldName := range ex.FieldsArgsName {
 				if exField := ex.entity.fieldByNameUnsafe(fieldName); exField != nil {
 
 					//if exField.Status != STATUS_ENABLED {
 					//	return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - field '%s' must be enabled", ex.entity.Name, baseFieldName, ex.Name, fieldName))
 					//}
 
-					if _, ok := ex.fieldsMap[exField.Name]; ok {
+					if _, ok := ex.argsFieldsMap[exField.Name]; ok {
 						return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s']  - duplicate field '%s'", ex.entity.Name, baseFieldName, ex.Name, fieldName))
 					} else {
-						ex.fieldsMap[exField.Name] = exField
+						ex.argsFieldsMap[exField.Name] = exField
 					}
 
-					ex.fields = append(ex.fields, exField)
-					ex.fieldsString = ex.fieldsString + ", " + fieldName + "(" + exField.InternalType + ")"
+					ex.argsFields = append(ex.argsFields, exField)
+					ex.argsFieldsString = ex.argsFieldsString + ", " + fieldName + "(" + exField.InternalType + ")"
 
 				} else {
 					return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - field '%s' not found", ex.entity.Name, baseFieldName, ex.Name, fieldName))
 				}
-				ex.fieldsString = strings.TrimLeft(ex.fieldsString, ", ")
+				ex.argsFieldsString = strings.TrimLeft(ex.argsFieldsString, ", ")
+			}
+		}
+
+		if len(ex.FieldsDestName) > 0 {
+			ex.destFieldsMap = make(FieldsMap, len(ex.FieldsDestName))
+			ex.destFields = make(Fields, 0, len(ex.FieldsDestName))
+
+			for _, fieldName := range ex.FieldsDestName {
+				if exField := ex.entity.fieldByNameUnsafe(fieldName); exField != nil {
+
+					//if exField.Status != STATUS_ENABLED {
+					//	return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - field '%s' must be enabled", ex.entity.Name, baseFieldName, ex.Name, fieldName))
+					//}
+
+					if _, ok := ex.destFieldsMap[exField.Name]; ok {
+						return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s']  - duplicate destination field '%s'", ex.entity.Name, baseFieldName, ex.Name, fieldName))
+					} else {
+						ex.destFieldsMap[exField.Name] = exField
+					}
+
+					ex.destFields = append(ex.destFields, exField)
+					ex.destFieldsString = ex.destFieldsString + ", " + fieldName + "(" + exField.InternalType + ")"
+
+				} else {
+					return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' Expression ['%s'] - destination field '%s' not found", ex.entity.Name, baseFieldName, ex.Name, fieldName))
+				}
+				ex.destFieldsString = strings.TrimLeft(ex.destFieldsString, ", ")
 			}
 		}
 

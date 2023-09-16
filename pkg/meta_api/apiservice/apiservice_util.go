@@ -5,7 +5,7 @@ package apiservice
 //    QueryOptions     _meta.QueryOptions // опции переданные через запрос
 //    Entity           *_meta.Entity      // Обрабатываемая сущность
 //    FromEntity       *_meta.Entity      // Сущность из которой конвертировать
-//    Fields           _meta.FieldsMap    // Ограничение на обрабатываемые поля
+//    ArgsFields           _meta.FieldsMap    // Ограничение на обрабатываемые поля
 //    FromEntityName   string             // Имя входной сущности
 //    UseCache         bool               // принудительно считать из внешнего источника
 //    EmbedError       bool               // встраивать отдельные типы некритичных ошибок в текст ответа
@@ -34,7 +34,7 @@ package apiservice
 //        popt.Validate = qopt.Validate
 //        popt.OutTrace = qopt.OutTrace
 //        popt.MultiRow = qopt.MultiRow
-//        popt.Fields = qopt.Fields
+//        popt.ArgsFields = qopt.ArgsFields
 //        popt.StaticFiltering = qopt.StaticFiltering
 //
 //        { // Обработаем дополнительные условия фильтрации текущей сущности
@@ -142,7 +142,7 @@ package apiservice
 //            }
 //
 //            // Если нет квалификатора [fields], то все поля без ограничений
-//            if qopt.Fields, err = s.constructFieldsMap(requestID, qopt.Entity, outFields, qopt.NameFormat, qopt.IgnoreExtraField, false); err != nil {
+//            if qopt.ArgsFields, err = s.constructFieldsMap(requestID, qopt.Entity, outFields, qopt.NameFormat, qopt.IgnoreExtraField, false); err != nil {
 //                return nil, nil, err
 //            }
 //
@@ -361,7 +361,7 @@ package apiservice
 //                if referenceField.Reference().ToKey() != nil {
 //                    // Если поля не фильтруются, то выводить все и добавлять поля ключа не нужно
 //                    if len(outFields) > 0 {
-//                        for _, field := range referenceField.Reference().ToKey().Fields() {
+//                        for _, field := range referenceField.Reference().ToKey().ArgsFields() {
 //                            outFields = append(outFields, field.Name)
 //                        }
 //                    }
@@ -372,7 +372,7 @@ package apiservice
 //                if len(outFields) > 0 {
 //                    queryOptionsOut[s.cfg.QueryOption.FieldsFull] = strings.Join(outFields, ",")
 //                    // Подготовим map с полями, которые нужны
-//                    qopt.Fields, err = s.constructFieldsMap(requestID, qopt.Entity, outFields, qopt.NameFormat, qopt.IgnoreExtraField, false)
+//                    qopt.ArgsFields, err = s.constructFieldsMap(requestID, qopt.Entity, outFields, qopt.NameFormat, qopt.IgnoreExtraField, false)
 //                    if err != nil {
 //                        return nil, nil, err
 //                    }

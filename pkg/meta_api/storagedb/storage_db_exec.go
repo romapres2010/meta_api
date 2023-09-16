@@ -10,7 +10,7 @@ import (
 )
 
 // Execute выполнить код в БД
-func (s *Storage) Execute(ctx context.Context, requestID uint64, txId uint64, sqlQuery string, sqlArgs ...interface{}) (err error) {
+func (s *Storage) Execute(ctx context.Context, requestID uint64, txId uint64, sqlQuery string, args ...interface{}) (err error) {
 	if s != nil && s.db != nil {
 
 		_log.Debug("START: requestID", requestID)
@@ -37,7 +37,7 @@ func (s *Storage) Execute(ctx context.Context, requestID uint64, txId uint64, sq
 			}
 
 			// Создать строку и считать назад данные
-			if _, err := s.db.Exec(requestID, tx, sqlQuery, sqlArgs...); err != nil {
+			if _, err := s.db.Exec(requestID, tx, sqlQuery, args...); err != nil {
 				if txId == 0 { // работаем в контексте локальной транзакции
 					_ = s.db.Rollback(requestID, tx)
 				}
@@ -58,8 +58,8 @@ func (s *Storage) Execute(ctx context.Context, requestID uint64, txId uint64, sq
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.db != nil {}", []interface{}{s}).PrintfError()
 }
 
-// ExecuteGet выполнить код в БД и вернуть результат
-func (s *Storage) ExecuteGet(ctx context.Context, requestID uint64, txId uint64, out *interface{}, sqlQuery string, sqlArgs ...interface{}) (exists bool, err error) {
+// ExecuteScan выполнить код в БД и вернуть результат
+func (s *Storage) ExecuteScan(ctx context.Context, requestID uint64, txId uint64, dest []interface{}, sqlQuery string, args ...interface{}) (exists bool, err error) {
 	if s != nil && s.db != nil {
 
 		_log.Debug("START: requestID", requestID)
@@ -85,8 +85,9 @@ func (s *Storage) ExecuteGet(ctx context.Context, requestID uint64, txId uint64,
 				}
 			}
 
-			// Создать строку и считать назад данные
-			if exists, err = s.db.Get(requestID, tx, sqlQuery, out, sqlArgs...); err != nil {
+			// Выполнитьт и считать назад данные
+			if exists, err = s.db.QueryRowScan(requestID, tx, sqlQuery, dest, args...); err != nil {
+				//if exists, err = s.db.QueryRowxStructScan(requestID, tx, sqlQuery, dest[0], args...); err != nil {
 				if txId == 0 { // работаем в контексте локальной транзакции
 					_ = s.db.Rollback(requestID, tx)
 				}

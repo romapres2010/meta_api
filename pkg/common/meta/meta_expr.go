@@ -73,28 +73,32 @@ func (exs *Exprs) copyFrom(exsFrom Exprs, overwrite bool) {
 
 // Expr - вычисляемое выражение
 type Expr struct {
-	Status     string     `yaml:"status" json:"status" xml:"status"`                               // Статус поля ENABLED, DEPRECATED, ...
-	Name       string     `yaml:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`       // Имя выражения
-	Type       ExprType   `yaml:"type,omitempty" json:"type,omitempty" xml:"type,omitempty"`       // Тип выражения
-	Action     ExprAction `yaml:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"` // В каких условиях срабатывает выражение
-	Code       string     `yaml:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`       // Текст выражения
-	FieldsName []string   `yaml:"fields,omitempty" json:"fields,omitempty" xml:"fields,omitempty"` // Поля сущности, участвующие в выражении
+	Status         string     `yaml:"status" json:"status" xml:"status"`                                              // Статус поля ENABLED, DEPRECATED, ...
+	Name           string     `yaml:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`                      // Имя выражения
+	Type           ExprType   `yaml:"type,omitempty" json:"type,omitempty" xml:"type,omitempty"`                      // Тип выражения
+	Action         ExprAction `yaml:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`                // В каких условиях срабатывает выражение
+	Code           string     `yaml:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`                      // Текст выражения
+	FieldsArgsName []string   `yaml:"fields,omitempty" json:"fields,omitempty" xml:"fields,omitempty"`                // Поля сущности, участвующие в выражении
+	FieldsDestName []string   `yaml:"fields_dest,omitempty" json:"fields_dest,omitempty" xml:"fields_dest,omitempty"` // Поля сущности, которым присвоить результат
 
-	entity       *Entity     // Сущность поля к которой относится выражение
-	field        *Field      // Поле к которой относится выражение
-	fields       Fields      // Поля выражения, после разбора
-	fieldsMap    FieldsMap   // Поля выражения, после разбора для быстрого поиска
-	fieldsString string      // Форматированный список полей выражения для вывода в логи и ошибки
-	isInit       bool        // признак, что инициация успешная
-	program      *vm.Program // Скомпилированное выражение
+	entity           *Entity     // Сущность, к которой относится выражение
+	field            *Field      // Поле, к которой относится выражение
+	argsFields       Fields      // Поля, участвующие в выражении, после разбора
+	argsFieldsMap    FieldsMap   // Поля, участвующие в выражении, после разбора для быстрого поиска
+	argsFieldsString string      // Форматированный список полей выражения для вывода в логи и ошибки
+	destFields       Fields      // Поля, которым присвоить результат, после разбора
+	destFieldsMap    FieldsMap   // Поля, которым присвоить результат, после разбора для быстрого поиска
+	destFieldsString string      // Форматированный список полей выражения для вывода в логи и ошибки
+	isInit           bool        // признак, что инициация успешная
+	program          *vm.Program // Скомпилированное выражение
 }
 
 func (ex *Expr) clearInternal() {
 	if ex != nil {
 		ex.field = nil
-		ex.fields = nil
-		ex.fieldsMap = nil
-		ex.fieldsString = ""
+		ex.argsFields = nil
+		ex.argsFieldsMap = nil
+		ex.argsFieldsString = ""
 		ex.program = nil
 		ex.isInit = false
 	}
@@ -122,8 +126,11 @@ func (ex *Expr) copyFrom(from *Expr, overwrite bool) {
 			ex.Code = from.Code
 		}
 
-		if len(ex.FieldsName) == 0 || overwrite {
-			ex.FieldsName = from.FieldsName
+		if len(ex.FieldsArgsName) == 0 || overwrite {
+			ex.FieldsArgsName = from.FieldsArgsName
+		}
+		if len(ex.FieldsDestName) == 0 || overwrite {
+			ex.FieldsDestName = from.FieldsDestName
 		}
 
 		ex.clearInternal()
@@ -137,9 +144,9 @@ func (ex *Expr) Entity() *Entity {
 	return nil
 }
 
-func (ex *Expr) Fields() Fields {
+func (ex *Expr) ArgsFields() Fields {
 	if ex != nil {
-		return ex.fields
+		return ex.argsFields
 	}
 	return nil
 }

@@ -50,6 +50,7 @@ const ERR_DB_SELECT_ERROR = "DB_SELECT_ERROR"
 const ERR_DB_GET_ERROR = "DB_GET_ERROR"
 const ERR_DB_EXEC_ERROR = "DB_EXEC_ERROR"
 const ERR_DB_QUERYROWX_ERROR = "DB_QUERYROWX_ERROR"
+const ERR_DB_QUERYROW_ERROR = "DB_QUERYROW_ERROR"
 const ERR_DB_EXEC_ROW_COUNT_ERROR = "DB_EXEC_ROW_COUNT_ERROR"
 const ERR_DB_TOO_MANY_ROWS_ERROR = "DB_TOO_MANY_ROWS_ERROR"
 
@@ -132,7 +133,8 @@ var globalTypedErrorMessages = map[string]ErrorMessage{
 	ERR_DB_SELECT_ERROR:                      {ERR_DB_SELECT_ERROR, "Error Select SQL statement: ['sqlID=[%v]', 'sql=[%s]', 'args=[%s]']"},
 	ERR_DB_GET_ERROR:                         {ERR_DB_GET_ERROR, "Error Get SQL statement: ['sqlID=[%v]', 'sql=[%s]', 'args=[%s]']"},
 	ERR_DB_EXEC_ERROR:                        {ERR_DB_EXEC_ERROR, "Error NamedExec SQL statement: ['sqlID=[%v]', 'sql=[%s]', 'args=[%s]']"},
-	ERR_DB_QUERYROWX_ERROR:                   {ERR_DB_QUERYROWX_ERROR, "Error NamedExec SQL statement: ['sqlID=[%v]', 'sql=[%s]', 'args=[%s]']"},
+	ERR_DB_QUERYROWX_ERROR:                   {ERR_DB_QUERYROWX_ERROR, "Error QueryRow Struct Scan SQL statement: ['sqlID=[%v]', 'sql=[%s]', 'args=[%s]']"},
+	ERR_DB_QUERYROW_ERROR:                    {ERR_DB_QUERYROW_ERROR, "Error QueryRow Scan SQL statement: ['sqlID=[%v]', 'sql=[%s]', 'args=[%s]']"},
 	ERR_DB_EXEC_ROW_COUNT_ERROR:              {ERR_DB_EXEC_ROW_COUNT_ERROR, "Error count exec affected rows: ['sqlID=[%v]', 'sql=[%s]', 'args=[%s]']"},
 	ERR_DB_TOO_MANY_ROWS_ERROR:               {ERR_DB_TOO_MANY_ROWS_ERROR, "Too many rows found: ['args=[%s]']"},
 	ERR_PANIC_RECOVER_ERROR:                  {ERR_PANIC_RECOVER_ERROR, "Recover from panic: ['caller=[%s]', 'mes=[%s]', 'args=[%s]']"},
@@ -179,7 +181,7 @@ var globalTypedErrorMessages = map[string]ErrorMessage{
 	ERR_INCORRECT_TYPE_ERROR:                 {ERR_INCORRECT_TYPE_ERROR, "Function '%s' got incorrect type argument '%s': ['gotType=[%s]', 'expectedType=[%s]']"},
 	ERR_COMMON_ERROR:                         {ERR_COMMON_ERROR, "Common error: ['errors=[%s]']"},
 	ERR_ERROR:                                {ERR_ERROR, "%s"},
-	ERR_REFLECT_INCORRECT_TYPE:               {ERR_REFLECT_INCORRECT_TYPE, "Incorrect EntityMeta.Fields.Type: ['entity=[%s]', 'field=[%s]', 'type=[%s]']"},
+	ERR_REFLECT_INCORRECT_TYPE:               {ERR_REFLECT_INCORRECT_TYPE, "Incorrect EntityMeta.ArgsFields.Type: ['entity=[%s]', 'field=[%s]', 'type=[%s]']"},
 	ERR_CONTEXT_CLOSED_ERROR:                 {ERR_CONTEXT_CLOSED_ERROR, "Context was closed: ['message=[%s]', 'data=[%v]']"},
 	ERR_EXPR_COMMON_ERROR:                    {ERR_EXPR_COMMON_ERROR, "Run expression error: ['errors=[%s]']"},
 	ERR_VALIDATOR_COMMON_ERROR:               {ERR_VALIDATOR_COMMON_ERROR, "Validator error: ['errors=[%s]']"},

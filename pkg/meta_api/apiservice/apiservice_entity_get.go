@@ -185,7 +185,7 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, entity *_meta
 					errors.Append(requestID, err)
 				} else {
 					if exists && rowResult != nil {
-						//if options.Fields != nil {
+						//if options.ArgsFields != nil {
 						// TODO - копировать при извлечении нужно всегда, чтобы не менялись данные в globalCache
 
 						// Сформировать выходную структуру

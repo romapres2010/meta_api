@@ -19,11 +19,12 @@ type Entity struct {
 	InheritFromName string      `yaml:"inherit_from,omitempty" json:"inherit_from,omitempty" xml:"inherit_from,omitempty"` // Наследовать характеристики с другой сущности с возможностью переопределения
 	SkipCache       bool        `yaml:"skip_cache,omitempty" json:"skip_cache,omitempty" xml:"skip_cache,omitempty"`       // Принудительно отключить Cache, по умолчанию включено
 
-	Alias     Alias     `yaml:"alias,omitempty" json:"alias,omitempty" xml:"alias,omitempty"`                   // Дополнительные имена, коды и описание
-	DbStorage DbStorage `yaml:"db_storage,omitempty" json:"db_storage,omitempty" xml:"db_storage,omitempty"`    // Параметры хранения в БД
-	Tag       Tag       `yaml:"tag,omitempty" json:"tag,omitempty" xml:"tag,omitempty"`                         // Имена различных тегов для парсинга данных
-	Modify    Modify    `yaml:"modify,omitempty" json:"modify,omitempty" xml:"modify,omitempty"`                // Разрешенные операции с сущностью
-	Exprs     Exprs     `yaml:"expressions,omitempty" json:"expressions,omitempty" xml:"expressions,omitempty"` // Выражение для вычисления или проверки
+	Alias         Alias         `yaml:"alias,omitempty" json:"alias,omitempty" xml:"alias,omitempty"`                   // Дополнительные имена, коды и описание
+	DbStorage     DbStorage     `yaml:"db_storage,omitempty" json:"db_storage,omitempty" xml:"db_storage,omitempty"`    // Параметры хранения в БД
+	Tag           Tag           `yaml:"tag,omitempty" json:"tag,omitempty" xml:"tag,omitempty"`                         // Имена различных тегов для парсинга данных
+	Modify        Modify        `yaml:"modify,omitempty" json:"modify,omitempty" xml:"modify,omitempty"`                // Разрешенные операции с сущностью
+	Exprs         Exprs         `yaml:"expressions,omitempty" json:"expressions,omitempty" xml:"expressions,omitempty"` // Выражение для вычисления или проверки
+	exprsByAction ExprsByAction // Формулы вычисления сущности по Action
 
 	KeysDef Keys    `yaml:"keys,omitempty" json:"keys,omitempty" xml:"keys,omitempty"` // Ключи сущности из определения
 	keys    Keys    // Ключи сущности, созданные и доступные
@@ -266,10 +267,10 @@ func (entity *Entity) AddSystemFieldsToMap(fieldsMap *FieldsMap) {
 			(*fieldsMap)[entity.validField.Name] = entity.validField
 		}
 		//if entity.cacheInvalidField != nil {
-		//	(*fieldsMap)[entity.cacheInvalidField.Name] = entity.cacheInvalidField
+		//	(*argsFieldsMap)[entity.cacheInvalidField.Name] = entity.cacheInvalidField
 		//}
 		//if entity.mxField != nil {
-		//	(*fieldsMap)[entity.mxField.Name] = entity.mxField
+		//	(*argsFieldsMap)[entity.mxField.Name] = entity.mxField
 		//}
 	}
 }
@@ -539,7 +540,7 @@ func (entity *Entity) ReferenceByName(name string) *Reference {
 }
 
 //// AllKeyFieldsMap - ограниченный набор полей - только ключа
-//func (entity *Entity) AllKeyFieldsMap() fieldsMap {
+//func (entity *Entity) AllKeyFieldsMap() argsFieldsMap {
 //	if entity != nil {
 //		return entity.keyFieldsMap
 //	}
@@ -547,10 +548,10 @@ func (entity *Entity) ReferenceByName(name string) *Reference {
 //}
 
 //// PKFieldsMap - ограниченный набор полей - только PK
-//func (entity *Entity) PKFieldsMap() fieldsMap {
+//func (entity *Entity) PKFieldsMap() argsFieldsMap {
 //	if entity != nil {
 //		if entity.pkKey != nil {
-//			return entity.pkKey.fieldsMap
+//			return entity.pkKey.argsFieldsMap
 //		}
 //	}
 //	return nil

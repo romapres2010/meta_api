@@ -423,8 +423,8 @@ func (ref *Reference) copyFromReference(from *Reference) (err error) {
 		//ref.toReference = nil
 		////ref.field = nil TODO - не работает?
 		//ref.fields = nil
-		//ref.fieldsMap = nil
-		//ref.fieldsString = ""
+		//ref.argsFieldsMap = nil
+		//ref.argsFieldsString = ""
 		//ref.isInit = false
 
 		return nil
@@ -474,8 +474,8 @@ func (ref *Reference) inheritFromReference(from *Reference) (err error) {
 		//ref.toReference = nil
 		////ref.field = nil TODO - не работает?
 		//ref.fields = nil
-		//ref.fieldsMap = nil
-		//ref.fieldsString = ""
+		//ref.argsFieldsMap = nil
+		//ref.argsFieldsString = ""
 		//ref.isInit = false // требуется инициация
 
 		return nil

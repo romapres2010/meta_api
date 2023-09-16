@@ -62,7 +62,7 @@ func (s *Storage) Create(ctx context.Context, requestID uint64, txId uint64, row
 			}
 
 			// Создать строку и считать назад данные
-			if err = s.db.QueryRowxStructScan(requestID, tx, sqlFull, rowOut.Value, sqlArgs...); err != nil {
+			if _, err = s.db.QueryRowxStructScan(requestID, tx, sqlFull, rowOut.Value, sqlArgs...); err != nil {
 				if txId == 0 { // работаем в контексте локальной транзакции
 					_ = s.db.Rollback(requestID, tx)
 				}

@@ -268,7 +268,7 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, key s
 										filterCodeFull := "filter(" + opt.Entity.Name + ", {" + optVal + "})"
 
 										// Создадим и инициируем выражение фильтрации
-										opt.FilterPreExpr, err = _meta.NewExpr(opt.Entity, nil, _meta.STATUS_ENABLED, "Filter inside get Entity", _meta.EXPR_FILTER, _meta.EXPR_ACTION_INSIDE_GET, filterCodeFull, nil, true)
+										opt.FilterPreExpr, err = _meta.NewExpr(opt.Entity, nil, _meta.STATUS_ENABLED, "Filter inside get Entity", _meta.EXPR_FILTER, _meta.EXPR_ACTION_INSIDE_GET, filterCodeFull, nil, nil, true)
 										if err != nil {
 											return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - error prepare filter rule filterCodeFull='%s'", opt.Entity.Name, filterCodeFull)).PrintfError()
 										}
@@ -281,7 +281,7 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, key s
 											filterCodeFull := "filter(" + composition.Field().Name + ", {" + optVal + "})"
 
 											// Создадим и инициируем выражение фильтрации
-											expr, err := _meta.NewExpr(composition.Entity(), composition.Field(), _meta.STATUS_ENABLED, "Filter post get Composition '"+compositionName+"'", _meta.EXPR_FILTER, _meta.EXPR_ACTION_POST_GET, filterCodeFull, []string{composition.Field().Name}, true)
+											expr, err := _meta.NewExpr(composition.Entity(), composition.Field(), _meta.STATUS_ENABLED, "Filter post get Composition '"+compositionName+"'", _meta.EXPR_FILTER, _meta.EXPR_ACTION_POST_GET, filterCodeFull, []string{composition.Field().Name}, nil, true)
 											if err != nil {
 												return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - error prepare filter rule for Composition '%s', filterCode='%s'", opt.Entity.Name, compositionName, filterCodeFull)).PrintfError()
 											}
@@ -311,7 +311,7 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, key s
 									filterCodeFull := "filter(" + opt.Entity.Name + ", {" + optVal + "})"
 
 									// Создадим и инициируем выражение фильтрации
-									opt.FilterPostExpr, err = _meta.NewExpr(opt.Entity, nil, _meta.STATUS_ENABLED, "Filter post get Entity", _meta.EXPR_FILTER, _meta.EXPR_ACTION_POST_GET, filterCodeFull, nil, true)
+									opt.FilterPostExpr, err = _meta.NewExpr(opt.Entity, nil, _meta.STATUS_ENABLED, "Filter post get Entity", _meta.EXPR_FILTER, _meta.EXPR_ACTION_POST_GET, filterCodeFull, nil, nil, true)
 									if err != nil {
 										return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - error prepare filter rule filterCodeFull='%s'", opt.Entity.Name, filterCodeFull)).PrintfError()
 									}

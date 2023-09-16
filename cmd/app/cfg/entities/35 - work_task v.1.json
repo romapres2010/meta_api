@@ -23,10 +23,36 @@
         "update_restrict": true,
         "delete_restrict": true
     },
+    "expressions": [
+        {
+            "status": "ENABLED",
+            "name": "Get next 'TaskNumber' from sequence 'work_task_number'",
+            "type": "DB Calculate",
+            "action": "PRE_MARSHAL",
+            "code": "Select (case when $1::int is null then nextval('work_task_number') else $1::int end)",
+            "fields": [
+                "TaskNumber"
+            ],
+            "fields_dest": [
+                "TaskNumber"
+            ]
+        }
+    ],
     "keys": [
         {
             "status": "DISABLE",
             "name": "UK1"
+        },
+        {
+            "status": "ENABLED",
+            "name": "UK2",
+            "type": "UK",
+            "fields": [
+                "TaskNumber"
+            ],
+            "db_storage": {
+                "direct_sql_where": "deleted_date is null"
+            }
         }
     ],
     "references": [
@@ -1514,7 +1540,7 @@
                     "name": "Get next 'TaskNumber' from sequence 'work_task_number'",
                     "type": "DB Calculate",
                     "action": "PRE_MARSHAL",
-                    "code": "Select case when $1::int is null then nextval('work_task_number') else $1::int end",
+                    "code": "Select (case when $1::int is null then nextval('work_task_number') else $1::int end)",
                     "fields": [
                         "TaskNumber"
                     ]

@@ -493,16 +493,16 @@ func (db *DB) Exec(externalId uint64, tx *Tx, sqlT string, args ...interface{}) 
 }
 
 // QueryRowxStructScan - represent common task in process SQL Select statement with only one rows
-func (db *DB) QueryRowxStructScan(externalId uint64, tx *Tx, sqlT string, dest interface{}, args ...interface{}) (myerr error) {
+func (db *DB) QueryRowxStructScan(externalId uint64, tx *Tx, sqlT string, dest interface{}, args ...interface{}) (exists bool, myerr error) {
 	sqlID := GetNextSQLID()
 
 	if db == nil || db.DB == nil {
-		return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if db == nil || db.DB == nil {}").PrintfError()
+		return false, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if db == nil || db.DB == nil {}").PrintfError()
 	}
 
 	sqlStm, ok := db.sqlStms[sqlT]
 	if !ok {
-		return _err.NewTyped(_err.ERR_DB_SQL_STM_NOT_DEFINED_ERROR, externalId, sqlT).PrintfError()
+		return false, _err.NewTyped(_err.ERR_DB_SQL_STM_NOT_DEFINED_ERROR, externalId, sqlT).PrintfError()
 	}
 
 	// функция восстановления после паники
@@ -515,25 +515,79 @@ func (db *DB) QueryRowxStructScan(externalId uint64, tx *Tx, sqlT string, dest i
 	}()
 
 	if dest != nil && !reflect.ValueOf(dest).IsNil() {
-		_log.Debug("QueryRowxStructScan - name, reqID, sqlID, SQL, args", db.cfg.Name, externalId, sqlID, sqlStm.Text, args)
+		_log.Debug("QueryRowStructScan - name, reqID, sqlID, SQL, args", db.cfg.Name, externalId, sqlID, sqlStm.Text, args)
 
 		// Проверяем определен ли контекст транзакции
 		if tx == nil {
-			return _err.NewTyped(_err.ERR_DB_TX_NOT_DEFINED_ERROR, externalId).PrintfError()
+			return false, _err.NewTyped(_err.ERR_DB_TX_NOT_DEFINED_ERROR, externalId).PrintfError()
 		}
 
 		// Выполняем DML
 		tic := time.Now()
 		err := tx.QueryRowx(sqlStm.Text, args...).StructScan(dest)
-		_metrics.IncDBCountVec("StructScan", db.cfg.Name, sqlT)
-		_metrics.AddDBDurationVec("StructScan", db.cfg.Name, sqlT, time.Now().Sub(tic))
+		_metrics.IncDBCountVec("QueryRowStructScan", db.cfg.Name, sqlT)
+		_metrics.AddDBDurationVec("QueryRowStructScan", db.cfg.Name, sqlT, time.Now().Sub(tic))
 		_metrics.AddDBDuration(time.Now().Sub(tic))
 
 		if err != nil {
-			return _err.WithCauseTyped(_err.ERR_DB_QUERYROWX_ERROR, externalId, err, sqlID, sqlStm.Text, _meta.ArgsToString("','", args...)).PrintfInfo()
+			// NO_DATA_FOUND - ошибкой не считаем
+			if err == sql.ErrNoRows {
+				return false, nil
+			}
+			return false, _err.WithCauseTyped(_err.ERR_DB_QUERYROWX_ERROR, externalId, err, sqlID, sqlStm.Text, _meta.ArgsToString("','", args...)).PrintfInfo()
 		}
 
-		return nil
+		return true, nil
 	}
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "dest != nil && !reflect.ValueOf(dest).IsNil()").PrintfError()
+	return false, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "dest != nil && !reflect.ValueOf(dest).IsNil()").PrintfError()
+}
+
+// QueryRowScan - represent common task in process SQL Select statement with only one rows
+func (db *DB) QueryRowScan(externalId uint64, tx *Tx, sqlT string, dest []interface{}, args ...interface{}) (exists bool, myerr error) {
+	sqlID := GetNextSQLID()
+
+	if db == nil || db.DB == nil {
+		return false, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if db == nil || db.DB == nil {}").PrintfError()
+	}
+
+	sqlStm, ok := db.sqlStms[sqlT]
+	if !ok {
+		return false, _err.NewTyped(_err.ERR_DB_SQL_STM_NOT_DEFINED_ERROR, externalId, sqlT).PrintfError()
+	}
+
+	// функция восстановления после паники
+	defer func() {
+		r := recover()
+		if r != nil {
+			arg := fmt.Sprintf("sqlID=[%v], sql=[%s], args=[%s]", []interface{}{sqlID, sqlStm.Text, _meta.ArgsToString("','", args...)}...)
+			myerr = _recover.GetRecoverError(r, externalId, arg)
+		}
+	}()
+
+	if dest != nil && !reflect.ValueOf(dest).IsNil() {
+		_log.Debug("QueryRowScan - name, reqID, sqlID, SQL, args", db.cfg.Name, externalId, sqlID, sqlStm.Text, args)
+
+		// Проверяем определен ли контекст транзакции
+		if tx == nil {
+			return false, _err.NewTyped(_err.ERR_DB_TX_NOT_DEFINED_ERROR, externalId).PrintfError()
+		}
+
+		// Выполняем DML
+		tic := time.Now()
+		err := tx.QueryRow(sqlStm.Text, args...).Scan(dest...)
+		_metrics.IncDBCountVec("QueryRowScan", db.cfg.Name, sqlT)
+		_metrics.AddDBDurationVec("QueryRowScan", db.cfg.Name, sqlT, time.Now().Sub(tic))
+		_metrics.AddDBDuration(time.Now().Sub(tic))
+
+		if err != nil {
+			// NO_DATA_FOUND - ошибкой не считаем
+			if err == sql.ErrNoRows {
+				return false, nil
+			}
+			return false, _err.WithCauseTyped(_err.ERR_DB_QUERYROWX_ERROR, externalId, err, sqlID, sqlStm.Text, _meta.ArgsToString("','", args...)).PrintfInfo()
+		}
+
+		return true, nil
+	}
+	return false, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "dest != nil && !reflect.ValueOf(dest).IsNil()").PrintfError()
 }
