@@ -244,6 +244,20 @@ func (o *Object) KeyFieldsRV(key *Key) (values []reflect.Value, err error) {
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
 }
 
+func (o *Object) FieldsValue(fields Fields) (values []interface{}, err error) {
+	if o != nil && o.Entity != nil {
+		return o.Entity.FieldsValue(fields, o)
+	}
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
+}
+
+func (o *Object) FieldsRV(fields Fields) (values []reflect.Value, err error) {
+	if o != nil && o.Entity != nil {
+		return o.Entity.FieldsRV(fields, o)
+	}
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
+}
+
 func (o *Object) SetKeyFieldsRV(key *Key, values []reflect.Value) (err error) {
 	if o != nil && o.Entity != nil && key != nil {
 

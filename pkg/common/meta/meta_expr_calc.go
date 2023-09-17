@@ -42,12 +42,12 @@ func (ex *Expr) CalculateField(externalId uint64, row *Object, exprVm *vm.VM) (o
 		args := make(map[string]interface{}, len(ex.argsFields))
 
 		// Сформируем набор значений полей для вычисления
-		for _, exprField := range ex.argsFields {
-			if fieldValue, err := row.FieldValue(exprField); err != nil {
+		for _, argsField := range ex.argsFields {
+			if fieldValue, err := row.FieldValue(argsField); err != nil {
 				return nil, err
 			} else {
 				// В выражении может быть указано не имя поля, а его таг 'expr'
-				args[exprField.GetTag("expr", true)] = fieldValue
+				args[argsField.GetTag("expr", true)] = fieldValue
 			}
 		}
 

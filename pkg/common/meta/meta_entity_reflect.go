@@ -275,7 +275,7 @@ func (entity *Entity) ZeroFieldRV(field *Field, row *Object) (err error) {
 		if fieldRV, err := entity.FieldRV(field, row); err != nil {
 			return _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, err, fmt.Sprintf("Entity '%s' - ERROR get field '%s' by index", entity.Name, field.Name)).PrintfError()
 		} else {
-			fieldRV.Set(reflect.Zero(fieldRV.Type())) // Очищаем associationFieldRV
+			fieldRV.Set(reflect.Zero(fieldRV.Type())) // Очищаем поле
 		}
 
 		return nil

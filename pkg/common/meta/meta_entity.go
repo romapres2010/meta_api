@@ -234,6 +234,14 @@ func (entity *Entity) FieldsExprsByAction(action ExprAction) *Exprs {
 	}
 	return nil
 }
+
+func (entity *Entity) ExprsByAction(action ExprAction) *Exprs {
+	if entity != nil && entity.exprsByAction != nil {
+		return entity.exprsByAction[action]
+	}
+	return nil
+}
+
 func (entity *Entity) FieldsExprs() Exprs {
 	if entity != nil {
 		return entity.fieldsExprs

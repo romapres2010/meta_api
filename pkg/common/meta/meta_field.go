@@ -222,7 +222,7 @@ func (field *Field) inheritFromField(from *Field) (err error) {
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if field != nil && field.entity != nil && from != nil {}", []interface{}{field, from}).PrintfError()
 }
 
-func (field *Field) initExpr() (err error) {
+func (field *Field) initExprs() (err error) {
 	if field.entity != nil {
 
 		for _, expr := range field.Exprs {

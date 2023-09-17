@@ -150,6 +150,14 @@ func (ex *Expr) ArgsFields() Fields {
 	}
 	return nil
 }
+
+func (ex *Expr) DestFields() Fields {
+	if ex != nil {
+		return ex.destFields
+	}
+	return nil
+}
+
 func (ex *Expr) Field() *Field {
 	if ex != nil {
 		return ex.field

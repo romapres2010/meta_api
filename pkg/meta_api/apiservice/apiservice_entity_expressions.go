@@ -38,46 +38,48 @@ func (s *Service) processFieldsExprs(ctx context.Context, requestID uint64, rowI
 			exprVm := &vm.VM{} // https://expr.medv.io/docs/Tips
 
 			// по всем выражениям, зарегистрированных на полях
-			for _, expr := range *exprs {
-				if expr.Field() != nil {
+			for _, ex := range *exprs {
+				if ex.Field() != nil {
 
-					if expr.Status != _meta.STATUS_ENABLED {
+					if ex.Status != _meta.STATUS_ENABLED {
 						continue
 					}
 
 					// Лишние поля не считаем
 					if restrict {
-						if _, ok := row.Fields[expr.Field().Name]; !ok {
+						if _, ok := row.Fields[ex.Field().Name]; !ok {
 							continue
 						}
 					}
 
 					// Только выражения, которые применимы к типу запроса
-					if !expr.CheckAction(action) {
+					if !ex.CheckAction(action) {
 						continue
 					}
 
-					if expr.Type == _meta.EXPR_CALCULATE {
+					if ex.Type == _meta.EXPR_CALCULATE {
 						// Вычислим поля
-						if output, err := expr.CalculateField(requestID, row, exprVm); err != nil {
+						if output, err := ex.CalculateField(requestID, row, exprVm); err != nil {
 							errors.Append(requestID, err)
 						} else {
-							_log.Debug("Success calculate: entityName, exprName, action, output", row.Entity.Name, expr.Name, action, output)
+							_log.Debug("Success calculate: entityName, exprName, action, output", row.Entity.Name, ex.Name, action, output)
 						}
-					} else if expr.Type == _meta.EXPR_DB_CALCULATE {
-						if output, err := s.calculateFieldDb(ctx, requestID, row, expr); err != nil {
+					} else if ex.Type == _meta.EXPR_DB_CALCULATE {
+						if err := s.calculateFieldDb(ctx, requestID, row, ex); err != nil {
 							errors.Append(requestID, err)
 						} else {
-							_log.Debug("Success copy: entityName, exprName, action, output", row.Entity.Name, expr.Name, action, output)
+							_log.Debug("Success DB calculate: entityName, exprName, action, output", row.Entity.Name, ex.Name, action)
 						}
-					} else if expr.Type == _meta.EXPR_COPY && rowIn != nil {
+					} else if ex.Type == _meta.EXPR_COPY && rowIn != nil {
 						// Скопируем поля из входной структуры, если ее нет - то не считать ошибкой
-						if output, err := expr.CopyField(requestID, rowIn, row, exprVm); err != nil {
+						if output, err := ex.CopyField(requestID, rowIn, row, exprVm); err != nil {
 							errors.Append(requestID, err)
 						} else {
-							_log.Debug("Success copy: entityName, exprName, action, output", row.Entity.Name, expr.Name, action, output)
+							_log.Debug("Success copy: entityName, exprName, action, output", row.Entity.Name, ex.Name, action, output)
 						}
 					}
+				} else {
+					return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' Expression '%s' Code=['%s'] - empty field pointer", ex.Entity().Name, ex.Name, ex.Code)).PrintfError()
 				}
 			}
 
@@ -101,62 +103,40 @@ func (s *Service) processEntityExprs(ctx context.Context, requestID uint64, rowI
 
 		_log.Debug("START: requestID, entityName, action", requestID, row.Entity.Name, action)
 
-		exprs := row.Entity.FieldsExprsByAction(action)
+		exprs := row.Entity.ExprsByAction(action)
 		if exprs != nil {
 
 			// Функция восстановления после паники в reflect
 			defer func() {
 				r := recover()
 				if r != nil {
-					err = _recover.GetRecoverError(r, requestID, "processFieldsExprs", row.Entity.Name)
+					err = _recover.GetRecoverError(r, requestID, "processEntityExprs", row.Entity.Name)
 				}
 			}()
 
-			restrict := len(row.Fields) > 0
 			errors := _err.Errors{}
-			exprVm := &vm.VM{} // https://expr.medv.io/docs/Tips
 
-			// по всем выражениям, зарегистрированных на полях
-			for _, expr := range *exprs {
-				if expr.Field() != nil {
+			for _, ex := range *exprs {
+				if ex.Field() == nil {
 
-					if expr.Status != _meta.STATUS_ENABLED {
+					if ex.Status != _meta.STATUS_ENABLED {
 						continue
-					}
-
-					// Лишние поля не считаем
-					if restrict {
-						if _, ok := row.Fields[expr.Field().Name]; !ok {
-							continue
-						}
 					}
 
 					// Только выражения, которые применимы к типу запроса
-					if !expr.CheckAction(action) {
+					if !ex.CheckAction(action) {
 						continue
 					}
 
-					if expr.Type == _meta.EXPR_CALCULATE {
-						// Вычислим поля
-						if output, err := expr.CalculateField(requestID, row, exprVm); err != nil {
+					if ex.Type == _meta.EXPR_DB_CALCULATE {
+						if err := s.calculateFieldDb(ctx, requestID, row, ex); err != nil {
 							errors.Append(requestID, err)
 						} else {
-							_log.Debug("Success calculate: entityName, exprName, action, output", row.Entity.Name, expr.Name, action, output)
-						}
-					} else if expr.Type == _meta.EXPR_DB_CALCULATE {
-						if output, err := s.calculateFieldDb(ctx, requestID, row, expr); err != nil {
-							errors.Append(requestID, err)
-						} else {
-							_log.Debug("Success copy: entityName, exprName, action, output", row.Entity.Name, expr.Name, action, output)
-						}
-					} else if expr.Type == _meta.EXPR_COPY && rowIn != nil {
-						// Скопируем поля из входной структуры, если ее нет - то не считать ошибкой
-						if output, err := expr.CopyField(requestID, rowIn, row, exprVm); err != nil {
-							errors.Append(requestID, err)
-						} else {
-							_log.Debug("Success copy: entityName, exprName, action, output", row.Entity.Name, expr.Name, action, output)
+							_log.Debug("Success DB calculate: entityName, exprName, action", row.Entity.Name, ex.Name, action)
 						}
 					}
+				} else {
+					return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' Expression '%s' Code=['%s'] - NOT empty field pointer", ex.Entity().Name, ex.Name, ex.Code)).PrintfError()
 				}
 			}
 
@@ -172,81 +152,94 @@ func (s *Service) processEntityExprs(ctx context.Context, requestID uint64, rowI
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil && row.Entity != nil {}", []interface{}{s, row}).PrintfError()
 }
 
-func (s *Service) calculateFieldDb(ctx context.Context, externalId uint64, row *_meta.Object, ex *_meta.Expr) (output interface{}, err error) {
+func (s *Service) calculateFieldDb(ctx context.Context, requestID uint64, row *_meta.Object, ex *_meta.Expr) (err error) {
 	if ex != nil && row != nil && row.RV.IsValid() {
 
 		// Функция восстановления после паники в reflect
 		defer func() {
 			r := recover()
 			if r != nil {
-				err = _recover.GetRecoverError(r, externalId, "calculateFieldDb", fmt.Sprintf("Entity '%s' Expression '%s' Code=['%s'] - recover from panic", row.Entity.Name, ex.Name, ex.Code))
+				err = _recover.GetRecoverError(r, requestID, "calculateFieldDb", fmt.Sprintf("Entity '%s' Expression '%s' Code=['%s'] - recover from panic", row.Entity.Name, ex.Name, ex.Code))
 			}
 		}()
 
 		if !ex.IsInit() {
-			return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' Expression '%s' Code=['%s'] is not init", ex.Entity().Name, ex.Field().Name, ex.Name, ex.Code)).PrintfError()
-		}
-
-		// На вход получаем только указатели на struct
-		if row.RV.Kind() != reflect.Ptr || reflect.Indirect(row.RV).Kind() != reflect.Struct {
-			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "row.Value must be pointer to struct", []interface{}{row.RV.Kind().String(), reflect.Indirect(row.RV).Kind().String()}).PrintfError()
-		}
-
-		if ex.Field() == nil {
-			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' Expression '%s' Code=['%s'] - empty field pointer", ex.Entity().Name, ex.Name, ex.Code)).PrintfError()
+			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' field '%s' Expression '%s' Code=['%s'] is not init", ex.Entity().Name, ex.Field().Name, ex.Name, ex.Code)).PrintfError()
 		}
 
 		if ex.Type != _meta.EXPR_DB_CALCULATE {
-			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression '%s' Code=['%s'] - incorrect 'type' '%s'. Must be '%s'", ex.Entity().Name, ex.Field().Name, ex.Name, ex.Code, ex.Type, _meta.EXPR_DB_CALCULATE))
+			return _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' field '%s' Expression '%s' Code=['%s'] - incorrect 'type' '%s'. Must be '%s'", ex.Entity().Name, ex.Field().Name, ex.Name, ex.Code, ex.Type, _meta.EXPR_DB_CALCULATE))
 		}
 
-		// Сформируем набор значений полей для обработки
-		args := make([]interface{}, 0, len(ex.ArgsFields()))
-
-		for _, exprField := range ex.ArgsFields() {
-			if fieldValue, err := row.FieldValue(exprField); err != nil {
-				return nil, err
-			} else {
-				// В выражении может быть указано не имя поля, а его таг 'expr'
-				args = append(args, fieldValue)
-			}
-		}
-
+		// Получим БД для сущности
 		storage, err := s.getStorageByEntity(ex.Entity())
 		if err != nil {
-			return nil, err
+			return err
 		}
 
+		// Транзакцию получим через контекст
 		txId := fromContextTxId(ctx)
 
-		// Поле, в которое поместить результат
-		fieldRV, err := row.FieldRV(ex.Field())
+		// Сформируем набор значений полей для обработки
+		args, err := row.FieldsValue(ex.ArgsFields())
 		if err != nil {
-			return nil, err
+			return err
 		}
 
-		// Указатель на новый объект нужного типа, для scan результатов
-		outputRVPtr := reflect.New(fieldRV.Type())
+		//// Сформируем набор значений полей для обработки
+		//args := make([]interface{}, 0, len(argsFields))
+		//for _, argsField := range argsFields {
+		//	if fieldValue, err := row.FieldValue(argsField); err != nil {
+		//		return nil, err
+		//	} else {
+		//		args = append(args, fieldValue)
+		//	}
+		//}
+
+		// Сформируем набор полей для результатов
+		var destFields _meta.Fields
+		var destFieldsRV []reflect.Value
+		var destFieldsOutRVPtr []reflect.Value
+		var destFieldsOutPtrI []interface{}
+
+		if ex.Field() != nil {
+			destFields = append(destFields, ex.Field()) // Результат только одно поле
+		} else {
+			destFields = ex.DestFields() // Все результаты расчета
+		}
+
+		destFieldsRV, err = row.FieldsRV(destFields)
+		if err != nil {
+			return err
+		}
+
+		// Указатели на новый объект нужного типа, для scan результатов
+		for _, fieldRV := range destFieldsRV {
+			outputRVPtr := reflect.New(fieldRV.Type())
+			destFieldsOutRVPtr = append(destFieldsOutRVPtr, outputRVPtr)
+			destFieldsOutPtrI = append(destFieldsOutPtrI, outputRVPtr.Interface())
+		}
 
 		// Выполнить вычисление
-		exists, err := storage.ExecuteScan(ctx, externalId, txId, []interface{}{outputRVPtr.Interface()}, ex.Code, args...)
+		exists, err := storage.ExecuteScan(ctx, requestID, txId, destFieldsOutPtrI, ex.Code, args...)
 		if err != nil {
-			return nil, _err.WithCauseTyped(_err.ERR_ERROR, externalId, err, fmt.Sprintf("Entity '%s' field '%s' Expression '%s' Code=['%s'] - error", ex.Entity().Name, ex.Field().Name, ex.Name, ex.Code))
+			return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' field '%s' Expression '%s' Code=['%s'] - error", ex.Entity().Name, ex.Field().Name, ex.Name, ex.Code))
 		}
 
 		if exists {
-			// Установим поле по результатам расчета
-			fieldRV.Set(outputRVPtr.Elem())
+			for i, fieldRV := range destFieldsRV {
+				fieldRV.Set(destFieldsOutRVPtr[i].Elem())
+			}
 		} else {
-			if err = row.ZeroFieldRV(ex.Field()); err != nil {
-				return nil, err
+			for _, fieldRV := range destFieldsRV {
+				fieldRV.Set(reflect.Zero(fieldRV.Type())) // Очищаем поле
 			}
 		}
 
-		return outputRVPtr.Elem().Interface(), nil
+		return nil
 
 	}
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if ex != nil && ex.Entity != nil && ex.program != nil && row != nil && row.Value.IsValid() {}", []interface{}{ex, row}).PrintfError()
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if ex != nil && row != nil && row.RV.IsValid() {}", []interface{}{ex, row}).PrintfError()
 }
 
 // processCompositionFiltering - отфильтровать composition и вернуть новую composition

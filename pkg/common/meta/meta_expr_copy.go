@@ -39,20 +39,20 @@ func (ex *Expr) CopyField(externalId uint64, rowIn *Object, rowOut *Object, expr
 			return nil, _err.NewTyped(_err.ERR_ERROR, externalId, fmt.Sprintf("Entity '%s' field '%s' Expression '%s' Code=['%s'] - incorrect 'type' '%s'. Must be '%s'", ex.entity.Name, ex.field.Name, ex.Code, ex.Name, ex.Type, EXPR_COPY))
 		}
 
-		env := make(map[string]interface{})
+		args := make(map[string]interface{})
 
 		// Сформируем набор значений полей для вычисления из исходной структуры
-		for _, exprField := range ex.argsFields {
-			if exprFieldRV, err := rowIn.FieldRV(exprField); err != nil {
+		for _, argsField := range ex.argsFields {
+			if exprFieldRV, err := rowIn.FieldRV(argsField); err != nil {
 				return nil, err
 			} else {
 				// В выражении может быть указано не имя поля, а его таг 'expr'
-				env[exprField.GetTag("expr", true)] = exprFieldRV.Interface()
+				args[argsField.GetTag("expr", true)] = exprFieldRV.Interface()
 			}
 		}
 
 		// вызовем расчет
-		if output, err = ex.Run(externalId, env, exprVm); err != nil {
+		if output, err = ex.Run(externalId, args, exprVm); err != nil {
 			return nil, err
 		}
 
