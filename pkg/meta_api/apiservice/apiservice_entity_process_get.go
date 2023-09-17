@@ -55,7 +55,7 @@ func (s *Service) processGet(ctx context.Context, requestID uint64, rowIn *_meta
 		// Вычисляемые поля
 		if calculate {
 			if !rowOut.Options.Global.SkipCalculation {
-				if err = s.processFieldsExprs(ctx, requestID, rowIn, rowOut, action); err != nil {
+				if err = s.processExprs(ctx, requestID, rowIn, rowOut, action); err != nil {
 					errors.Append(requestID, err)
 				}
 			}
