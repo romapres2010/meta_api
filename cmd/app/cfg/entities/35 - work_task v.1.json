@@ -25,15 +25,17 @@
     },
     "expressions": [
         {
-            "status": "ENABLED",
+            "status": "DISABLE",
             "name": "Get next 'TaskNumber' from sequence 'work_task_number'",
             "type": "DB Calculate",
             "action": "PRE_MARSHAL",
-            "code": "Select (case when $1::int is null then nextval('work_task_number') else $1::int + 2 end)",
+            "code": "Select (case when $1::int is null then nextval('work_task_number') else $1::int end), (case when $2::varchar is null then 'New TaskNumber from sequence work_task_number: ' || $1::varchar else $2 end)",
             "fields": [
-                "TaskNumber"
+                "TaskNumber",
+                "Description"
             ],
             "fields_dest": [
+                "TaskNumber",
                 "Description"
             ]
         }
@@ -56,6 +58,30 @@
         }
     ],
     "references": [
+        {
+            "status": "ENABLED",
+            "name": "WorkTaskCostPlan",
+            "required": false,
+            "to_entity": "WorkTaskCostPlan",
+            "to_key": "FK1",
+            "to_reference": "WorkTask",
+            "type": "Composition",
+            "embed": true,
+            "cardinality": "1:1",
+            "fields": [
+                "Id"
+            ],
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Work Task Cost Plan",
+                "full_name": "Work Task Cost Plan (Стоимостные показатели - план)"
+            },
+            "tag": {
+                "json": "work_task_cost_plan",
+                "xml": "work_task_cost_plan",
+                "xls": "Стоимостные показатели - план"
+            }
+        },
         {
             "status": "ENABLED",
             "name": "PreviousTask",
@@ -1519,7 +1545,7 @@
             "required": true,
             "name": "TaskNumber",
             "internal_type": "null.Int",
-            "validate_rule": "-",
+            "validate_rule": "required",
             "alias": {
                 "display_name": "Task Number",
                 "full_name": "Task Number (Номер задания)"

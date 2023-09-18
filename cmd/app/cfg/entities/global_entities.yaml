@@ -20,6 +20,10 @@ definition:
         source: File
         format: json
         source_file: "0.5 - HierarchicalEntity.json"
+    -   name: WorkTaskCost
+        source: File
+        format: json
+        source_file: "0.6 - work_task_cost v.1.json"
     -   name:   AssetClass
         source: File
         format: json
@@ -180,3 +184,7 @@ definition:
         source: File
         format: json
         source_file: "39 - defect v.1.json"
+    -   name: WorkTaskCostPlan
+        source: File
+        format: json
+        source_file: "41 - work_task_cost_plan v.1.json"

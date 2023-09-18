@@ -291,17 +291,25 @@ func (cfg *Config) loadYamlConfig() error {
 
 func (s *Service) getStorageByEntity(entity *_meta.Entity) (_storage.Service, error) {
 	if s != nil && s.storageMap != nil && entity != nil {
-		return s.getStorageByName(entity.StorageName)
+		if entity.StorageName != "" {
+			return s.getStorageByName(entity.StorageName)
+		} else {
+			return nil, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - empty 'storage_name'", entity.Name))
+		}
 	}
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if s != nil && s.storageMap != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
 }
 
 func (s *Service) getStorageByName(name string) (_storage.Service, error) {
-	if s != nil && s.storageMap != nil && name != "" {
-		if db, ok := s.storageMap[name]; ok {
-			return db, nil
+	if s != nil && s.storageMap != nil {
+		if name != "" {
+			if db, ok := s.storageMap[name]; ok {
+				return db, nil
+			} else {
+				return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Storage with name '%s' does not registered", name)).PrintfError()
+			}
 		} else {
-			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Storage with name '%s' does not registered", name)).PrintfError()
+			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Empty storage name '%s'", name)).PrintfError()
 		}
 	}
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if s != nil && s.storageMap != nil && name != \"\" {}", []interface{}{s, name}).PrintfError()
