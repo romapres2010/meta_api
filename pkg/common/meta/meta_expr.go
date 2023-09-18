@@ -31,6 +31,7 @@ const (
 	EXPR_ACTION_POST_GET     ExprAction = "POST_GET"   // Срабатывает после извлечения данных из кэша или внешнего источника по данной сущности
 	EXPR_ACTION_PUT          ExprAction = "PUT"
 	EXPR_ACTION_PRE_PUT      ExprAction = "PRE_PUT"      // Срабатывает перед началом вставки на данных исходной записи
+	EXPR_ACTION_INSIDE_PUT   ExprAction = "INSIDE_PUT"   // Срабатывает перед началом вставки на данных исходной записи
 	EXPR_ACTION_POST_PUT     ExprAction = "POST_PUT"     // Срабатывает после вставки на данных вставленной записи
 	EXPR_ACTION_MARSHAL      ExprAction = "MARSHAL"      // Срабатывает после разбора одного объекта
 	EXPR_ACTION_PRE_MARSHAL  ExprAction = "PRE_MARSHAL"  // Срабатывает после начала разбора одного объекта

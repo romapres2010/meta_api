@@ -15,16 +15,16 @@ import (
 )
 
 // processExprs выполнить расчет полей и сущности в целом
-func (s *Service) processExprs(ctx context.Context, requestID uint64, rowIn *_meta.Object, row *_meta.Object, action _meta.ExprAction) (err error) {
+func (s *Service) processExprs(ctx context.Context, requestID uint64, rowIn *_meta.Object, row *_meta.Object, exprAction _meta.ExprAction) (err error) {
 	if s != nil && row != nil {
 
-		_log.Debug("START: requestID, entityName, action", requestID, row.Entity.Name, action)
+		_log.Debug("START: requestID, entityName, exprAction", requestID, row.Entity.Name, exprAction)
 
-		if err = s.processFieldsExprs(ctx, requestID, rowIn, row, action); err != nil {
+		if err = s.processFieldsExprs(ctx, requestID, rowIn, row, exprAction); err != nil {
 			return err
 		}
 
-		if err = s.processEntityExprs(ctx, requestID, rowIn, row, action); err != nil {
+		if err = s.processEntityExprs(ctx, requestID, rowIn, row, exprAction); err != nil {
 			return err
 		}
 

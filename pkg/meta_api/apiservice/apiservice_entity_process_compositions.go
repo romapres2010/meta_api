@@ -12,10 +12,10 @@ import (
 	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
-type processCompositionFn func(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (compositionRows *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors)
+type processCompositionFn func(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (compositionRows *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors)
 
 // processCompositions - обработать все Composition обработчиком
-func (s *Service) processCompositions(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, processFn processCompositionFn) (err error, errors _err.Errors) {
+func (s *Service) processCompositions(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, processFn processCompositionFn) (err error, errors _err.Errors) {
 	if s != nil && rowOut != nil && processFn != nil {
 
 		innerErrors := _err.Errors{} // Ошибки вложенных методов
@@ -80,7 +80,7 @@ func (s *Service) processCompositions(ctx context.Context, requestID uint64, row
 			}
 
 			// Обработаем Composition
-			compositionRows, keyArgs, err, localErrors := processFn(ctx, requestID, rowIn, rowOut, compositionField, action, cascadeUp, cascadeDown, validate, calculate)
+			compositionRows, keyArgs, err, localErrors := processFn(ctx, requestID, rowIn, rowOut, compositionField, action, exprAction, cascadeUp, cascadeDown, validate, calculate)
 			innerErrors.AppendErrors(localErrors)
 			if err != nil {
 				errors.Append(requestID, err)
@@ -122,9 +122,15 @@ func (s *Service) processCompositions(ctx context.Context, requestID uint64, row
 
 										// Создать копию объекта без тегов, чтобы исключить рекурсии при выводе в JSON / XML
 										// Сформировать выходную структуру - все поля, но без tag
-										// TODO - добавить входной параметр для отключения вывода родителя
-										//if rowAssociation, err = s.newRowAllEmptyTag(requestID, entity, rowOut.Options); err != nil {
-										if rowAssociation, err = s.newRowAllEmptyRef(requestID, entity, rowOut.Options); err != nil {
+										if reference.Embed {
+											// Если сущность встраивается, родителя можно не выводить полностью
+											rowAssociation, err = s.newRowAllEmptyTag(requestID, entity, rowOut.Options)
+										} else {
+											// Если НЕ встраивается, то удаляем только ref
+											rowAssociation, err = s.newRowAllEmptyRef(requestID, entity, rowOut.Options)
+										}
+
+										if err != nil {
 											errors.Append(requestID, err)
 										} else {
 											_log.Debug("Deep CopyField Struct - rowAssociation: entityName", entity.Name)

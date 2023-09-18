@@ -12,7 +12,7 @@ import (
 )
 
 // processGet - обработка одной строки при считывании данных, включая валидацию
-func (s *Service) processGet(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (err error, errors _err.Errors) {
+func (s *Service) processGet(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (err error, errors _err.Errors) {
 	if s != nil && rowOut != nil && rowOut.Entity != nil && rowOut.Options != nil {
 
 		tic := time.Now()
@@ -36,7 +36,7 @@ func (s *Service) processGet(ctx context.Context, requestID uint64, rowIn *_meta
 		if rowOut.Entity.HasAssociations() && cascadeUp != 0 {
 			//  уровень уменьшаем на 1, 0 - означает только себя
 			localErrors := _err.Errors{} // локальные ошибки вложенного метода
-			if err, localErrors = s.processAssociations(ctx, requestID, rowIn, rowOut, action, cascadeUp-1, 0, validate, calculate, s.getAssociation); err != nil {
+			if err, localErrors = s.processAssociations(ctx, requestID, rowIn, rowOut, action, exprAction, cascadeUp-1, 0, validate, calculate, s.getAssociation); err != nil {
 				errors.Append(requestID, err)
 			}
 			innerErrors.AppendErrors(localErrors)
@@ -46,7 +46,7 @@ func (s *Service) processGet(ctx context.Context, requestID uint64, rowIn *_meta
 		if rowOut.Entity.HasCompositions() && cascadeDown != 0 {
 			//  уровень уменьшаем на 1, 0 - означает только себя
 			localErrors := _err.Errors{} // локальные ошибки вложенного метода
-			if err, localErrors = s.processCompositions(ctx, requestID, rowIn, rowOut, action, 0, cascadeDown-1, validate, calculate, s.getComposition); err != nil {
+			if err, localErrors = s.processCompositions(ctx, requestID, rowIn, rowOut, action, exprAction, 0, cascadeDown-1, validate, calculate, s.getComposition); err != nil {
 				errors.Append(requestID, err)
 			}
 			innerErrors.AppendErrors(localErrors)
@@ -55,7 +55,7 @@ func (s *Service) processGet(ctx context.Context, requestID uint64, rowIn *_meta
 		// Вычисляемые поля
 		if calculate {
 			if !rowOut.Options.Global.SkipCalculation {
-				if err = s.processExprs(ctx, requestID, rowIn, rowOut, action); err != nil {
+				if err = s.processExprs(ctx, requestID, rowIn, rowOut, exprAction); err != nil {
 					errors.Append(requestID, err)
 				}
 			}
@@ -78,7 +78,7 @@ func (s *Service) processGet(ctx context.Context, requestID uint64, rowIn *_meta
 }
 
 // getAssociation извлечь данные в struct - FK 1:M
-func (s *Service) getAssociation(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, associationField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (associationRow *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
+func (s *Service) getAssociation(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, associationField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (associationRow *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
 	if s != nil && rowOut != nil && associationField != nil {
 
 		tic := time.Now()
@@ -142,7 +142,7 @@ func (s *Service) getAssociation(ctx context.Context, requestID uint64, rowIn *_
 }
 
 // getComposition извлечь данные в struct - FK 1:M
-func (s *Service) getComposition(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (compositionRows *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
+func (s *Service) getComposition(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (compositionRows *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
 	if s != nil && rowOut != nil && compositionField != nil {
 
 		tic := time.Now()
@@ -187,7 +187,11 @@ func (s *Service) getComposition(ctx context.Context, requestID uint64, rowIn *_
 
 		{ // Найти в globalCache или считать из внешнего сервиса
 			localErrors := _err.Errors{} // локальные ошибки вложенного метода
-			_, compositionRows, err, localErrors = s.selectUnsafe(ctx, requestID, optionsRef.Entity, optionsRef, cascadeUp, cascadeDown, toKey, keyArgs...)
+			if reference.Cardinality == _meta.REFERENCE_CARDINALITY_M {
+				_, compositionRows, err, localErrors = s.selectUnsafe(ctx, requestID, optionsRef.Entity, optionsRef, cascadeUp, cascadeDown, toKey, keyArgs...)
+			} else {
+				_, compositionRows, err, localErrors = s.getUnsafe(ctx, requestID, optionsRef.Entity, optionsRef, cascadeUp, cascadeDown, toKey, keyArgs...)
+			}
 			if err != nil {
 				errors.Append(requestID, err)
 			}

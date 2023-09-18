@@ -67,7 +67,7 @@
             "to_reference": "WorkTask",
             "type": "Composition",
             "embed": true,
-            "cardinality": "1:1",
+            "cardinality": "1",
             "fields": [
                 "Id"
             ],

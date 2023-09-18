@@ -120,6 +120,17 @@ func (cfg *QueryOptionConfig) init() {
 	}
 }
 
+type Action string
+
+const (
+	PERSIST_ACTION_NONE   Action = "None"   // Фиктивная пустая action
+	PERSIST_ACTION_GET    Action = "Get"    // Запрос одного объекта
+	PERSIST_ACTION_CREATE Action = "Create" // Создание объекта
+	PERSIST_ACTION_UPDATE Action = "Update" // Обновление объекта
+	PERSIST_ACTION_DELETE Action = "Delete" // Удаление объекта
+	PERSIST_ACTION_MERGE  Action = "Merge"  // Слияние объекта
+)
+
 type ctxKeType int
 
 const ctxCacheKey ctxKeType = 3

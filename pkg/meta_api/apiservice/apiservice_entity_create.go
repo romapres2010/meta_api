@@ -264,7 +264,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, rowI
 
 			localErrors := _err.Errors{} // локальные ошибки вложенного метода
 			// Разбираем сообщение, делаем вычисления PRE_MARSHAL, POST_MARSHAL
-			if err, localErrors = s.processMarshal(ctx, requestID, rowIn, _meta.EXPR_ACTION_MARSHAL, cascadeUp, cascadeDown, false, true, false); err != nil {
+			if err, localErrors = s.processMarshal(ctx, requestID, rowIn, PERSIST_ACTION_CREATE, _meta.EXPR_ACTION_MARSHAL, cascadeUp, cascadeDown, false, true, false); err != nil {
 				errors.Append(requestID, err)
 			}
 			innerErrors.AppendErrors(localErrors)
@@ -275,13 +275,13 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, rowI
 			localErrors := _err.Errors{} // локальные ошибки вложенного метода
 
 			// Обрабатываем проверки на существование записей, фильтруем, делаем вычисления POST_MARSHAL
-			if err, localErrors = s.processPost(ctx, requestID, rowIn, _meta.EXPR_ACTION_POST_MARSHAL, false, true, true, false, false); err != nil {
+			if err, localErrors = s.processPost(ctx, requestID, rowIn, PERSIST_ACTION_CREATE, _meta.EXPR_ACTION_POST_MARSHAL, false, true, true, false, false); err != nil {
 				errors.Append(requestID, err)
 			}
 			innerErrors.AppendErrors(localErrors)
 
 			// Обрабатываем фильтруем делаем вычисления PRE_PUT, валидацию
-			if err, localErrors = s.processPost(ctx, requestID, rowIn, _meta.EXPR_ACTION_PRE_PUT, true, true, false, true, false); err != nil {
+			if err, localErrors = s.processPost(ctx, requestID, rowIn, PERSIST_ACTION_CREATE, _meta.EXPR_ACTION_PRE_PUT, true, true, false, true, false); err != nil {
 				errors.Append(requestID, err)
 			}
 			innerErrors.AppendErrors(localErrors)
@@ -316,7 +316,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, rowI
 				// Поместить данные в globalCache или внешнего источника
 				if !errors.HasError() && !innerErrors.HasError() {
 					localErrors := _err.Errors{} // локальные ошибки вложенного метода
-					if rowOut, err, localErrors = s.persistCreateSingleUnsafe(localCtx, requestID, rowIn, cascadeUp, cascadeDown, useCache); err != nil {
+					if rowOut, err, localErrors = s.persistSingleUnsafe(localCtx, requestID, PERSIST_ACTION_CREATE, rowIn, cascadeUp, cascadeDown, useCache); err != nil {
 						errors.Append(requestID, err)
 					}
 					innerErrors.AppendErrors(localErrors)
@@ -360,163 +360,4 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, rowI
 		}
 	}
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowIn != nil {}", []interface{}{s, rowIn}).PrintfError(), errors
-}
-
-// persistCreateSingleUnsafe сохранить строку во внешнем сервисе
-func (s *Service) persistCreateSingleUnsafe(ctx context.Context, requestID uint64, rowIn *_meta.Object, cascadeUp int, cascadeDown int, useCache bool) (rowOut *_meta.Object, err error, errors _err.Errors) {
-	if s != nil && rowIn != nil {
-
-		entity := rowIn.Entity
-		innerErrors := _err.Errors{} // Ошибки вложенных методов
-
-		_log.Debug("START: requestID, entityName", requestID, entity.Name)
-
-		// Консолидируем все ошибки
-		defer func() {
-			if innerErrors.HasError() {
-				errors.AppendErrors(innerErrors)
-			}
-		}()
-
-		// Обрабатываем только структуры
-		if rowIn.IsSlice {
-			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowIn.IsSlice {}", []interface{}{s, rowIn}).PrintfError(), errors
-		}
-
-		// Разрешено ли создавать
-		if entity.Modify.CreateRestrict {
-			return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name)), errors
-		}
-
-		{ // Поместить данные в globalCache или внешнего источника
-			var rowResult *_meta.Object
-
-			if useCache {
-				// При использовании кэша будут созданы и возвращены все поля
-				if rowResult, err = s.createCacheSingle(ctx, requestID, rowIn); err != nil {
-					errors.Append(requestID, err)
-				} else {
-					if rowResult != nil {
-						if rowIn.Options.Fields != nil {
-							// Сформировать выходную структуру с нужным составом полей
-							if rowOut, err = s.newRowRestrict(requestID, entity, rowIn.Options); err != nil {
-								errors.Append(requestID, err)
-							} else {
-								// Скопируем только те поля, которые нужные в ответе
-								if err = entity.CopyObjectStruct(rowResult, rowOut, rowIn.Options.Fields); err != nil {
-									errors.Append(requestID, err)
-								}
-							}
-						} else {
-							rowOut = rowResult // копировать структуры не нужно
-						}
-					}
-				}
-			} else {
-				// При прямом создании возвращаются только запрошенные поля копировать не нужно
-				if rowResult, err = s.createExternalSingle(ctx, requestID, rowIn); err != nil {
-					errors.Append(requestID, err)
-				} else {
-					rowOut = rowResult // копировать структуры не нужно, так как возвращаются только нужные поля
-				}
-			}
-		} // Поместить данные в globalCache или внешнего источника
-
-		// Каскадная обработка для создания подчиненных объектов - родительские объекты не обрабатывать
-		if !errors.HasError() && !innerErrors.HasError() {
-			localErrors := _err.Errors{} // локальные ошибки вложенного метода
-			if err, localErrors = s.processCreate(ctx, requestID, rowIn, rowOut, cascadeUp, cascadeDown); err != nil {
-				errors.Append(requestID, err)
-			}
-			innerErrors.AppendErrors(localErrors)
-		}
-
-		// Пост обработка только для полей, которые нужно возвращать - каскадно вниз не делать иначе потеряем накопленные ошибки
-		if !errors.HasError() && !innerErrors.HasError() {
-			// Каскадно вниз не делать, иначе потеряем накопленные ошибки в несозданных записях
-			localErrors := _err.Errors{} // локальные ошибки вложенного метода
-			if err, localErrors = s.processGet(ctx, requestID, rowIn, rowOut, _meta.EXPR_ACTION_POST_GET, 1, 0, rowOut.Options.Global.Validate, true); err != nil {
-				errors.Append(requestID, err)
-			}
-			innerErrors.AppendErrors(localErrors)
-		}
-
-		if errors.HasError() {
-			err = s.processErrors(requestID, rowIn, errors, rowIn.Options.Global.EmbedError, "Persist Single")
-			return rowIn, err, errors
-		} else {
-			return rowOut, nil, errors
-		}
-	}
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowIn != nil {}", []interface{}{s, rowIn}).PrintfError(), errors
-}
-
-// createCacheSingle создать строку во внешнем сервисе
-func (s *Service) createCacheSingle(ctx context.Context, requestID uint64, rowIn *_meta.Object) (rowOut *_meta.Object, err error) {
-	if s != nil && rowIn != nil {
-
-		tic := time.Now()
-		entity := rowIn.Entity
-
-		_log.Debug("START: requestID, entityName", requestID, entity.Name)
-
-		// Создадим во внешнем сервисе и вернем ВСЕ поля
-		if rowOut, err = s.createExternalSingle(ctx, requestID, rowIn); err != nil {
-			return nil, err
-		}
-
-		// Добавим считанные данные в globalCache
-		if rowOut != nil {
-			// В кэш сохраняем все поля из внешнего сервиса со всеми ключами
-			if err = s.cacheSetRowUnsafe(nil, nil, rowOut); err != nil {
-				return nil, err
-			}
-		}
-
-		_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
-
-		return rowOut, nil
-	}
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowIn != nil {}", []interface{}{s, rowIn}).PrintfError()
-}
-
-// createExternalSingle создать строку во внешнем сервисе
-func (s *Service) createExternalSingle(ctx context.Context, requestID uint64, rowIn *_meta.Object) (rowOut *_meta.Object, err error) {
-	if s != nil && rowIn != nil {
-
-		tic := time.Now()
-		entity := rowIn.Entity
-		txId := rowIn.Options.Global.TxExternal // по умолчанию работаем в глобальной транзакции
-
-		_log.Debug("START: requestID, entityName", requestID, entity.Name)
-
-		storage, err := s.getStorageByEntity(entity)
-		if err != nil {
-			return nil, err
-		}
-
-		// Если на указана глобальная транзакция, то ищем локальную из контекста
-		if txId == 0 {
-			txId = fromContextTxId(ctx)
-		}
-
-		if rowOut, err = s.newRowRestrict(requestID, entity, rowIn.Options); err != nil {
-			return nil, err
-		}
-
-		// создать строку и получить назад указанные поля из БД
-		if err = storage.Create(ctx, requestID, txId, rowIn, rowOut); err != nil {
-			return nil, err
-		}
-
-		// Для корректного разбора XML нужно задать значение для поля XMLName https://pkg.go.dev/encoding/xml#Marshal
-		if err = rowOut.SetXmlNameValueFromTag(); err != nil {
-			return nil, err
-		}
-
-		_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
-
-		return rowOut, nil
-	}
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowIn != nil {}", []interface{}{s, rowIn}).PrintfError()
 }

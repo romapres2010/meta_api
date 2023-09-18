@@ -11,7 +11,7 @@ import (
 )
 
 // processPost - рекурсивная пост обработка, включая валидацию и вычисление полей
-func (s *Service) processPost(ctx context.Context, requestID uint64, object *_meta.Object, action _meta.ExprAction, validate bool, calculate bool, filter bool, checkExists bool, checkNotExists bool) (err error, errors _err.Errors) {
+func (s *Service) processPost(ctx context.Context, requestID uint64, object *_meta.Object, action Action, exprAction _meta.ExprAction, validate bool, calculate bool, filter bool, checkExists bool, checkNotExists bool) (err error, errors _err.Errors) {
 	if s != nil && object != nil && object.Options != nil {
 
 		tic := time.Now()
@@ -33,7 +33,7 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, object *_me
 
 			for _, rowOut := range rowsOut.Objects {
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processPost(ctx, requestID, rowOut, action, validate, calculate, filter, checkExists, checkNotExists); err != nil {
+				if err, localErrors = s.processPost(ctx, requestID, rowOut, action, exprAction, validate, calculate, filter, checkExists, checkNotExists); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
@@ -59,7 +59,8 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, object *_me
 			// Обработать Association
 			for _, associationRow := range rowOut.AssociationMap {
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processPost(ctx, requestID, associationRow, action, validate, calculate, filter, false, false); err != nil {
+				// Для ассоциаций не проверяем дубли по ключу
+				if err, localErrors = s.processPost(ctx, requestID, associationRow, action, exprAction, validate, calculate, filter, false, false); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
@@ -68,7 +69,7 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, object *_me
 			// Обработать Composition
 			for composition, compositionRows := range rowOut.CompositionMap {
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processPost(ctx, requestID, compositionRows, action, validate, calculate, filter, checkExists, checkNotExists); err != nil {
+				if err, localErrors = s.processPost(ctx, requestID, compositionRows, action, exprAction, validate, calculate, filter, checkExists, checkNotExists); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
@@ -79,7 +80,7 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, object *_me
 						for _, expr := range composition.Exprs {
 
 							// Только выражения, которые применимы к типу запроса
-							if !expr.CheckAction(action) {
+							if !expr.CheckAction(exprAction) {
 								continue
 							}
 
@@ -105,7 +106,7 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, object *_me
 						if expr, ok := object.Options.FilterPostRefExprs[composition]; ok {
 
 							// Только выражения, которые применимы к типу запроса
-							if !expr.CheckAction(action) {
+							if !expr.CheckAction(exprAction) {
 								continue
 							}
 
@@ -129,7 +130,7 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, object *_me
 			// Вычисляемые поля
 			if calculate {
 				if !rowOut.Options.Global.SkipCalculation {
-					if err = s.processExprs(ctx, requestID, nil, rowOut, action); err != nil {
+					if err = s.processExprs(ctx, requestID, nil, rowOut, exprAction); err != nil {
 						errors.Append(requestID, err)
 					}
 				}

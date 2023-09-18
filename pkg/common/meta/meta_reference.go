@@ -14,6 +14,15 @@ const (
 	REFERENCE_TYPE_COMPOSITION ReferenceType = "Composition" // Отношение от родителя на подчиненные записи
 )
 
+type ReferenceCardinality string
+
+const (
+	REFERENCE_CARDINALITY_EMPTY ReferenceCardinality = ""  // Отношение 0
+	REFERENCE_CARDINALITY_0     ReferenceCardinality = "0" // Отношение 0
+	REFERENCE_CARDINALITY_1     ReferenceCardinality = "1" // Отношение 1
+	REFERENCE_CARDINALITY_M     ReferenceCardinality = "M" // Отношение M
+)
+
 // References - ссылки между сущностями
 type References []*Reference
 
@@ -40,21 +49,23 @@ func (referencesMap ReferencesMap) Get(name string) *Reference {
 
 // Reference - ссылка между сущностями
 type Reference struct {
-	Status          string        `yaml:"status" json:"status" xml:"status"`                                                 // Статус поля ENABLED, DEPRECATED, ...
-	Name            string        `yaml:"name" json:"name" xml:""`                                                           // Имя ключа
-	InheritFromName string        `yaml:"inherit_from,omitempty" json:"inherit_from,omitempty" xml:"inherit_from,omitempty"` // Наследовать характеристики
-	CopyFromName    string        `yaml:"copy_from,omitempty" json:"copy_from,omitempty" xml:"copy_from,omitempty"`          // Скопировать характеристики с другой сущности
-	Required        bool          `yaml:"required" json:"required" xml:"required"`                                           // Признак, что ссылка обязательная в сущности
-	ToEntityName    string        `yaml:"to_entity" json:"to_entity" xml:"to_entity"`                                        // Имя сущности, на которую ссылаемся
-	ToKeyName       string        `yaml:"to_key" json:"to_key" xml:"to_key"`                                                 // Имя ключа, на который ссылаемся
-	ToReferenceName string        `yaml:"to_reference" json:"to_reference" xml:"to_reference"`                               // Имя reference - зеркального данному Composition-Association
-	Type            ReferenceType `yaml:"type" json:"type" xml:"type"`                                                       // Тип ссылки
-	FieldsName      []string      `yaml:"fields" json:"fields" xml:"fields"`                                                 // Поля сущности, которая ссылается, должны совпадать по списку и типу
-	ValidateRule    string        `yaml:"validate_rule" json:"validate_rule" xml:"validate_rule"`                            // Правила валидации поля
-	Alias           Alias         `yaml:"alias,omitempty" json:"alias,omitempty" xml:"alias,omitempty"`                      // Дополнительные имена, коды и описание
-	DbStorage       DbStorage     `yaml:"db_storage,omitempty" json:"db_storage,omitempty" xml:"db_storage,omitempty"`       // Параметры хранения в БД
-	Tag             Tag           `yaml:"tag,omitempty" json:"tag,omitempty" xml:"tag,omitempty"`                            // Имена различных тегов для парсинга данных
-	Exprs           Exprs         `yaml:"expressions,omitempty" json:"expressions,omitempty" xml:"expressions,omitempty"`    // Выражение для вычисления или проверки
+	Status          string               `yaml:"status" json:"status" xml:"status"`                                                 // Статус поля ENABLED, DEPRECATED, ...
+	Name            string               `yaml:"name" json:"name" xml:""`                                                           // Имя ключа
+	InheritFromName string               `yaml:"inherit_from,omitempty" json:"inherit_from,omitempty" xml:"inherit_from,omitempty"` // Наследовать характеристики
+	CopyFromName    string               `yaml:"copy_from,omitempty" json:"copy_from,omitempty" xml:"copy_from,omitempty"`          // Скопировать характеристики с другой сущности
+	Required        bool                 `yaml:"required" json:"required" xml:"required"`                                           // Признак, что ссылка обязательная в сущности
+	ToEntityName    string               `yaml:"to_entity" json:"to_entity" xml:"to_entity"`                                        // Имя сущности, на которую ссылаемся
+	ToKeyName       string               `yaml:"to_key" json:"to_key" xml:"to_key"`                                                 // Имя ключа, на который ссылаемся
+	ToReferenceName string               `yaml:"to_reference" json:"to_reference" xml:"to_reference"`                               // Имя reference - зеркального данному Composition-Association
+	Type            ReferenceType        `yaml:"type" json:"type" xml:"type"`                                                       // Тип ссылки
+	Cardinality     ReferenceCardinality `yaml:"cardinality" json:"cardinality" xml:"cardinality"`                                  // cardinality ссылки
+	Embed           bool                 `yaml:"embed" json:"embed" xml:"embed"`                                                    // Признак, что подчиненный объект встраивается по ссылке
+	FieldsName      []string             `yaml:"fields" json:"fields" xml:"fields"`                                                 // Поля сущности, которая ссылается, должны совпадать по списку и типу
+	ValidateRule    string               `yaml:"validate_rule" json:"validate_rule" xml:"validate_rule"`                            // Правила валидации поля
+	Alias           Alias                `yaml:"alias,omitempty" json:"alias,omitempty" xml:"alias,omitempty"`                      // Дополнительные имена, коды и описание
+	DbStorage       DbStorage            `yaml:"db_storage,omitempty" json:"db_storage,omitempty" xml:"db_storage,omitempty"`       // Параметры хранения в БД
+	Tag             Tag                  `yaml:"tag,omitempty" json:"tag,omitempty" xml:"tag,omitempty"`                            // Имена различных тегов для парсинга данных
+	Exprs           Exprs                `yaml:"expressions,omitempty" json:"expressions,omitempty" xml:"expressions,omitempty"`    // Выражение для вычисления или проверки
 
 	entity       *Entity    // Сущность, которая ссылается
 	copyFrom     *Reference // Скопировать характеристики с возможностью переопределения
@@ -219,6 +230,19 @@ func (ref *Reference) init() error {
 
 		if ref.Type != REFERENCE_TYPE_ASSOCIATION && ref.Type != REFERENCE_TYPE_COMPOSITION {
 			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Reference '%s' - incorrect 'type' '%s'", ref.entity.Name, ref.Name, ref.Type))
+		}
+
+		if ref.Cardinality == REFERENCE_CARDINALITY_EMPTY {
+			// по умолчанию используем 1:M
+			ref.Cardinality = REFERENCE_CARDINALITY_M
+		}
+
+		if ref.Cardinality != REFERENCE_CARDINALITY_0 && ref.Cardinality != REFERENCE_CARDINALITY_1 && ref.Cardinality != REFERENCE_CARDINALITY_M {
+			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Reference '%s' - incorrect 'cardinality' '%s'", ref.entity.Name, ref.Name, ref.Cardinality))
+		}
+
+		if ref.Cardinality == REFERENCE_CARDINALITY_M && ref.Embed {
+			return _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' Reference '%s' - incorrect 'cardinality' '%s' for embed", ref.entity.Name, ref.Name, ref.Cardinality))
 		}
 
 		if len(ref.FieldsName) == 0 {
