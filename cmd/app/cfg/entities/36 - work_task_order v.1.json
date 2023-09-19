@@ -53,7 +53,55 @@
         }
 	],
     "references": [
-        {
+		{
+            "status": "ENABLED",
+            "name": "WorkTaskOrderCostPlan",
+            "required": false,
+            "to_entity": "WorkTaskOrderCostPlan",
+            "to_key": "FK1",
+            "to_reference": "WorkTaskOrder",
+            "type": "Composition",
+            "embed": true,
+            "cardinality": "1",
+            "fields": [
+                "Id"
+            ],
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Work Task Order Cost Plan",
+                "full_name": "Work Task Order Cost Plan (Стоимостные показатели - план)"
+            },
+            "tag": {
+                "json": "work_task_order_cost_plan",
+                "xml": "work_task_order_cost_plan",
+                "xls": "Стоимостные показатели - план"
+            }
+        },
+		{
+            "status": "ENABLED",
+            "name": "WorkTaskOrderCostFact",
+            "required": false,
+            "to_entity": "WorkTaskOrderCostFact",
+            "to_key": "FK1",
+            "to_reference": "WorkTaskOrder",
+            "type": "Composition",
+            "embed": true,
+            "cardinality": "1",
+            "fields": [
+                "Id"
+            ],
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Work Task Order Cost Fact",
+                "full_name": "Work Task Order Cost Fact (Стоимостные показатели - факт)"
+            },
+            "tag": {
+                "json": "work_task_order_cost_fact",
+                "xml": "work_task_order_cost_fact",
+                "xls": "Стоимостные показатели - факт"
+            }
+        },
+		{
             "status": "ENABLED",
             "name": "WorkTask",
             "required": false,
@@ -574,342 +622,6 @@
                 "xml": "duration",
                 "xls": "Длительность"
             }
-        },
-        {
-            "status": "ENABLED",
-            "required": true,
-            "name": "PlanPayrollCost",
-            "internal_type": "null.Float",
-            "validate_rule": "-",
-            "alias": {
-                "display_name": "Plan Payroll Cost",
-                "full_name": "Plan Payroll Cost (План ФОТ)"
-            },
-            "db_storage": {
-                "column_name": "plan_payroll_cost",
-                "column_mandatory": true
-            },
-            "tag": {
-                "db": "plan_payroll_cost",
-                "json": "plan_payroll_cost",
-                "xml": "plan_payroll_cost",
-                "xls": "План ФОТ"
-            }
-        },
-        {
-            "status": "ENABLED",
-            "required": true,
-            "name": "PlanMaterialCost",
-            "internal_type": "null.Float",
-            "validate_rule": "-",
-            "alias": {
-                "display_name": "Plan Material Cost",
-                "full_name": "Plan Material Cost (План МТР)"
-            },
-            "db_storage": {
-                "column_name": "plan_material_cost",
-                "column_mandatory": true
-            },
-            "tag": {
-                "db": "plan_material_cost",
-                "json": "plan_material_cost",
-                "xml": "plan_material_cost",
-                "xls": "План МТР"
-            }
-        },
-        {
-            "status": "ENABLED",
-            "required": true,
-            "name": "PlanMechanismCost",
-            "internal_type": "null.Float",
-            "validate_rule": "-",
-            "alias": {
-                "display_name": "Plan Mechanism Cost",
-                "full_name": "Plan Mechanism Cost (План машины)"
-            },
-            "db_storage": {
-                "column_name": "plan_mechanism_cost",
-                "column_mandatory": true
-            },
-            "tag": {
-                "db": "plan_mechanism_cost",
-                "json": "plan_mechanism_cost",
-                "xml": "plan_mechanism_cost",
-                "xls": "План машины"
-            }
-        },
-        {
-            "status": "ENABLED",
-            "required": true,
-            "name": "PlanOverheadCost",
-            "internal_type": "null.Float",
-            "validate_rule": "-",
-            "alias": {
-                "display_name": "Plan Overhead Cost",
-                "full_name": "Plan Overhead Cost (План накладные)"
-            },
-            "db_storage": {
-                "column_name": "plan_overhead_cost",
-                "column_mandatory": true
-            },
-            "tag": {
-                "db": "plan_overhead_cost",
-                "json": "plan_overhead_cost",
-                "xml": "plan_overhead_cost",
-                "xls": "План накладные"
-            }
-        },
-        {
-            "status": "ENABLED",
-            "required": true,
-            "name": "PlanIncome",
-            "internal_type": "null.Float",
-            "validate_rule": "-",
-            "alias": {
-                "display_name": "Plan Income",
-                "full_name": "Plan Income (План прибыль)"
-            },
-            "db_storage": {
-                "column_name": "plan_income",
-                "column_mandatory": true
-            },
-            "tag": {
-                "db": "plan_income",
-                "json": "plan_income",
-                "xml": "plan_income",
-                "xls": "План прибыль"
-            }
-        },
-        {
-            "status": "ENABLED",
-            "required": true,
-            "name": "PlanTotal",
-            "internal_type": "null.Float",
-            "validate_rule": "-",
-            "alias": {
-                "display_name": "Plan Total",
-                "full_name": "Plan Total (План итого)"
-            },
-            "db_storage": {
-                "column_name": "plan_total",
-                "column_mandatory": true
-            },
-            "tag": {
-                "db": "plan_total",
-                "json": "plan_total",
-                "xml": "plan_total",
-                "xls": "План итого"
-            }
-        },
-        {
-            "status": "ENABLED",
-            "required": true,
-            "name": "PlanVat",
-            "internal_type": "null.Float",
-            "validate_rule": "-",
-            "alias": {
-                "display_name": "Plan Vat",
-                "full_name": "Plan Vat (План НДС)"
-            },
-            "db_storage": {
-                "column_name": "plan_vat",
-                "column_mandatory": true
-            },
-            "tag": {
-                "db": "plan_vat",
-                "json": "plan_vat",
-                "xml": "plan_vat",
-                "xls": "План НДС"
-            }
-        },
-        {
-            "status": "ENABLED",
-            "required": true,
-            "name": "PlanDocTotal",
-            "internal_type": "null.Float",
-            "validate_rule": "-",
-            "alias": {
-                "display_name": "Plan Doc Total",
-                "full_name": "Plan Doc Total (План итого по документу)"
-            },
-            "db_storage": {
-                "column_name": "plan_doc_total",
-                "column_mandatory": true
-            },
-            "tag": {
-                "db": "plan_doc_total",
-                "json": "plan_doc_total",
-                "xml": "plan_doc_total",
-                "xls": "План итого по документу"
-            }
-        },
-        {
-            "status": "ENABLED",
-            "required": true,
-            "name": "FactPayrollCost",
-            "internal_type": "null.Float",
-            "validate_rule": "-",
-            "alias": {
-                "display_name": "Fact Payroll Cost",
-                "full_name": "Fact Payroll Cost (Факт ФОТ)"
-            },
-            "db_storage": {
-                "column_name": "fact_payroll_cost",
-                "column_mandatory": true
-            },
-            "tag": {
-                "db": "fact_payroll_cost",
-                "json": "fact_payroll_cost",
-                "xml": "fact_payroll_cost",
-                "xls": "Факт ФОТ"
-            }
-        },
-        {
-            "status": "ENABLED",
-            "required": true,
-            "name": "FactMaterialCost",
-            "internal_type": "null.Float",
-            "validate_rule": "-",
-            "alias": {
-                "display_name": "Fact Material Cost",
-                "full_name": "Fact Material Cost (Факт МТР)"
-            },
-            "db_storage": {
-                "column_name": "fact_material_cost",
-                "column_mandatory": true
-            },
-            "tag": {
-                "db": "fact_material_cost",
-                "json": "fact_material_cost",
-                "xml": "fact_material_cost",
-                "xls": "Факт МТР"
-            }
-        },
-        {
-            "status": "ENABLED",
-            "required": true,
-            "name": "FactMechanismCost",
-            "internal_type": "null.Float",
-            "validate_rule": "-",
-            "alias": {
-                "display_name": "Fact Mechanism Cost",
-                "full_name": "Fact Mechanism Cost (Факт машины)"
-            },
-            "db_storage": {
-                "column_name": "fact_mechanism_cost",
-                "column_mandatory": true
-            },
-            "tag": {
-                "db": "fact_mechanism_cost",
-                "json": "fact_mechanism_cost",
-                "xml": "fact_mechanism_cost",
-                "xls": "Факт машины"
-            }
-        },
-        {
-            "status": "ENABLED",
-            "required": true,
-            "name": "FactOverheadCost",
-            "internal_type": "null.Float",
-            "validate_rule": "-",
-            "alias": {
-                "display_name": "Fact Overhead Cost",
-                "full_name": "Fact Overhead Cost (Факт накладные)"
-            },
-            "db_storage": {
-                "column_name": "fact_overhead_cost",
-                "column_mandatory": true
-            },
-            "tag": {
-                "db": "fact_overhead_cost",
-                "json": "fact_overhead_cost",
-                "xml": "fact_overhead_cost",
-                "xls": "Факт накладные"
-            }
-        },
-        {
-            "status": "ENABLED",
-            "required": true,
-            "name": "FactIncome",
-            "internal_type": "null.Float",
-            "validate_rule": "-",
-            "alias": {
-                "display_name": "Fact Income",
-                "full_name": "Fact Income (Факт прибыль)"
-            },
-            "db_storage": {
-                "column_name": "fact_income",
-                "column_mandatory": true
-            },
-            "tag": {
-                "db": "fact_income",
-                "json": "fact_income",
-                "xml": "fact_income",
-                "xls": "Факт прибыль"
-            }
-        },
-        {
-            "status": "ENABLED",
-            "required": true,
-            "name": "FactTotal",
-            "internal_type": "null.Float",
-            "validate_rule": "-",
-            "alias": {
-                "display_name": "Fact Total",
-                "full_name": "Fact Total (Факт итого)"
-            },
-            "db_storage": {
-                "column_name": "fact_total",
-                "column_mandatory": true
-            },
-            "tag": {
-                "db": "fact_total",
-                "json": "fact_total",
-                "xml": "fact_total",
-                "xls": "Факт итого"
-            }
-        },
-        {
-            "status": "ENABLED",
-            "required": true,
-            "name": "FactVat",
-            "internal_type": "null.Float",
-            "validate_rule": "-",
-            "alias": {
-                "display_name": "Fact Vat",
-                "full_name": "Fact Vat (Факт НДС)"
-            },
-            "db_storage": {
-                "column_name": "fact_vat",
-                "column_mandatory": true
-            },
-            "tag": {
-                "db": "fact_vat",
-                "json": "fact_vat",
-                "xml": "fact_vat",
-                "xls": "Факт НДС"
-            }
-        },
-        {
-            "status": "ENABLED",
-            "required": true,
-            "name": "FactDocTotal",
-            "internal_type": "null.Float",
-            "validate_rule": "-",
-            "alias": {
-                "display_name": "Fact Doc Total",
-                "full_name": "Fact Doc Total (Факт итого по документу)"
-            },
-            "db_storage": {
-                "column_name": "fact_doc_total",
-                "column_mandatory": true
-            },
-            "tag": {
-                "db": "fact_doc_total",
-                "json": "fact_doc_total",
-                "xml": "fact_doc_total",
-                "xls": "Факт итого по документу"
-            }
         }
-    ]
+     ]
 }

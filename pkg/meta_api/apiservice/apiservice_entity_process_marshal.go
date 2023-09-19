@@ -360,7 +360,7 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowI
 				_log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), len(errors))
 				err = s.processErrors(requestID, compositionDestRow, rowErrors, rowOut.Options.Global.EmbedError, "Composition marshal")
 				errors.Append(requestID, err)
-
+				innerErrors.AppendErrors(rowErrors)
 			}
 
 			if errors.HasError() {

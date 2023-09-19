@@ -91,33 +91,49 @@ func (entity *Entity) CopyMapToStruct(fromMapInterface interface{}, toRow *Objec
 
 				if fromMapRV.IsValid() && !fromMapRV.IsZero() {
 
-					if field.InternalType == FIELD_TYPE_ASSOCIATION {
-						// Обработать Association
+					// Reference оставляем без изменений - их обработает рекурсия
+					if field.reference != nil {
 
-						// TODO - если целевое поле *struct{}, что делать с map[string]interface{}
-						// Association оставляем без изменений - их обработает рекурсия
-						if _, ok = fromMapValue.(map[string]interface{}); ok {
-							//toFieldRV.Set(reflect.ValueOf(&fromMapValue)) // присвоить map[string]interface{} к *interface{}
-							toFieldRV.Set(reflect.ValueOf(fromMapValue)) // присвоить map[string]interface{} к interface{}
+						if field.InternalType == FIELD_TYPE_ASSOCIATION {
+							// Обработать Association
+
+							// TODO - если целевое поле *struct{}, что делать с map[string]interface{}
+							// Association оставляем без изменений - их обработает рекурсия
+							if _, ok = fromMapValue.(map[string]interface{}); ok {
+								toFieldRV.Set(reflect.ValueOf(fromMapValue)) // присвоить map[string]interface{} к interface{}
+							} else {
+								err = _err.NewTypedTraceEmpty(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s', Field '%s' - Association '%s' must be 'map[string]interface{}' but type fromFieldType='%s'", entity.Name, field.Name, field.reference.Name, reflect.TypeOf(fromMapValue).String()))
+								errors.Append(_err.ERR_UNDEFINED_ID, err)
+								continue // собираем все ошибки, что сможем конвертируем
+							}
+
+						} else if field.InternalType == FIELD_TYPE_COMPOSITION {
+							// Обработать Composition
+
+							if !field.reference.Embed {
+								// Composition НЕ встраиваемые - slice оставляем без изменений - их обработает рекурсия
+								if _, ok = fromMapValue.([]interface{}); ok {
+									toFieldRV.Set(reflect.ValueOf(fromMapValue)) // присвоить []interface{} к interface{}
+								} else {
+									err = _err.NewTypedTraceEmpty(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s', Field '%s' - Composition '%s' must be '[]interface{}' but type fromFieldType='%s'", entity.Name, field.Name, field.reference.Name, reflect.TypeOf(fromMapValue).String()))
+									errors.Append(_err.ERR_UNDEFINED_ID, err)
+									continue // собираем все ошибки, что сможем конвертируем
+								}
+							} else {
+								// Composition встраиваемые - []map[string]interface{} оставляем без изменений - их обработает рекурсия
+								if _, ok = fromMapValue.(map[string]interface{}); ok {
+									toFieldRV.Set(reflect.ValueOf(fromMapValue)) // присвоить []map[string]interface{} к interface{}
+								} else {
+									err = _err.NewTypedTraceEmpty(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s', Field '%s' - Composition '%s' embeded must be 'map[string]interface{}' but type fromFieldType='%s'", entity.Name, field.Name, field.reference.Name, reflect.TypeOf(fromMapValue).String()))
+									errors.Append(_err.ERR_UNDEFINED_ID, err)
+									continue // собираем все ошибки, что сможем конвертируем
+								}
+							}
 						} else {
-							err = _err.NewTypedTraceEmpty(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s', Field '%s' - Association must be 'map[string]interface{}' type fromFieldType='%s'", entity.Name, field.Name, reflect.TypeOf(fromMapValue).String())).PrintfError()
+							err = _err.NewTypedTraceEmpty(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s', Field '%s' - unsupported Reference '%s' InternalType='%s'", entity.Name, field.Name, field.reference.Name, field.InternalType))
 							errors.Append(_err.ERR_UNDEFINED_ID, err)
 							continue // собираем все ошибки, что сможем конвертируем
 						}
-
-					} else if field.InternalType == FIELD_TYPE_COMPOSITION {
-						// Обработать Composition
-
-						// Composition оставляем без изменений - их обработает рекурсия
-						if _, ok = fromMapValue.([]interface{}); ok {
-							//toFieldRV.Set(reflect.ValueOf(&fromMapValue)) // присвоить []map[string]interface{} к *interface{}
-							toFieldRV.Set(reflect.ValueOf(fromMapValue)) // присвоить []map[string]interface{} к interface{}
-						} else {
-							err = _err.NewTypedTraceEmpty(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s', Field '%s' - Composition must be '[]interface{}' type fromFieldType='%s'", entity.Name, field.Name, reflect.TypeOf(fromMapValue).String())).PrintfError()
-							errors.Append(_err.ERR_UNDEFINED_ID, err)
-							continue // собираем все ошибки, что сможем конвертируем
-						}
-
 					} else {
 						// Остальные поля пробуем копировать, кроме системных
 						if field.System {
@@ -173,7 +189,7 @@ func (entity *Entity) CopyMapToStruct(fromMapInterface interface{}, toRow *Objec
 
 		// Накопили ошибки
 		if errors.HasError() {
-			return false, errors.Error(_err.ERR_UNDEFINED_ID, fmt.Sprintf("Error fill Entity '%s'", entity.Name))
+			return false, errors.Error(_err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - error fill from map[string]interface{}", entity.Name))
 		}
 		return false, nil
 	}

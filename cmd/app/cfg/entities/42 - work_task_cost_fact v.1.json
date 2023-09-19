@@ -1,0 +1,121 @@
+{
+    "status": "ENABLED",
+    "name": "WorkTaskCostFact",
+    "storage_name": "Msutoir",
+    "inherit_from": "WorkTaskCost",
+    "skip_cache": true,
+    "alias": {
+        "display_name": "Work Task Cost Fact",
+        "full_name": "Work Task Cost Fact (Стоимостные показатели - факт.)"
+    },
+    "db_storage": {
+        "schema_name": "msutoir",
+        "table_name": "work_task",
+        "direct_sql_where": "deleted_date is null"
+    },
+    "tag": {
+        "json": "work_task_cost_fact",
+        "xml": "work_task_cost_fact",
+        "xls": "Стоимостные показатели - факт.",
+        "xls_sheet": "Стоимостные показатели - факт."
+    },
+    "references": [
+        {
+            "status": "ENABLED",
+            "name": "WorkTask",
+            "required": false,
+            "to_entity": "WorkTask",
+            "to_key": "PK",
+            "type": "Association",
+            "fields": [
+                "Id"
+            ],
+            "validate_rule": "-",
+            "alias": {
+                "display_name": "Work Task",
+                "full_name": "Work Task (Журнал заданий)"
+            },
+            "db_storage": {},
+            "tag": {
+                "json": "work_task",
+                "xml": "work_task",
+                "xls": "Журнал заданий"
+            }
+        }
+    ],
+    "fields": [
+       {
+           "status": "ENABLED",
+           "name": "Id",
+           "expressions": [
+               {
+                   "status": "ENABLED",
+                   "name": "Get 'WorkTaskId' from association 'WorkTask'",
+                   "type": "Calculate",
+                   "action": "POST_MARSHAL",
+                   "code": "Id != nil ? Id : (WorkTask?.Id ?? PtrEmptyUUID())",
+                   "fields": [
+                       "Id",
+                       "WorkTask"
+                   ]
+               }
+           ]
+       },
+       {
+           "status": "ENABLED",
+           "name": "PayrollCost",
+           "db_storage": {
+               "column_name": "fact_payroll_cost"
+           }
+       },
+        {
+            "status": "ENABLED",
+            "name": "MaterialCost",
+            "db_storage": {
+                "column_name": "fact_material_cost"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "name": "MechanismCost",
+            "db_storage": {
+                "column_name": "fact_mechanism_cost"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "name": "OverheadCost",
+            "db_storage": {
+                "column_name": "fact_overhead_cost"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "name": "Income",
+            "db_storage": {
+                "column_name": "fact_income"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "name": "Total",
+            "db_storage": {
+                "column_name": "fact_total"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "name": "Vat",
+            "db_storage": {
+                "column_name": "fact_vat"
+            }
+        },
+        {
+            "status": "ENABLED",
+            "name": "DocTotal",
+            "db_storage": {
+                "column_name": "fact_doc_total"
+            }
+        }
+    ]
+}

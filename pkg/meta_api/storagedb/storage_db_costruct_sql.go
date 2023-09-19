@@ -388,11 +388,11 @@ func (s *Storage) constructSqlUpdate(requestID uint64, rowIn *_meta.Object, rowO
 		outFields := rowOut.Fields
 		argCnt := 1
 		sqlTable := ""
-		sqlInto := ""
+		sqlSet := ""
 		sqlWhere := ""
 		sqlReturning := ""
 		columnsOut := make([]string, 0, len(entity.StructFields()))
-		columnsInto := make([]string, 0, len(entity.StructFields()))
+		columnsSet := make([]string, 0, len(entity.StructFields()))
 		restrictIn := inFields != nil && len(inFields) > 0
 		restrictOut := outFields != nil && len(outFields) > 0
 		parameterChar := "$"
@@ -460,7 +460,7 @@ func (s *Storage) constructSqlUpdate(requestID uint64, rowIn *_meta.Object, rowO
 					sqlArgs = append(sqlArgs, rv.Interface())
 				}
 
-				columnsInto = append(columnsInto, field.DbStorage.ColumnName+"="+parameterChar+strconv.Itoa(argCnt))
+				columnsSet = append(columnsSet, field.DbStorage.ColumnName+"="+parameterChar+strconv.Itoa(argCnt))
 				argCnt++
 			}
 		}
@@ -469,8 +469,8 @@ func (s *Storage) constructSqlUpdate(requestID uint64, rowIn *_meta.Object, rowO
 			sqlReturning = "RETURNING " + strings.Join(columnsOut, ", ")
 		}
 
-		if len(columnsInto) > 0 {
-			sqlInto = "UPDATE " + sqlTable + " SET " + strings.Join(columnsInto, ", ")
+		if len(columnsSet) > 0 {
+			sqlSet = "UPDATE " + sqlTable + " SET " + strings.Join(columnsSet, ", ")
 		} else {
 			return "", nil, _err.NewTypedTraceEmpty(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - empty SET column list for persist", entity.Name))
 		}
@@ -488,7 +488,7 @@ func (s *Storage) constructSqlUpdate(requestID uint64, rowIn *_meta.Object, rowO
 			}
 		}
 
-		sqlFull = strings.Join([]string{sqlInto, sqlWhere, sqlReturning}, " ")
+		sqlFull = strings.Join([]string{sqlSet, sqlWhere, sqlReturning}, " ")
 
 		_log.Debug("SUCCESS: requestID, entityName, duration, sqlFull", requestID, entity.Name, time.Now().Sub(tic), sqlFull)
 
