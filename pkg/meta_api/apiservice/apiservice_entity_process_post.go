@@ -58,9 +58,13 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, object *_me
 
 			// Обработать Association
 			for _, associationRow := range rowOut.AssociationMap {
+
+				associationCheckExists := false
+				associationCheckNotExists := false
+
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
 				// Для ассоциаций не проверяем дубли по ключу
-				if err, localErrors = s.processPost(ctx, requestID, associationRow, action, exprAction, validate, calculate, filter, false, false); err != nil {
+				if err, localErrors = s.processPost(ctx, requestID, associationRow, action, exprAction, validate, calculate, filter, associationCheckExists, associationCheckNotExists); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
@@ -68,13 +72,23 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, object *_me
 
 			// Обработать Composition
 			for composition, compositionRows := range rowOut.CompositionMap {
+
+				compositionCheckExists := checkExists
+				compositionCheckNotExists := checkNotExists
+
+				if composition.Embed {
+					compositionCheckExists = false
+				}
+
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processPost(ctx, requestID, compositionRows, action, exprAction, validate, calculate, filter, checkExists, checkNotExists); err != nil {
+				if err, localErrors = s.processPost(ctx, requestID, compositionRows, action, exprAction, validate, calculate, filter, compositionCheckExists, compositionCheckNotExists); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
 
-				if filter {
+				// Фильтруем composition только Cardinality = M
+				if filter && composition.Cardinality == _meta.REFERENCE_CARDINALITY_M {
+
 					// Выполним статическую фильтрацию, встроенную в Meta
 					if object.Options.Global.StaticFiltering {
 						for _, expr := range composition.Exprs {

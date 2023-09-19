@@ -46,8 +46,6 @@ func (s *Service) processCompositionFiltering(requestID uint64, expr *_meta.Expr
 				// TODO - если ошибка фильтрации, то это равноценно пустой фильтрации? Очищать Composition
 				compositionFieldRV.Set(reflect.Zero(_meta.FIELD_TYPE_COMPOSITION_RT)) // Встроим пустой *interface{}
 				return nil, err
-				//return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' Expression '%s' Code ['%s'] - Composition '%s' filtering error", row.Entity.Name, expr.Name, expr.Code, compositionField.Name))
-				//mess.AddTypedMessageErr(requestID, _mes.MES_FIELD_CALCULATION_COMMON_ERROR, err, row.Entity.Name, "", expr.Name)
 			} else {
 				_log.Debug("Success filter: entityName, exprName", row.Entity.Name, expr.Name)
 
