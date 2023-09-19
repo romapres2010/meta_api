@@ -17,9 +17,6 @@ func (s *Storage) Create(ctx context.Context, requestID uint64, txId uint64, row
 		_log.Debug("START: requestID, entityName", requestID, rowIn.Entity.Name)
 
 		tic := time.Now()
-		var sqlFull string
-		var sqlArgs []interface{}
-		var tx *_sql.Tx
 
 		// Обрабатываем только структуры
 		if rowIn.IsSlice {
@@ -32,14 +29,8 @@ func (s *Storage) Create(ctx context.Context, requestID uint64, txId uint64, row
 		}
 
 		// Сформировать SQL
-		// TODO - добавить кеширование SQL по списку полей запроса и ответа
-		if sqlFull, err = s.constructSqlInsertReturning(requestID, rowIn.Entity, rowIn.Fields, rowOut.Fields); err != nil {
-			return err
-		}
-
-		// Сформировать список аргументов вызова
-		// TODO - переделать на rowIn
-		if sqlArgs, err = s.constructSqlInsertArgs(requestID, rowIn.Entity, rowIn.Fields, rowIn.RV); err != nil {
+		sqlFull, sqlArgs, err := s.constructSqlInsert(requestID, rowIn, rowOut)
+		if err != nil {
 			return err
 		}
 
@@ -49,6 +40,7 @@ func (s *Storage) Create(ctx context.Context, requestID uint64, txId uint64, row
 				return err
 			}
 
+			var tx *_sql.Tx
 			if txId == 0 {
 				// работаем в контексте локальной транзакции - не помещаем ее в cache
 				if tx, err = s.db.BeginTxx(ctx, requestID, nil); err != nil {
@@ -74,6 +66,7 @@ func (s *Storage) Create(ctx context.Context, requestID uint64, txId uint64, row
 					return err
 				}
 			}
+
 		} // Обработка в БД
 
 		_log.Debug("SUCCESS: requestID, entityName, duration", requestID, rowIn.Entity.Name, time.Now().Sub(tic))

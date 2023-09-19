@@ -17,10 +17,7 @@ func (s *Storage) Get(ctx context.Context, requestID uint64, txId uint64, rowOut
 
 		_log.Debug("START: requestID, entityName, keyArgs", requestID, rowOut.Entity.Name, keyArgs)
 
-		var tic = time.Now()
-		var sqlFull string
-		var sqlArgs []interface{}
-		var tx *_sql.Tx
+		tic := time.Now()
 
 		// На вход получаем только указатели на struct
 		if rowOut.RV.Kind() != reflect.Ptr || reflect.Indirect(rowOut.RV).Kind() != reflect.Struct {
@@ -32,29 +29,33 @@ func (s *Storage) Get(ctx context.Context, requestID uint64, txId uint64, rowOut
 		}
 
 		// Сформировать SQL
-		if sqlFull, sqlArgs, err = s.constructSqlSelect(requestID, rowOut.Entity, rowOut.Fields, rowOut.Options, key, keyArgs...); err != nil {
-			return false, err
-		}
-
-		// При необходимости разобрать SQL
-		if err = s.db.PreparexAddSql(sqlFull, true); err != nil {
-			return false, err
-		}
-
-		if txId == 0 {
-			// работаем в контексте локальной транзакции - транзакцию не начинать
-		} else {
-			// Транзакция должна существовать в cache
-			if tx, err = s.GetTxFromCache(txId); err != nil {
-				return false, err
-			}
-		}
-
-		// Запросить данные
-		exists, err = s.db.Get(requestID, tx, sqlFull, rowOut.Value, sqlArgs...)
+		sqlFull, sqlArgs, err := s.constructSqlSelect(requestID, rowOut, key, keyArgs...)
 		if err != nil {
 			return false, err
 		}
+
+		{ // Обработка в БД
+			// При необходимости разобрать SQL
+			if err = s.db.PreparexAddSql(sqlFull, true); err != nil {
+				return false, err
+			}
+
+			var tx *_sql.Tx
+			if txId == 0 {
+				// работаем в контексте локальной транзакции - транзакцию не начинать
+			} else {
+				// Транзакция должна существовать в cache
+				if tx, err = s.GetTxFromCache(txId); err != nil {
+					return false, err
+				}
+			}
+
+			// Запросить данные
+			exists, err = s.db.Get(requestID, tx, sqlFull, rowOut.Value, sqlArgs...)
+			if err != nil {
+				return false, err
+			}
+		} // Обработка в БД
 
 		_log.Debug("SUCCESS: requestID, entityName, exists, duration", requestID, rowOut.Entity.Name, exists, time.Now().Sub(tic))
 

@@ -2,7 +2,6 @@ package storagedb
 
 import (
 	"fmt"
-	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -13,30 +12,32 @@ import (
 )
 
 // constructSqlSelect сформировать sql для запроса на основании параметров внешнего запроса
-func (s *Storage) constructSqlSelect(requestID uint64, entity *_meta.Entity, outFields _meta.FieldsMap, options *_meta.Options, key *_meta.Key, keyArgs ...interface{}) (sqlFull string, sqlArgs []interface{}, err error) {
-	if s != nil && s.service != nil && entity != nil && options != nil {
-		_log.Debug("START: requestID, entityName", requestID, entity.Name)
+func (s *Storage) constructSqlSelect(requestID uint64, rowOut *_meta.Object, key *_meta.Key, keyArgs ...interface{}) (sqlFull string, sqlArgs []interface{}, err error) {
+	if s != nil && rowOut != nil {
 
-		var (
-			tic              = time.Now()
-			argCnt           = 1
-			sqlFrom          string
-			sqlColumn        string
-			sqlTable         string
-			sqlWhere         = "WHERE 1=1"
-			sqlOrder         string
-			sqlLimit         string
-			sqlOffset        string
-			columns          = make([]string, 0, len(entity.StructFields()))
-			whereOption      = options.DbWhere
-			orderOption      = options.DbOrder
-			limitOption      = options.DbLimit
-			offsetOption     = options.DbOffset
-			nameFormatOption = options.Global.NameFormat
-			restrict         = outFields != nil && len(outFields) > 0
-			directFrom       = entity.DbStorage.DirectSqlSelect != ""
-			parameterChar    string
-		)
+		tic := time.Now()
+		entity := rowOut.Entity
+		outFields := rowOut.Fields
+		options := rowOut.Options
+		argCnt := 1
+		sqlFrom := ""
+		sqlColumn := ""
+		sqlTable := ""
+		sqlWhere := "WHERE 1=1"
+		sqlOrder := ""
+		sqlLimit := ""
+		sqlOffset := ""
+		columns := make([]string, 0, len(entity.StructFields()))
+		whereOption := options.DbWhere
+		orderOption := options.DbOrder
+		limitOption := options.DbLimit
+		offsetOption := options.DbOffset
+		nameFormatOption := options.Global.NameFormat
+		restrict := outFields != nil && len(outFields) > 0
+		directFrom := entity.DbStorage.DirectSqlSelect != ""
+		parameterChar := ""
+
+		_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
 		switch s.dbCfg.DriverName {
 		case "postgres", "pgx":
@@ -248,26 +249,31 @@ func (s *Storage) constructSqlSelect(requestID uint64, entity *_meta.Entity, out
 
 		return sqlFull, sqlArgs, err
 	}
-	return "", nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && s.service != nil && entity != nil && options != nil {}", []interface{}{s, entity, options}).PrintfError()
+	return "", nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && && rowOut != nil {}", []interface{}{s, rowOut}).PrintfError()
 }
 
-// constructSqlInsertReturning сформировать sql для создания строки
-func (s *Storage) constructSqlInsertReturning(requestID uint64, entity *_meta.Entity, inFields _meta.FieldsMap, returningFields _meta.FieldsMap) (sqlFull string, err error) {
-	if s != nil && entity != nil {
-		_log.Debug("START: requestID, entityName", requestID, entity.Name)
+// constructSqlInsert сформировать sql для создания строки
+func (s *Storage) constructSqlInsert(requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object) (sqlFull string, sqlArgs []interface{}, err error) {
+	if s != nil && rowIn != nil && rowOut != nil {
 
 		tic := time.Now()
+		entity := rowIn.Entity
+		inFields := rowIn.Fields
+		outFields := rowOut.Fields
 		argCnt := 0
-		sqlColumnReturning := ""
+		sqlColumnOut := ""
 		sqlColumnInto := ""
-		sqlValues := ""
+		sqlVal := ""
 		sqlTable := ""
-		columnsReturning := make([]string, 0, len(entity.StructFields()))
+		columnsOut := make([]string, 0, len(entity.StructFields()))
 		columnsInto := make([]string, 0, len(entity.StructFields()))
-		columnsValues := make([]string, 0, len(entity.StructFields()))
+		columnsVal := make([]string, 0, len(entity.StructFields()))
 		restrictIn := inFields != nil && len(inFields) > 0
-		restrictReturning := returningFields != nil && len(returningFields) > 0
+		restrictOut := outFields != nil && len(outFields) > 0
 		parameterChar := "$"
+		isOut := !(s.dbCfg.DriverName == "godror" || s.dbCfg.DriverName == "oracle") // Oracle не поддерживает returning
+
+		_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
 		switch s.dbCfg.DriverName {
 		case "postgres", "pgx":
@@ -279,52 +285,8 @@ func (s *Storage) constructSqlInsertReturning(requestID uint64, entity *_meta.En
 		}
 
 		if entity.DbStorage.TableName == "" {
-			return "", _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s', does not defined 'db.table_name'", entity.Name)).PrintfError()
+			return "", nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s', does not defined 'db.table_name'", entity.Name)).PrintfError()
 		}
-
-		for _, field := range entity.StructFields() {
-			if field.Tag.Db != "" && field.Tag.Db != "-" && field.DbStorage.ColumnName != "" {
-
-				// Ограничить поля определенным списком
-				if restrictReturning {
-					if _, ok := returningFields[field.Name]; ok {
-						// Имена в БД и в DB могут отличаться
-						//if field.Tag.Db != "" && field.Tag.Db != "-" {
-						columnsReturning = append(columnsReturning, strings.Join([]string{field.DbStorage.ColumnName, "as", field.Tag.Db}, " "))
-						//} else {
-						//	columnsReturning = append(columnsReturning, field.DbStorage.ColumnName)
-						//}
-					}
-				} else {
-					// Имена в БД и в DB могут отличаться
-					//if field.Tag.Db != "" && field.Tag.Db != "-" {
-					columnsReturning = append(columnsReturning, strings.Join([]string{field.DbStorage.ColumnName, "as", field.Tag.Db}, " "))
-					//} else {
-					//	columnsReturning = append(columnsReturning, field.DbStorage.ColumnName)
-					//}
-				}
-
-				// Разрешено ли вставлять
-				if field.Modify.CreateRestrict {
-					continue
-				}
-
-				// Ограничить поля определенным списком
-				if restrictIn {
-					if _, ok := inFields[field.Name]; !ok {
-						continue
-					}
-				}
-
-				argCnt++
-				columnsInto = append(columnsInto, field.DbStorage.ColumnName)
-				columnsValues = append(columnsValues, strings.Join([]string{parameterChar, strconv.Itoa(argCnt)}, ""))
-			}
-		}
-
-		sqlColumnInto = strings.Join(columnsInto, ", ")
-		sqlColumnReturning = strings.Join(columnsReturning, ", ")
-		sqlValues = strings.Join(columnsValues, ", ")
 
 		if entity.DbStorage.SchemaName != "" {
 			sqlTable = entity.DbStorage.SchemaName + "." + entity.DbStorage.TableName
@@ -332,52 +294,99 @@ func (s *Storage) constructSqlInsertReturning(requestID uint64, entity *_meta.En
 			sqlTable = entity.DbStorage.TableName
 		}
 
-		sqlFull = strings.Join([]string{"INSERT INTO ", sqlTable, " (", sqlColumnInto, ") VALUES (", sqlValues, ") RETURNING ", sqlColumnReturning}, "")
-
-		_log.Debug("SUCCESS: requestID, entityName, duration, sqlFull", requestID, entity.Name, time.Now().Sub(tic), sqlFull)
-
-		return sqlFull, err
-	}
-	return "", _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
-}
-
-// constructSqlInsertArgs сформировать список аргументов вызова
-func (s *Storage) constructSqlInsertArgs(requestID uint64, entity *_meta.Entity, inFields _meta.FieldsMap, rowInValue reflect.Value) (sqlArgs []interface{}, err error) {
-	if s != nil && entity != nil {
-		_log.Debug("START: requestID, entityName", requestID, entity.Name)
-
-		tic := time.Now()
-		restrict := inFields != nil && len(inFields) > 0
-
-		sqlArgs = make([]any, 0, len(entity.StructFields()))
-
-		for _, field := range entity.StructFields() { // TODO - заменить на отдельную map только с полями для обработки в БД (проверять на дубли? тогда не получиться для поля извлечь select ... AS ...)
+		for _, field := range entity.StructFields() {
 			if field.Tag.Db != "" && field.Tag.Db != "-" && field.DbStorage.ColumnName != "" {
 
-				// Разрешено ли вставлять поля
+				if isOut {
+					// Ограничить поля возврата определенным списком - вернуть можно больше полей, чем было помещено в БД
+					if restrictOut {
+						if _, ok := outFields[field.Name]; ok {
+							columnsOut = append(columnsOut, field.DbStorage.ColumnName+" as "+field.Tag.Db)
+						}
+					} else {
+						columnsOut = append(columnsOut, field.DbStorage.ColumnName+" as "+field.Tag.Db)
+					}
+				}
+
+				// Пробросить поля, действие с которыми запрещено
 				if field.Modify.CreateRestrict {
 					continue
 				}
 
-				// Ограничить поля определенным списком
-				if restrict {
+				// Ограничить помещаемые поля определенным списком
+				if restrictIn {
 					if _, ok := inFields[field.Name]; !ok {
 						continue
 					}
 				}
 
-				// TODO - переделать на rowIn
-				if value, err := entity.FieldValuePtr(field, rowInValue); err != nil {
-					return nil, err
+				// Аргумент для обработки
+				if rv, err := rowIn.FieldRV(field); err != nil {
+					return "", nil, err
 				} else {
-					sqlArgs = append(sqlArgs, value.Interface())
+					sqlArgs = append(sqlArgs, rv.Interface())
 				}
+
+				argCnt++
+				columnsInto = append(columnsInto, field.DbStorage.ColumnName)
+				columnsVal = append(columnsVal, parameterChar+strconv.Itoa(argCnt))
 			}
 		}
 
-		_log.Debug("SUCCESS: requestID, entityName, duration, sqlArgs", requestID, entity.Name, time.Now().Sub(tic), sqlArgs)
+		sqlColumnInto = strings.Join(columnsInto, ", ")
+		sqlColumnOut = strings.Join(columnsOut, ", ")
+		sqlVal = strings.Join(columnsVal, ", ")
 
-		return sqlArgs, err
+		if sqlColumnOut != "" {
+			sqlFull = "INSERT INTO " + sqlTable + " (" + sqlColumnInto + ") VALUES (" + sqlVal + ") RETURNING " + sqlColumnOut
+		} else {
+			sqlFull = "INSERT INTO " + sqlTable + " (" + sqlColumnInto + ") VALUES (" + sqlVal + ")"
+		}
+
+		_log.Debug("SUCCESS: requestID, entityName, duration, sqlFull", requestID, entity.Name, time.Now().Sub(tic), sqlFull)
+
+		return sqlFull, sqlArgs, err
 	}
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
+	return "", nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowIn != nil && rowOut != nil {}", []interface{}{s, rowIn, rowOut}).PrintfError()
 }
+
+//
+//// constructSqlInsertArgs сформировать список аргументов вызова
+//func (s *Storage) constructSqlInsertArgs(requestID uint64, entity *_meta.Entity, inFields _meta.FieldsMap, rowInValue reflect.Value) (sqlArgs []interface{}, err error) {
+//	if s != nil && entity != nil {
+//		_log.Debug("START: requestID, entityName", requestID, entity.Name)
+//
+//		tic := time.Now()
+//		restrict := inFields != nil && len(inFields) > 0
+//
+//		sqlArgs = make([]any, 0, len(entity.StructFields()))
+//
+//		for _, field := range entity.StructFields() {
+//			if field.Tag.Db != "" && field.Tag.Db != "-" && field.DbStorage.ColumnName != "" {
+//
+//				// Разрешено ли вставлять поля
+//				if field.Modify.CreateRestrict {
+//					continue
+//				}
+//
+//				// Ограничить поля определенным списком
+//				if restrict {
+//					if _, ok := inFields[field.Name]; !ok {
+//						continue
+//					}
+//				}
+//
+//				if value, err := entity.FieldValuePtr(field, rowInValue); err != nil {
+//					return nil, err
+//				} else {
+//					sqlArgs = append(sqlArgs, value.Interface())
+//				}
+//			}
+//		}
+//
+//		_log.Debug("SUCCESS: requestID, entityName, duration, sqlArgs", requestID, entity.Name, time.Now().Sub(tic), sqlArgs)
+//
+//		return sqlArgs, err
+//	}
+//	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
+//}

@@ -17,10 +17,7 @@ func (s *Storage) Select(ctx context.Context, requestID uint64, txId uint64, row
 
 		_log.Debug("START: requestID, entityName", requestID, rowsOut.Entity.Name)
 
-		var tic = time.Now()
-		var sqlFull string
-		var sqlArgs []interface{}
-		var tx *_sql.Tx
+		tic := time.Now()
 
 		// На вход получаем только указатели на slice
 		if rowsOut.RV.Kind() != reflect.Ptr || reflect.Indirect(rowsOut.RV).Kind() != reflect.Slice {
@@ -28,29 +25,33 @@ func (s *Storage) Select(ctx context.Context, requestID uint64, txId uint64, row
 		}
 
 		// Сформировать SQL
-		if sqlFull, sqlArgs, err = s.constructSqlSelect(requestID, rowsOut.Entity, rowsOut.Fields, rowsOut.Options, key, keyArgs...); err != nil {
-			return false, err
-		}
-
-		// При необходимости разобрать SQL
-		if err = s.db.PreparexAddSql(sqlFull, true); err != nil {
-			return false, err
-		}
-
-		if txId == 0 {
-			// работаем в контексте локальной транзакции - транзакцию не начинать
-		} else {
-			// Транзакция должна существовать в cache
-			if tx, err = s.GetTxFromCache(txId); err != nil {
-				return false, err
-			}
-		}
-
-		// Запросить данные
-		err = s.db.Select(requestID, tx, sqlFull, rowsOut.Value, sqlArgs...)
+		sqlFull, sqlArgs, err := s.constructSqlSelect(requestID, rowsOut, key, keyArgs...)
 		if err != nil {
 			return false, err
 		}
+
+		{ // Обработка в БД
+			// При необходимости разобрать SQL
+			if err = s.db.PreparexAddSql(sqlFull, true); err != nil {
+				return false, err
+			}
+
+			var tx *_sql.Tx
+			if txId == 0 {
+				// работаем в контексте локальной транзакции - транзакцию не начинать
+			} else {
+				// Транзакция должна существовать в cache
+				if tx, err = s.GetTxFromCache(txId); err != nil {
+					return false, err
+				}
+			}
+
+			// Запросить данные
+			err = s.db.Select(requestID, tx, sqlFull, rowsOut.Value, sqlArgs...)
+			if err != nil {
+				return false, err
+			}
+		} // Обработка в БД
 
 		rowCount := rowsOut.RV.Elem().Len()
 		if rowCount > 0 {
