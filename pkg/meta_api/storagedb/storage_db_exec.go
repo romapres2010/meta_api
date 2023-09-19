@@ -85,9 +85,8 @@ func (s *Storage) ExecuteScan(ctx context.Context, requestID uint64, txId uint64
 				}
 			}
 
-			// Выполнитьт и считать назад данные
+			// Выполнить и считать назад данные
 			if exists, err = s.db.QueryRowScan(requestID, tx, sqlQuery, dest, args...); err != nil {
-				//if exists, err = s.db.QueryRowxStructScan(requestID, tx, sqlQuery, dest[0], args...); err != nil {
 				if txId == 0 { // работаем в контексте локальной транзакции
 					_ = s.db.Rollback(requestID, tx)
 				}

@@ -85,6 +85,14 @@ func (o *Object) SetFromRV(rv reflect.Value) {
 	_err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil {}", []interface{}{o}).PrintfError()
 }
 
+func (o *Object) PKKey() *Key {
+	if o != nil && o.Entity != nil {
+		if o.Entity.PKKey() != nil {
+			return o.Entity.PKKey()
+		}
+	}
+	return nil
+}
 func (o *Object) PKValue() []interface{} {
 	if o != nil && o.Entity != nil {
 		if o.Entity.PKKey() != nil {
