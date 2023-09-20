@@ -118,7 +118,7 @@ func (s *Service) pesistComposition(ctx context.Context, requestID uint64, rowIn
 				// Обработаем все строки во входной структуре
 				for _, compositionInRow := range compositionInRows.Objects {
 
-					localAction := action
+					localAction := PERSIST_ACTION_NONE
 
 					switch action {
 					case PERSIST_ACTION_CREATE:
@@ -128,7 +128,7 @@ func (s *Service) pesistComposition(ctx context.Context, requestID uint64, rowIn
 							localAction = PERSIST_ACTION_CREATE
 						}
 					case PERSIST_ACTION_UPDATE:
-						localAction = PERSIST_ACTION_CREATE
+						localAction = PERSIST_ACTION_UPDATE
 					default:
 						return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Keys [%s], Composition '%s' - incorrect action '%s'", rowOut.Entity.Name, rowOut.KeysValueString(), compositionField.Name, action)), errors
 					}

@@ -18,6 +18,7 @@ type Entity struct {
 	Name            string      `yaml:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`                         // Имя сущности
 	InheritFromName string      `yaml:"inherit_from,omitempty" json:"inherit_from,omitempty" xml:"inherit_from,omitempty"` // Наследовать характеристики с другой сущности с возможностью переопределения
 	SkipCache       bool        `yaml:"skip_cache,omitempty" json:"skip_cache,omitempty" xml:"skip_cache,omitempty"`       // Принудительно отключить Cache, по умолчанию включено
+	Embed           bool        `yaml:"embed" json:"embed" xml:"embed"`                                                    // Признак, что объект всегда встраивается
 
 	Alias         Alias         `yaml:"alias,omitempty" json:"alias,omitempty" xml:"alias,omitempty"`                   // Дополнительные имена, коды и описание
 	DbStorage     DbStorage     `yaml:"db_storage,omitempty" json:"db_storage,omitempty" xml:"db_storage,omitempty"`    // Параметры хранения в БД

@@ -4,6 +4,7 @@
     "storage_name": "Msutoir",
     "inherit_from": "WorkTaskCost",
     "skip_cache": true,
+    "embed": true,
     "alias": {
         "display_name": "Work Task Cost Plan",
         "full_name": "Work Task Cost Plan (Стоимостные показатели - план)"

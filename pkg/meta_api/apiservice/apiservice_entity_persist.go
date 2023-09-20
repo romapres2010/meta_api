@@ -152,7 +152,19 @@ func (s *Service) persistExternalSingle(ctx context.Context, requestID uint64, a
 			return nil, err
 		}
 
+		localAction := PERSIST_ACTION_NONE
 		switch action {
+		case PERSIST_ACTION_CREATE:
+			if entity.Embed {
+				localAction = PERSIST_ACTION_UPDATE // для встроенных объектов всегда выполняется обновление
+			} else {
+				localAction = PERSIST_ACTION_CREATE
+			}
+		default:
+			localAction = action
+		}
+
+		switch localAction {
 		case PERSIST_ACTION_CREATE:
 			// создать строку и получить назад указанные поля из БД
 			if err = storage.Create(ctx, requestID, txId, rowIn, rowOut); err != nil {
