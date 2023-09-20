@@ -450,16 +450,16 @@ func (db *DB) NamedExec(externalId uint64, tx *Tx, sqlT string, args interface{}
 }
 
 // Exec - represent common task in process DML statement
-func (db *DB) Exec(externalId uint64, tx *Tx, sqlT string, args ...interface{}) (res sql.Result, err error) {
+func (db *DB) Exec(externalId uint64, tx *Tx, sqlT string, args ...interface{}) (rowsAffected int64, lastInsertId int64, err error) {
 	sqlID := GetNextSQLID()
 
 	if db == nil || db.DB == nil {
-		return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if db == nil || db.DB == nil {}").PrintfError()
+		return 0, 0, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, externalId, "if db == nil || db.DB == nil {}").PrintfError()
 	}
 
 	sqlStm, ok := db.sqlStms[sqlT]
 	if !ok {
-		return nil, _err.NewTyped(_err.ERR_DB_SQL_STM_NOT_DEFINED_ERROR, externalId, sqlT).PrintfError()
+		return 0, 0, _err.NewTyped(_err.ERR_DB_SQL_STM_NOT_DEFINED_ERROR, externalId, sqlT).PrintfError()
 	}
 
 	// функция восстановления после паники
@@ -475,21 +475,33 @@ func (db *DB) Exec(externalId uint64, tx *Tx, sqlT string, args ...interface{}) 
 
 	// Проверяем определен ли контекст транзакции
 	if tx == nil {
-		return nil, _err.NewTyped(_err.ERR_DB_TX_NOT_DEFINED_ERROR, externalId).PrintfError()
+		return 0, 0, _err.NewTyped(_err.ERR_DB_TX_NOT_DEFINED_ERROR, externalId).PrintfError()
 	}
 
 	// Выполняем DML
 	tic := time.Now()
-	res, err = tx.Exec(sqlStm.Text, args...)
+	res, err := tx.Exec(sqlStm.Text, args...)
 	_metrics.IncDBCountVec("Exec", db.cfg.Name, sqlT)
 	_metrics.AddDBDurationVec("Exec", db.cfg.Name, sqlT, time.Now().Sub(tic))
 	_metrics.AddDBDuration(time.Now().Sub(tic))
 
 	if err != nil {
-		return nil, _err.WithCauseTyped(_err.ERR_DB_EXEC_ERROR, externalId, err, sqlID, sqlStm.Text, fmt.Sprint(args)).PrintfInfo()
+		return 0, 0, _err.WithCauseTyped(_err.ERR_DB_EXEC_ERROR, externalId, err, sqlID, sqlStm.Text, fmt.Sprint(args)).PrintfInfo()
 	}
 
-	return res, nil
+	// Последняя обработанная id
+	lastInsertId, _ = res.LastInsertId()
+	//if err != nil {
+	//	return 0, 0,err
+	//}
+
+	// Количество обработанных строк
+	rowsAffected, err = res.RowsAffected()
+	if err != nil {
+		return 0, 0, _err.WithCauseTyped(_err.ERR_DB_EXEC_ROW_COUNT_ERROR, externalId, err, sqlID, sqlStm.Text, fmt.Sprint(args)).PrintfInfo()
+	}
+
+	return rowsAffected, lastInsertId, nil
 }
 
 // QueryRowxStructScan - represent common task in process SQL Select statement with only one rows

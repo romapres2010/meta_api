@@ -51,6 +51,7 @@ func (s *Storage) Select(ctx context.Context, requestID uint64, txId uint64, row
 			if err != nil {
 				return false, err
 			}
+
 		} // Обработка в БД
 
 		rowCount := rowsOut.RV.Elem().Len()

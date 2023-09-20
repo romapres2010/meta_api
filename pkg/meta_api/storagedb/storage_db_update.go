@@ -18,6 +18,7 @@ func (s *Storage) Update(ctx context.Context, requestID uint64, txId uint64, row
 		_log.Debug("START: requestID, entityName", requestID, rowIn.Entity.Name)
 
 		tic := time.Now()
+		returning := !(s.dbCfg.DriverName == "godror" || s.dbCfg.DriverName == "oracle") // Oracle не поддерживает returning
 
 		// Обрабатываем только структуры
 		if rowIn.IsSlice {
@@ -41,16 +42,17 @@ func (s *Storage) Update(ctx context.Context, requestID uint64, txId uint64, row
 
 		// Проверить если все аргументы пустые - то сразу отказ
 		if _meta.ArgsAllEmpty(keyArgs) {
-			return _err.NewTypedTraceEmpty(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s', Key '%s'['%s'] - got all empty values", rowIn.Entity.Name, pkKey.Name, pkKey.FieldsString()))
+			return _err.NewTypedTraceEmpty(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s', Key '%s'['%s'] - error update - got all empty values", rowIn.Entity.Name, pkKey.Name, pkKey.FieldsString()))
 		}
 
 		// Сформировать SQL
-		sqlFull, sqlArgs, err := s.constructSqlUpdate(requestID, rowIn, rowOut, pkKey, keyArgs...)
+		sqlFull, sqlArgs, err := s.constructSqlUpdate(requestID, returning, rowIn, rowOut, pkKey, keyArgs...)
 		if err != nil {
 			return err
 		}
 
 		{ // Обработка в БД
+			exists := false
 
 			// При необходимости разобрать SQL
 			if err = s.db.PreparexAddSql(sqlFull, true); err != nil {
@@ -70,12 +72,41 @@ func (s *Storage) Update(ctx context.Context, requestID uint64, txId uint64, row
 				}
 			}
 
-			// Обновить строку и считать назад данные
-			if _, err = s.db.QueryRowxStructScan(requestID, tx, sqlFull, rowOut.Value, sqlArgs...); err != nil {
-				if txId == 0 { // работаем в контексте локальной транзакции
-					_ = s.db.Rollback(requestID, tx)
+			if returning {
+				// Обновить строку и считать назад данные
+				exists, err = s.db.QueryRowxStructScan(requestID, tx, sqlFull, rowOut.Value, sqlArgs...)
+				if err != nil {
+					if txId == 0 { // работаем в контексте локальной транзакции
+						_ = s.db.Rollback(requestID, tx)
+					}
+					return err
 				}
-				return err
+			} else {
+				// Oracle не поддерживает returning - отдельно запросим после обработки
+				rowsAffected, _, err := s.db.Exec(requestID, tx, sqlFull, sqlArgs...)
+				exists = rowsAffected > 0
+				if err != nil {
+					if txId == 0 { // работаем в контексте локальной транзакции
+						_ = s.db.Rollback(requestID, tx)
+					}
+					return err
+				}
+			}
+
+			// 0 строк обновлено - трактовать как ошибку
+			if !exists {
+				return _err.NewTypedTraceEmpty(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s', Key '%s'['%s'] - error update - row does not exists or 0 row affected", rowIn.Entity.Name, pkKey.Name, pkKey.FieldsString()))
+			}
+
+			// Oracle не поддерживает returning - отдельно запросим после обработки
+			if !returning {
+				exists, err = s.Get(ctx, requestID, txId, rowOut, pkKey, keyArgs...)
+				if err != nil {
+					return err
+				}
+				if !exists {
+					return _err.NewTypedTraceEmpty(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s', Key '%s'['%s'] - error query after update - row does not exists", rowIn.Entity.Name, pkKey.Name, pkKey.FieldsString()))
+				}
 			}
 
 			if txId == 0 { // работаем в контексте локальной транзакции

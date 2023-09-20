@@ -35,6 +35,7 @@ func (s *Storage) Get(ctx context.Context, requestID uint64, txId uint64, rowOut
 		}
 
 		{ // Обработка в БД
+
 			// При необходимости разобрать SQL
 			if err = s.db.PreparexAddSql(sqlFull, true); err != nil {
 				return false, err
@@ -55,6 +56,7 @@ func (s *Storage) Get(ctx context.Context, requestID uint64, txId uint64, rowOut
 			if err != nil {
 				return false, err
 			}
+
 		} // Обработка в БД
 
 		_log.Debug("SUCCESS: requestID, entityName, exists, duration", requestID, rowOut.Entity.Name, exists, time.Now().Sub(tic))

@@ -11,6 +11,17 @@ import (
 	_storage "github.com/romapres2010/meta_api/pkg/meta_api/storageservice"
 )
 
+type Action string
+
+const (
+	PERSIST_ACTION_NONE   Action = "None"   // Фиктивная пустая action
+	PERSIST_ACTION_GET    Action = "Get"    // Запрос одного объекта
+	PERSIST_ACTION_CREATE Action = "Create" // Создание объекта
+	PERSIST_ACTION_UPDATE Action = "Update" // Обновление объекта
+	PERSIST_ACTION_DELETE Action = "Delete" // Удаление объекта
+	PERSIST_ACTION_MERGE  Action = "Merge"  // Слияние объекта
+)
+
 // Config конфигурационные настройки
 type Config struct {
 	DbMapCfg map[string]*_sql.Config `yaml:"storages" json:"storage"`

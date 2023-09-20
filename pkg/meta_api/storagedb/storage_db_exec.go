@@ -37,7 +37,7 @@ func (s *Storage) Execute(ctx context.Context, requestID uint64, txId uint64, sq
 			}
 
 			// Создать строку и считать назад данные
-			if _, err := s.db.Exec(requestID, tx, sqlQuery, args...); err != nil {
+			if _, _, err = s.db.Exec(requestID, tx, sqlQuery, args...); err != nil {
 				if txId == 0 { // работаем в контексте локальной транзакции
 					_ = s.db.Rollback(requestID, tx)
 				}
