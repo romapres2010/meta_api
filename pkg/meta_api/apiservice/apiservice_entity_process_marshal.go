@@ -32,14 +32,6 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if row.IsSlice {}", []interface{}{s, row}).PrintfError(), errors
 		} else {
 
-			//{ // Если row существует по UK - взять его PK
-			//	localErrors := _err.Errors{} // локальные ошибки вложенного метода
-			//	if err, localErrors = s.setPKFromUK(ctx, requestID, row); err != nil {
-			//		errors.Append(requestID, err)
-			//	}
-			//	innerErrors.AppendErrors(localErrors)
-			//} // Если row существует по UK - взять его PK
-
 			// Обработать FK M:1 - при отрицательном cascadeUp - обрабатываем все уровни без ограничений
 			if row.Entity.HasAssociations() {
 				if cascadeUp != 0 {

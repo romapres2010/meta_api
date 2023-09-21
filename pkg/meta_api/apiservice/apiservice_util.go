@@ -52,13 +52,13 @@ func (s *Service) setPKFromUK(ctx context.Context, requestID uint64, row *_meta.
 				}
 			}
 
-			// Очистим PK
-			if ukCnt > 0 && !exists {
-				if err = row.ZeroFieldsRV(pkKey.Fields()); err != nil {
-					errors.Append(requestID, err)
-				}
-				errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_NO_DATA_FOUND_ON_KEY, requestID, row.Entity.Name, row.KeysValueString()))
-			}
+			//// Очистим PK
+			//if ukCnt > 0 && !exists {
+			//	if err = row.ZeroFieldsRV(pkKey.Fields()); err != nil {
+			//		errors.Append(requestID, err)
+			//	}
+			//	errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_NO_DATA_FOUND_ON_KEY, requestID, row.Entity.Name, row.KeysValueString()))
+			//}
 		}
 
 		err = s.processErrors(requestID, row, errors, row.Options.Global.EmbedError, "setPKFromUK")

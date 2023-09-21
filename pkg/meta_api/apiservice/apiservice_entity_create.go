@@ -280,7 +280,6 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, acti
 
 		// Постобработка Marshal - каскадная обработка, вычисления, валидация, фильтрация
 		if !errors.HasError() && !innerErrors.HasError() {
-			localErrors := _err.Errors{} // локальные ошибки вложенного метода
 			checkExists := false
 			checkNotExists := false
 			setPKFromUK := false
@@ -295,31 +294,27 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, acti
 				setPKFromUK = true
 			}
 
-			{ // Фильтруем, делаем вычисления POST_MARSHAL
-				if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_POST_MARSHAL, false, true, true, false, false, setPKFromUK); err != nil {
+			{ // Делаем вычисления POST_MARSHAL
+				localErrors := _err.Errors{} // локальные ошибки вложенного метода
+				if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_POST_MARSHAL, false, true, false, false, false, setPKFromUK); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
-			} // Фильтруем, делаем вычисления POST_MARSHAL
+			} // Делаем делаем вычисления POST_MARSHAL
 
-			//{ // Делаем вычисления PRE_PUT
-			//	if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_PRE_PUT, false, true, false, false, false); err != nil {
-			//		errors.Append(requestID, err)
-			//	}
-			//	innerErrors.AppendErrors(localErrors)
-			//} // Делаем вычисления PRE_PUT
+			{ // Делаем вычисления
+				localErrors := _err.Errors{} // локальные ошибки вложенного метода
+				if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_PRE_PUT, false, true, false, false, false, false); err != nil {
+					errors.Append(requestID, err)
+				}
+				innerErrors.AppendErrors(localErrors)
+			} // Делаем вычисления
 
-			//{ // В режиме UPDATE, если row существует по UK - взять его PK
-			//	if action == PERSIST_ACTION_UPDATE {
-			//		if err, localErrors = s.setPKFromUK(ctx, requestID, rowIn); err != nil {
-			//			errors.Append(requestID, err)
-			//		}
-			//		innerErrors.AppendErrors(localErrors)
-			//	}
-			//} // В режиме UPDATE, если row существует по UK - взять его PK
+			//return rowIn, err, errors
 
 			{ // Делаем, валидацию, проверяем наличие записей
-				if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_PRE_PUT, true, true, false, checkExists, checkNotExists, false); err != nil {
+				localErrors := _err.Errors{} // локальные ошибки вложенного метода
+				if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, true, false, false, checkExists, checkNotExists, setPKFromUK); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
