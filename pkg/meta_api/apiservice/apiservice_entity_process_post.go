@@ -70,18 +70,6 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, object *_me
 				innerErrors.AppendErrors(localErrors)
 			}
 
-			//{ // В режиме UPDATE, если row существует по UK - взять его PK
-			//    if setPKFromUK {
-			//        if !(errors.HasError() || innerErrors.HasError()) {
-			//            localErrors := _err.Errors{} // локальные ошибки вложенного метода
-			//            if err, localErrors = s.setPKFromUK(ctx, requestID, row); err != nil {
-			//                errors.Append(requestID, err)
-			//            }
-			//            innerErrors.AppendErrors(localErrors)
-			//        }
-			//    }
-			//} // В режиме UPDATE, если row существует по UK - взять его PK
-
 			// Обработать Composition
 			for composition, compositionRows := range row.CompositionMap {
 
@@ -153,17 +141,17 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, object *_me
 				}
 			}
 
-			{ // В режиме UPDATE, если row существует по UK - взять его PK
-				if setPKFromUK {
-					if !(errors.HasError() || innerErrors.HasError()) {
-						localErrors := _err.Errors{} // локальные ошибки вложенного метода
-						if err, localErrors = s.setPKFromUK(ctx, requestID, row); err != nil {
-							errors.Append(requestID, err)
-						}
-						innerErrors.AppendErrors(localErrors)
-					}
-				}
-			} // В режиме UPDATE, если row существует по UK - взять его PK
+			//{ // В режиме UPDATE, если row существует по UK - взять его PK
+			//	if setPKFromUK {
+			//		if !(errors.HasError() || innerErrors.HasError()) {
+			//			localErrors := _err.Errors{} // локальные ошибки вложенного метода
+			//			if err, localErrors = s.setPKFromUK(ctx, requestID, row); err != nil {
+			//				errors.Append(requestID, err)
+			//			}
+			//			innerErrors.AppendErrors(localErrors)
+			//		}
+			//	}
+			//} // В режиме UPDATE, если row существует по UK - взять его PK
 
 			// Вычисляемые поля
 			if calculate {

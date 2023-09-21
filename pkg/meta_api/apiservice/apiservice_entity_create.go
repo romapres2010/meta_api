@@ -244,9 +244,10 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, acti
 		}()
 
 		switch action {
-		case PERSIST_ACTION_CREATE, PERSIST_ACTION_UPDATE:
+		//case PERSIST_ACTION_CREATE, PERSIST_ACTION_UPDATE:
+		case PERSIST_ACTION_CREATE:
 		default:
-			return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Keys [%s] - incorrect action '%s'", rowOut.Entity.Name, rowOut.KeysValueString(), action)), errors
+			return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Keys [%s] - incorrect action '%s'", rowIn.Entity.Name, rowIn.KeysValueString(), action)), errors
 		}
 
 		// Обрабатываем только структуры
@@ -288,10 +289,10 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, acti
 				checkExists = true
 				checkNotExists = false
 				setPKFromUK = false
-			} else if action == PERSIST_ACTION_UPDATE {
-				checkExists = false
-				checkNotExists = true
-				setPKFromUK = true
+				//} else if action == PERSIST_ACTION_UPDATE {
+				//	checkExists = false
+				//	checkNotExists = true
+				//	setPKFromUK = true
 			}
 
 			{ // Делаем вычисления POST_MARSHAL
@@ -309,8 +310,6 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, acti
 				}
 				innerErrors.AppendErrors(localErrors)
 			} // Делаем вычисления
-
-			//return rowIn, err, errors
 
 			{ // Делаем, валидацию, проверяем наличие записей
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода

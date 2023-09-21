@@ -42,6 +42,18 @@
         },
         {
             "status": "ENABLED",
+            "name": "UK3",
+            "type": "UK",
+            "fields": [
+                "WorkTaskId",
+                "OrderNumber"
+            ],
+            "db_storage": {
+                "direct_sql_where": "deleted_date is null"
+            }
+        },
+        {
+            "status": "ENABLED",
             "name": "FK1",
             "type": "FK",
             "fields": [

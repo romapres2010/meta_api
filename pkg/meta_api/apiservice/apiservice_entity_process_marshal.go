@@ -37,7 +37,6 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 				if cascadeUp != 0 {
 					//  уровень уменьшаем на 1, 0 - означает только себя
 					localErrors := _err.Errors{} // локальные ошибки вложенного метода
-					//if err, localErrors = s.processAssociations(ctx, requestID, nil, row, action, exprAction, cascadeUp-1, cascadeDown, validate, calculate, s.marshalAssociation); err != nil {
 					// У Association не должно быть своих Composition
 					if err, localErrors = s.processAssociations(ctx, requestID, nil, row, action, exprAction, cascadeUp-1, 0, validate, calculate, s.marshalAssociation); err != nil {
 						errors.Append(requestID, err)
