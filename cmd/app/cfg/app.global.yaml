@@ -181,6 +181,16 @@ http_service:
             params: "{entity}/{format}"                 # Параметры сервиса с виде {id:[0-9]+}
             method: "POST"                              # HTTP метод: GET, POST, ...
             handler_name: "ApiCreateHandler"            # Имя функции обработчика
+        ApiUpdateHandler:               # Сервис отвечает за создание строки в БД
+            enabled: true                               # Признак включен ли сервис
+            application: "app"                          # Приложение к которому относится сервис
+            module: "system"                            # Модуль к которому относится сервис
+            service: "entity_update"                    # Имя сервиса
+            version: "v1.0.0"                           # Версия сервиса
+            full_path: "/app/system/entities"           # URI сервиса /Application.Module.Service.APIVersion или /Application/APIVersion/Module/Service
+            params: "{entity}/{format}"                 # Параметры сервиса с виде {id:[0-9]+}
+            method: "PUT"                               # HTTP метод: GET, POST, ...
+            handler_name: "ApiUpdateHandler"            # Имя функции обработчика
         ApiGetEntityMetaHandler:               # Сервис отвечает за извлечение мата данные entity
             enabled: true                               # Признак включен ли сервис
             application: "app"                          # Приложение к которому относится сервис

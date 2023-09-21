@@ -52,4 +52,5 @@ type GlobalOptions struct {
 	StaticFiltering  bool   // [filter] признак статической фильтрации
 	Persist          bool   // [persist] признак, что отправлять данные в хранилище
 	KeepLock         bool   // признак блокировать данные в cache
+	UseUKVSPK        bool   // использовать UK для идентификации строки при Update / Delete
 }

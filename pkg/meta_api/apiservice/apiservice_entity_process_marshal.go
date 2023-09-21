@@ -13,7 +13,7 @@ import (
 )
 
 // processMarshal - в ходе разбора сообщения marshaling
-func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_meta.Object, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, useExistRow bool) (err error, errors _err.Errors) {
+func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_meta.Object, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (err error, errors _err.Errors) {
 	if s != nil && row != nil {
 
 		tic := time.Now()
@@ -31,6 +31,14 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 		if row.IsSlice {
 			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if row.IsSlice {}", []interface{}{s, row}).PrintfError(), errors
 		} else {
+
+			//{ // Если row существует по UK - взять его PK
+			//	localErrors := _err.Errors{} // локальные ошибки вложенного метода
+			//	if err, localErrors = s.setPKFromUK(ctx, requestID, row); err != nil {
+			//		errors.Append(requestID, err)
+			//	}
+			//	innerErrors.AppendErrors(localErrors)
+			//} // Если row существует по UK - взять его PK
 
 			// Обработать FK M:1 - при отрицательном cascadeUp - обрабатываем все уровни без ограничений
 			if row.Entity.HasAssociations() {
@@ -174,15 +182,14 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 			{ // Рекурсивная обработка каскадно
 				if associationRow != nil {
 					localErrors := _err.Errors{} // локальные ошибки вложенного метода
-					if err, localErrors = s.processMarshal(ctx, requestID, associationRow, action, exprAction, cascadeUp, cascadeDown, validate, calculate, true); err != nil {
+					if err, localErrors = s.processMarshal(ctx, requestID, associationRow, action, exprAction, cascadeUp, cascadeDown, validate, calculate); err != nil {
 						errors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
 					}
 					innerErrors.AppendErrors(localErrors)
 				}
 			} // Рекурсивная обработка каскадно
 
-			{ // Если строка существует по PK UK - взять ее, иначе ошибка
-				//if useExistRow {
+			{ // Если association существует по PK UK - взять ее, иначе ошибка
 				for _, key := range associationRow.Entity.Keys() {
 					if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
 						exists, rowUK, ukKeyArgs, err, localErrors := s.getByKeyUnsafe(ctx, requestID, associationRow.Entity, associationRow.Options, associationRow, key)
@@ -196,14 +203,13 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 							} else {
 								// Данных не найдено при заполненном ключе
 								if !_meta.ArgsAllEmpty(ukKeyArgs) {
-									errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_NO_DATA_FOUND_ON_KEY, requestID, rowOut.Entity.Name, rowOut.KeyValueString(key)))
+									errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_NO_DATA_FOUND, requestID, associationRow.Entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", ukKeyArgs...)))
 								}
 							}
 						}
 					}
 				}
-				//}
-			} // Если строка существует по PK UK - взять ее, иначе ошибка
+			} // Если association существует по PK UK - взять ее, иначе ошибка
 
 			// Вычисляемые поля после рекурсивной обработкой, чтобы они попали в родительские объекты
 			if calculate {
@@ -217,6 +223,7 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 			_log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), len(errors))
 			err = s.processErrors(requestID, associationRow, errors, rowOut.Options.Global.EmbedError, "Association marshal")
 			return associationRow, keyArgs, err, errors
+
 		} else {
 			// Данных нет, обрабатывать не чего
 			return nil, nil, nil, errors
@@ -350,7 +357,7 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowI
 				{ // Рекурсивная обработка каскадно
 					if compositionDestRow != nil {
 						localErrors := _err.Errors{} // локальные ошибки вложенного метода
-						if err, localErrors = s.processMarshal(ctx, requestID, compositionDestRow, action, exprAction, cascadeUp, cascadeDown, validate, calculate, false); err != nil {
+						if err, localErrors = s.processMarshal(ctx, requestID, compositionDestRow, action, exprAction, cascadeUp, cascadeDown, validate, calculate); err != nil {
 							rowErrors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
 						}
 						//innerErrors.AppendErrors(localErrors)

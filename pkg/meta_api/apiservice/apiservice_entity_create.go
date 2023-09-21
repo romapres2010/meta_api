@@ -18,7 +18,7 @@ import (
 )
 
 // CreateMarshal создать строку во внешнем сервисе
-func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []byte, inFormat string, queryOptions _meta.QueryOptions) (outBuf []byte, outFormat string, err error, errors _err.Errors) {
+func (s *Service) CreateMarshal(ctx context.Context, action Action, entityName string, inBuf []byte, inFormat string, queryOptions _meta.QueryOptions) (outBuf []byte, outFormat string, err error, errors _err.Errors) {
 	requestID := _ctx.FromContextHTTPRequestID(ctx) // RequestID передается через context
 
 	if s != nil && entityName != "" {
@@ -96,7 +96,7 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
 
 			{ // создать строки во внешнем сервисе - поддерживается встраивание ошибок в исходный запрос
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if outObject, err, localErrors = s.createMultiUnsafe(localCtx, requestID, inObject, options.CascadeUp, options.CascadeDown, options.Global.UseCache); err != nil {
+				if outObject, err, localErrors = s.createMultiUnsafe(localCtx, requestID, action, inObject, options.CascadeUp, options.CascadeDown, options.Global.UseCache); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
@@ -109,7 +109,7 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
 
 			{ // создать строку во внешнем сервисе
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if outObject, err, localErrors = s.createSingleUnsafe(localCtx, requestID, inObject, options.CascadeUp, options.CascadeDown, options.Global.UseCache); err != nil {
+				if outObject, err, localErrors = s.createSingleUnsafe(localCtx, requestID, action, inObject, options.CascadeUp, options.CascadeDown, options.Global.UseCache); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
@@ -137,7 +137,7 @@ func (s *Service) CreateMarshal(ctx context.Context, entityName string, inBuf []
 }
 
 // createMultiUnsafe создать строки во внешнем сервисе
-func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, rowsIn *_meta.Object, cascadeUp int, cascadeDown int, useCache bool) (rowsOut *_meta.Object, err error, errors _err.Errors) {
+func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, action Action, rowsIn *_meta.Object, cascadeUp int, cascadeDown int, useCache bool) (rowsOut *_meta.Object, err error, errors _err.Errors) {
 	if s != nil && rowsIn != nil {
 
 		tic := time.Now()
@@ -196,9 +196,9 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, rowsI
 				rowInTmp.SetFromRV(rowInPtrValue)     // Инициируем временный объект
 
 				var rowOut *_meta.Object
-				{ // создать строку во внешнем сервисе
+				{ // обработать строку во внешнем сервисе
 					localErrors := _err.Errors{} // локальные ошибки вложенного метода
-					if rowOut, err, localErrors = s.createSingleUnsafe(ctx, requestID, rowInTmp, cascadeUp, cascadeDown, false); err != nil {
+					if rowOut, err, localErrors = s.createSingleUnsafe(ctx, requestID, action, rowInTmp, cascadeUp, cascadeDown, false); err != nil {
 						// Если ошибки встраиваем, то добавить структуру ответа в общий список
 						if rowsIn.Options.Global.EmbedError && rowOut != nil {
 							rowsOutRV.Set(reflect.Append(rowsOutRV, rowOut.RV)) // добавляем в slice структуру из указателя - ошибки встроены
@@ -209,7 +209,7 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, rowsI
 						rowsOutRV.Set(reflect.Append(rowsOutRV, rowOut.RV)) // Успешная обработка - добавляем в slice структуру из указателя
 					}
 					innerErrors.AppendErrors(localErrors)
-				} // создать строку во внешнем сервисе
+				} // обработать строку во внешнем сервисе
 			}
 		} // Обработаем все строки во входной структуре
 
@@ -227,7 +227,7 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, rowsI
 }
 
 // createSingleUnsafe создать строку во внешнем сервисе
-func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, rowIn *_meta.Object, cascadeUp int, cascadeDown int, useCache bool) (rowOut *_meta.Object, err error, errors _err.Errors) {
+func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, action Action, rowIn *_meta.Object, cascadeUp int, cascadeDown int, useCache bool) (rowOut *_meta.Object, err error, errors _err.Errors) {
 	if s != nil && rowIn != nil {
 
 		tic := time.Now()
@@ -243,6 +243,12 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, rowI
 			}
 		}()
 
+		switch action {
+		case PERSIST_ACTION_CREATE, PERSIST_ACTION_UPDATE:
+		default:
+			return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Keys [%s] - incorrect action '%s'", rowOut.Entity.Name, rowOut.KeysValueString(), action)), errors
+		}
+
 		// Обрабатываем только структуры
 		if rowIn.IsSlice {
 			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowIn.IsSlice {}", []interface{}{s, rowIn}).PrintfError(), errors
@@ -255,36 +261,69 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, rowI
 
 		// Предобработка Marshal - каскадная обработка, вычисления - валидацию не делать
 		if !errors.HasError() && !innerErrors.HasError() {
-			// Вычисляемые поля перед обработкой
+
+			// Вычисляемые поля перед обработкой текущего объекта без рекурсии
 			if !rowIn.Options.Global.SkipCalculation {
 				if err = s.processExprs(ctx, requestID, nil, rowIn, _meta.EXPR_ACTION_PRE_MARSHAL); err != nil {
 					errors.Append(requestID, err)
 				}
 			}
 
-			localErrors := _err.Errors{} // локальные ошибки вложенного метода
-			// Разбираем сообщение, делаем вычисления PRE_MARSHAL, POST_MARSHAL
-			if err, localErrors = s.processMarshal(ctx, requestID, rowIn, PERSIST_ACTION_CREATE, _meta.EXPR_ACTION_MARSHAL, cascadeUp, cascadeDown, false, true, false); err != nil {
-				errors.Append(requestID, err)
-			}
-			innerErrors.AppendErrors(localErrors)
+			{ // Разбираем сообщение, делаем вычисления PRE_MARSHAL, POST_MARSHAL
+				localErrors := _err.Errors{} // локальные ошибки вложенного метода
+				if err, localErrors = s.processMarshal(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, false, true); err != nil {
+					errors.Append(requestID, err)
+				}
+				innerErrors.AppendErrors(localErrors)
+			} // Разбираем сообщение, делаем вычисления PRE_MARSHAL, POST_MARSHAL
 		}
 
 		// Постобработка Marshal - каскадная обработка, вычисления, валидация, фильтрация
 		if !errors.HasError() && !innerErrors.HasError() {
 			localErrors := _err.Errors{} // локальные ошибки вложенного метода
+			checkExists := false
+			checkNotExists := false
+			setPKFromUK := false
 
-			// Обрабатываем проверки на существование записей, фильтруем, делаем вычисления POST_MARSHAL
-			if err, localErrors = s.processPost(ctx, requestID, rowIn, PERSIST_ACTION_CREATE, _meta.EXPR_ACTION_POST_MARSHAL, false, true, true, false, false); err != nil {
-				errors.Append(requestID, err)
+			if action == PERSIST_ACTION_CREATE {
+				checkExists = true
+				checkNotExists = false
+				setPKFromUK = false
+			} else if action == PERSIST_ACTION_UPDATE {
+				checkExists = false
+				checkNotExists = true
+				setPKFromUK = true
 			}
-			innerErrors.AppendErrors(localErrors)
 
-			// Обрабатываем фильтруем делаем вычисления PRE_PUT, валидацию
-			if err, localErrors = s.processPost(ctx, requestID, rowIn, PERSIST_ACTION_CREATE, _meta.EXPR_ACTION_PRE_PUT, true, true, false, true, false); err != nil {
-				errors.Append(requestID, err)
-			}
-			innerErrors.AppendErrors(localErrors)
+			{ // Фильтруем, делаем вычисления POST_MARSHAL
+				if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_POST_MARSHAL, false, true, true, false, false, setPKFromUK); err != nil {
+					errors.Append(requestID, err)
+				}
+				innerErrors.AppendErrors(localErrors)
+			} // Фильтруем, делаем вычисления POST_MARSHAL
+
+			//{ // Делаем вычисления PRE_PUT
+			//	if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_PRE_PUT, false, true, false, false, false); err != nil {
+			//		errors.Append(requestID, err)
+			//	}
+			//	innerErrors.AppendErrors(localErrors)
+			//} // Делаем вычисления PRE_PUT
+
+			//{ // В режиме UPDATE, если row существует по UK - взять его PK
+			//	if action == PERSIST_ACTION_UPDATE {
+			//		if err, localErrors = s.setPKFromUK(ctx, requestID, rowIn); err != nil {
+			//			errors.Append(requestID, err)
+			//		}
+			//		innerErrors.AppendErrors(localErrors)
+			//	}
+			//} // В режиме UPDATE, если row существует по UK - взять его PK
+
+			{ // Делаем, валидацию, проверяем наличие записей
+				if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_PRE_PUT, true, true, false, checkExists, checkNotExists, false); err != nil {
+					errors.Append(requestID, err)
+				}
+				innerErrors.AppendErrors(localErrors)
+			} // Делаем, валидацию, проверяем наличие записей
 		}
 
 		// Если требуется сохранение
@@ -316,7 +355,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, rowI
 				// Поместить данные в globalCache или внешнего источника
 				if !errors.HasError() && !innerErrors.HasError() {
 					localErrors := _err.Errors{} // локальные ошибки вложенного метода
-					if rowOut, err, localErrors = s.persistSingleUnsafe(localCtx, requestID, PERSIST_ACTION_CREATE, rowIn, cascadeUp, cascadeDown, useCache); err != nil {
+					if rowOut, err, localErrors = s.persistSingleUnsafe(localCtx, requestID, action, rowIn, cascadeUp, cascadeDown, useCache); err != nil {
 						errors.Append(requestID, err)
 					}
 					innerErrors.AppendErrors(localErrors)
@@ -334,7 +373,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, rowI
 						}
 					}
 				} else {
-					rowOut = rowIn
+					rowOut = rowIn // Вернем назад исходные данные для встраивания ошибки
 				}
 			} else {
 				rowOut = rowIn // Сохранение не требуется - транслируем назад подготовленные и валидированные данные

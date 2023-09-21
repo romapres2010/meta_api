@@ -23,7 +23,7 @@ const (
 type ExprAction string
 
 const (
-	EXPR_ACTION_NULL         ExprAction = "NULL"       // Фиктивная константа - ни чего не делать
+	EXPR_ACTION_NONE         ExprAction = "NULL"       // Фиктивная константа - ни чего не делать
 	EXPR_ACTION_ALL          ExprAction = "ALL"        // Выполнять все вычисления
 	EXPR_ACTION_GET          ExprAction = "GET"        // Срабатывает POST_GET и INSIDE_GET
 	EXPR_ACTION_POST_FETCH   ExprAction = "POST_FETCH" // Срабатывает сразу после извлечения одной строки из источника хранения

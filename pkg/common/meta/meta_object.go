@@ -231,6 +231,13 @@ func (o *Object) SetFieldRV(field *Field, val reflect.Value) (err error) {
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
 }
 
+func (o *Object) ZeroFieldsRV(fields Fields) (err error) {
+	if o != nil && o.Entity != nil {
+		return o.Entity.ZeroFieldsRV(fields, o)
+	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
+}
+
 func (o *Object) ZeroFieldRV(field *Field) (err error) {
 	if o != nil && o.Entity != nil {
 		return o.Entity.ZeroFieldRV(field, o)
@@ -259,26 +266,28 @@ func (o *Object) FieldsValue(fields Fields) (values []interface{}, err error) {
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
 }
 
-func (o *Object) FieldsRV(fields Fields) (values []reflect.Value, err error) {
+func (o *Object) FieldsRV(fields Fields) (valuesRV []reflect.Value, err error) {
 	if o != nil && o.Entity != nil {
 		return o.Entity.FieldsRV(fields, o)
 	}
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
 }
 
-func (o *Object) SetKeyFieldsRV(key *Key, values []reflect.Value) (err error) {
+func (o *Object) SetFieldsRV(fields Fields, valuesRV []reflect.Value) (err error) {
+	if o != nil && o.Entity != nil {
+		return o.Entity.SetFieldsRV(fields, o, valuesRV)
+	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil {}", []interface{}{o}).PrintfError()
+}
+
+func (o *Object) SetKeyFieldsRV(key *Key, valuesRV []reflect.Value) (err error) {
 	if o != nil && o.Entity != nil && key != nil {
 
-		if len(values) != len(key.fields) {
-			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if len(values) != len(key.fields) {}").PrintfError()
+		if len(valuesRV) != len(key.fields) {
+			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if len(valuesRV) != len(key.fields) {}").PrintfError()
 		}
 
-		for i, field := range key.fields {
-			if err = o.SetFieldRV(field, values[i]); err != nil {
-				return err
-			}
-		}
-		return nil
+		return o.Entity.SetFieldsRV(key.fields, o, valuesRV)
 	}
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && o.Entity != nil && key != nil {}", []interface{}{o}).PrintfError()
 }

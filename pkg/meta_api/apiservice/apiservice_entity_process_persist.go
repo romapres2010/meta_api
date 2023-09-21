@@ -37,7 +37,7 @@ func (s *Service) processPersist(ctx context.Context, requestID uint64, action A
 		//if rowOut.Entity.HasAssociations() && cascadeUp != 0 {
 		//    //  уровень уменьшаем на 1, 0 - означает только себя
 		//    localErrors := _err.Errors{} // локальные ошибки вложенного метода
-		//    if err, localErrors = s.processAssociations(ctx, requestID, rowIn, rowOut, _meta.EXPR_ACTION_NULL, cascadeUp-1, 0, false, false, s.createAssociation); err != nil {
+		//    if err, localErrors = s.processAssociations(ctx, requestID, rowIn, rowOut, _meta.EXPR_ACTION_NONE, cascadeUp-1, 0, false, false, s.createAssociation); err != nil {
 		//        errors.Append(requestID, err)
 		//    }
 		//    innerErrors.AppendErrors(localErrors)
@@ -47,7 +47,7 @@ func (s *Service) processPersist(ctx context.Context, requestID uint64, action A
 		if rowOut.Entity.HasCompositions() && cascadeDown != 0 {
 			//  уровень уменьшаем на 1, 0 - означает только себя
 			localErrors := _err.Errors{} // локальные ошибки вложенного метода
-			if err, localErrors = s.processCompositions(ctx, requestID, rowIn, rowOut, action, exprAction, cascadeUp, cascadeDown-1, false, false, s.pesistComposition); err != nil {
+			if err, localErrors = s.processCompositions(ctx, requestID, rowIn, rowOut, action, exprAction, cascadeUp, cascadeDown-1, false, false, s.persistComposition); err != nil {
 				errors.Append(requestID, err)
 			}
 			innerErrors.AppendErrors(localErrors)
@@ -60,7 +60,7 @@ func (s *Service) processPersist(ctx context.Context, requestID uint64, action A
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowIn != nil && rowOut != nil && rowIn.Options != nil {}", []interface{}{s, rowIn, rowOut}).PrintfError(), errors
 }
 
-func (s *Service) pesistComposition(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (compositionOutRows *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
+func (s *Service) persistComposition(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (compositionOutRows *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
 	if s != nil && rowIn != nil && compositionField != nil && rowIn.Options != nil {
 
 		tic := time.Now()
@@ -83,7 +83,7 @@ func (s *Service) pesistComposition(ctx context.Context, requestID uint64, rowIn
 			if r != nil {
 				compositionOutRows = nil
 				keyArgs = nil
-				err = _recover.GetRecoverError(r, requestID, "pesistComposition", rowIn.Entity.Name)
+				err = _recover.GetRecoverError(r, requestID, "persistComposition", rowIn.Entity.Name)
 			}
 		}()
 

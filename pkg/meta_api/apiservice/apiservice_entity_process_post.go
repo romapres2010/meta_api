@@ -11,7 +11,7 @@ import (
 )
 
 // processPost - рекурсивная пост обработка, включая валидацию и вычисление полей
-func (s *Service) processPost(ctx context.Context, requestID uint64, object *_meta.Object, action Action, exprAction _meta.ExprAction, validate bool, calculate bool, filter bool, checkExists bool, checkNotExists bool) (err error, errors _err.Errors) {
+func (s *Service) processPost(ctx context.Context, requestID uint64, object *_meta.Object, action Action, exprAction _meta.ExprAction, validate bool, calculate bool, filter bool, checkExists bool, checkNotExists bool, setPKFromUK bool) (err error, errors _err.Errors) {
 	if s != nil && object != nil && object.Options != nil {
 
 		tic := time.Now()
@@ -29,11 +29,11 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, object *_me
 
 		if object.IsSlice {
 
-			rowsOut := object // обработка массива - slice
+			rows := object // обработка массива - slice
 
-			for _, rowOut := range rowsOut.Objects {
+			for _, rowOut := range rows.Objects {
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processPost(ctx, requestID, rowOut, action, exprAction, validate, calculate, filter, checkExists, checkNotExists); err != nil {
+				if err, localErrors = s.processPost(ctx, requestID, rowOut, action, exprAction, validate, calculate, filter, checkExists, checkNotExists, setPKFromUK); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
@@ -42,10 +42,10 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, object *_me
 			// Обработать ошибку - встраивать в slice некуда
 			if errors.HasError() {
 				_log.Debug("ERROR: requestID, entityName, duration, errors", requestID, entity.Name, time.Now().Sub(tic), len(errors))
-				if rowsOut.Reference == nil {
+				if rows.Reference == nil {
 					return errors.Error(requestID, fmt.Sprintf("Entity '%s' Slice - error 'Post process'", entity.Name)), errors
 				} else {
-					return errors.Error(requestID, fmt.Sprintf("Entity '%s', Referense '%s', Referense Entity '%s' - error 'Post process'", entity.Name, rowsOut.Reference.Name, rowsOut.Reference.ToEntity().Name)), errors
+					return errors.Error(requestID, fmt.Sprintf("Entity '%s', Referense '%s', Referense Entity '%s' - error 'Post process'", entity.Name, rows.Reference.Name, rows.Reference.ToEntity().Name)), errors
 				}
 			} else {
 				_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
@@ -54,34 +54,46 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, object *_me
 
 		} else {
 
-			rowOut := object // обработка одного объекта - struct
+			row := object // обработка одного объекта - struct
 
 			// Обработать Association
-			for _, associationRow := range rowOut.AssociationMap {
+			for _, associationRow := range row.AssociationMap {
 
-				associationCheckExists := false
-				associationCheckNotExists := false
+				localCheckExists := false
+				localCheckNotExists := false
 
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
 				// Для ассоциаций не проверяем дубли по ключу
-				if err, localErrors = s.processPost(ctx, requestID, associationRow, action, exprAction, validate, calculate, filter, associationCheckExists, associationCheckNotExists); err != nil {
+				if err, localErrors = s.processPost(ctx, requestID, associationRow, action, exprAction, validate, calculate, filter, localCheckExists, localCheckNotExists, setPKFromUK); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
 			}
 
-			// Обработать Composition
-			for composition, compositionRows := range rowOut.CompositionMap {
+			{ // В режиме UPDATE, если row существует по UK - взять его PK
+				if setPKFromUK {
+					if !(errors.HasError() || innerErrors.HasError()) {
+						localErrors := _err.Errors{} // локальные ошибки вложенного метода
+						if err, localErrors = s.setPKFromUK(ctx, requestID, row); err != nil {
+							errors.Append(requestID, err)
+						}
+						innerErrors.AppendErrors(localErrors)
+					}
+				}
+			} // В режиме UPDATE, если row существует по UK - взять его PK
 
-				compositionCheckExists := checkExists
-				compositionCheckNotExists := checkNotExists
+			// Обработать Composition
+			for composition, compositionRows := range row.CompositionMap {
+
+				localCheckExists := checkExists
+				localCheckNotExists := checkNotExists
 
 				if composition.Embed {
-					compositionCheckExists = false
+					localCheckExists = false
 				}
 
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processPost(ctx, requestID, compositionRows, action, exprAction, validate, calculate, filter, compositionCheckExists, compositionCheckNotExists); err != nil {
+				if err, localErrors = s.processPost(ctx, requestID, compositionRows, action, exprAction, validate, calculate, filter, localCheckExists, localCheckNotExists, setPKFromUK); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
@@ -99,15 +111,15 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, object *_me
 							}
 
 							// Фильтрация Composition
-							if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, rowOut, compositionRows, composition); err != nil {
+							if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, row, compositionRows, composition); err != nil {
 								errors.Append(requestID, err)
 							} else {
 								if compositionRowsOut != nil {
 									// Переопределим текущую Composition после фильтрации
-									rowOut.CompositionMap[composition] = compositionRowsOut
+									row.CompositionMap[composition] = compositionRowsOut
 								} else {
 									// Пустой набор после фильтрации - удаляем Composition
-									delete(rowOut.CompositionMap, composition)
+									delete(row.CompositionMap, composition)
 								}
 							}
 						}
@@ -125,15 +137,15 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, object *_me
 							}
 
 							// Фильтрация Composition
-							if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, rowOut, compositionRows, composition); err != nil {
+							if compositionRowsOut, err := s.processCompositionFiltering(requestID, expr, row, compositionRows, composition); err != nil {
 								errors.Append(requestID, err)
 							} else {
 								if compositionRowsOut != nil {
 									// Переопределим текущую Composition после фильтрации
-									rowOut.CompositionMap[composition] = compositionRowsOut
+									row.CompositionMap[composition] = compositionRowsOut
 								} else {
 									// Пустой набор после фильтрации - удаляем Composition
-									delete(rowOut.CompositionMap, composition)
+									delete(row.CompositionMap, composition)
 								}
 							}
 						}
@@ -143,8 +155,8 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, object *_me
 
 			// Вычисляемые поля
 			if calculate {
-				if !rowOut.Options.Global.SkipCalculation {
-					if err = s.processExprs(ctx, requestID, nil, rowOut, exprAction); err != nil {
+				if !row.Options.Global.SkipCalculation {
+					if err = s.processExprs(ctx, requestID, nil, row, exprAction); err != nil {
 						errors.Append(requestID, err)
 					}
 				}
@@ -152,40 +164,43 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, object *_me
 
 			// Валидация данных
 			if validate {
-				if rowOut.Options.Global.Validate && s.validator != nil {
-					if err = s.validator.ValidateObject(requestID, rowOut); err != nil {
+				if row.Options.Global.Validate && s.validator != nil {
+					if err = s.validator.ValidateObject(requestID, row); err != nil {
 						errors.Append(requestID, err)
 					}
 				}
 			}
 
-			// Проверка ключей PK, UK - дубль по ключу
-			if checkExists || checkNotExists {
-				for _, key := range rowOut.Entity.Keys() {
-					if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
-						exists, _, _, err, localErrors := s.getByKeyUnsafe(ctx, requestID, rowOut.Entity, rowOut.Options, rowOut, key)
-						innerErrors.AppendErrors(localErrors)
-						if err != nil {
-							errors.Append(requestID, err)
-						} else {
-							if exists {
-								// Найден дубль по ключу, кроме встраиваемых сущностей
-								if checkExists && !rowOut.Entity.Embed {
-									errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_DUPLICATE_VALUE_ON_KEY, requestID, rowOut.Entity.Name, rowOut.KeyValueString(key)))
-								}
-							} else {
-								// Не найден по ключу - проверяем только PK (Update только по PK)
-								if checkNotExists && key.Type == _meta.KEY_TYPE_PK {
-									errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_NO_DATA_FOUND_ON_KEY, requestID, rowOut.Entity.Name, rowOut.KeyValueString(key)))
+			{ // Проверка ключей PK, UK - дубль по ключу
+				if checkExists || checkNotExists {
+					if !(errors.HasError() || innerErrors.HasError()) {
+						for _, key := range row.Entity.Keys() {
+							if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
+								exists, _, _, err, localErrors := s.getByKeyUnsafe(ctx, requestID, row.Entity, row.Options, row, key)
+								innerErrors.AppendErrors(localErrors)
+								if err != nil {
+									errors.Append(requestID, err)
+								} else {
+									if exists {
+										// Найден дубль по ключу, кроме встраиваемых сущностей
+										if checkExists && !row.Entity.Embed {
+											errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_DUPLICATE_VALUE_ON_KEY, requestID, row.Entity.Name, row.KeyValueString(key)))
+										}
+									} else {
+										// Не найден по ключу - проверяем только PK (Update только по PK)
+										if checkNotExists && key.Type == _meta.KEY_TYPE_PK {
+											errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_NO_DATA_FOUND_ON_KEY, requestID, row.Entity.Name, row.KeyValueString(key)))
+										}
+									}
 								}
 							}
 						}
 					}
 				}
-			}
+			} // Проверка ключей PK, UK - дубль по ключу
 
-			_log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), len(errors))
-			err = s.processErrors(requestID, rowOut, errors, rowOut.Options.Global.EmbedError, "Post process")
+			_log.Debug("END: requestID, row.EntityName, duration, errors", requestID, row.Entity.Name, time.Now().Sub(tic), len(errors))
+			err = s.processErrors(requestID, row, errors, row.Options.Global.EmbedError, "Post process")
 			return err, errors
 		}
 	} else {

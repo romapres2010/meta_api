@@ -54,7 +54,7 @@
                    "name": "Get 'WorkTaskOrderId' from association 'WorkTaskOrder'",
                    "type": "Calculate",
                    "action": "POST_MARSHAL",
-                   "code": "Id != nil ? Id : (WorkTaskOrder?.Id ?? PtrEmptyUUID())",
+                   "code": "Id != nil ? (WorkTaskOrder?.Id != nil ? WorkTaskOrder?.Id : Id) : (WorkTaskOrder?.Id ?? PtrEmptyUUID())",
                    "fields": [
                        "Id",
                        "WorkTaskOrder"
