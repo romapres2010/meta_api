@@ -46,6 +46,7 @@ func (s *Service) GetMarshal(ctx context.Context, entityName string, inFormat st
 		if options, err = s.parseQueryOptions(localCtx, requestID, entity.Name, entity, nil, queryOptions, nil); err != nil {
 			return false, nil, inFormat, err, errors
 		}
+		options.Global.InFormat = inFormat
 
 		// Разрешено ли запрашивать
 		if entity.Modify.RetrieveRestrict {

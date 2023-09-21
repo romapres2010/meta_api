@@ -18,9 +18,8 @@ func (s *Service) processMarshalInterface(ctx context.Context, requestID uint64,
 
 		tic := time.Now()
 		innerErrors := _err.Errors{} // Ошибки вложенных методов
-		var row *_meta.Object
 
-		_log.Debug("START: requestID, row.EntityName", requestID, entity.Name)
+		_log.Debug("START: requestID, EntityName", requestID, entity.Name)
 
 		defer func() {
 			if innerErrors.HasError() {
@@ -29,22 +28,67 @@ func (s *Service) processMarshalInterface(ctx context.Context, requestID uint64,
 		}()
 
 		{
-			// TODO
+			var mapIn map[string]interface{}
+			var ok bool
+			var inFieldsName []string
+			var inFields _meta.FieldsMap
+
+			// На вход получаем map[string]interface{} или *map[string]interface{}
+			if reflect.TypeOf(rowInI).Kind() != reflect.Ptr {
+				mapIn, ok = rowInI.(map[string]interface{})
+				if !ok {
+					return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - marshal error - must be map[string]interface{} got '%s'", entity.Name, reflect.TypeOf(rowInI).Kind().String())), errors
+				}
+			} else {
+				fromMapPtr, ok := rowInI.(*map[string]interface{})
+				if !ok {
+					return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - marshal error - must be map[string]interface{} got '%s'", entity.Name, reflect.TypeOf(rowInI).Kind().String())), errors
+				}
+				mapIn = *fromMapPtr
+			}
+
+			for mapName, _ := range mapIn {
+				inFieldsName = append(inFieldsName, mapName)
+			}
+
+			if len(inFieldsName) > 0 {
+				// Подготовим map с полями, которые нужны
+				inFields, err = s.constructFieldsMap(requestID, entity, inFieldsName, options.Global.InFormat, options.Global.IgnoreExtraField, false)
+				if err != nil {
+					return nil, err, errors
+				}
+			}
+
+			// Создадим структуру под полный список полей
+			rowOut, err = s.newRowRestrict(requestID, entity, options)
+			if err != nil {
+				return nil, err, errors
+			}
+
+			// Скопировать только нужные поля
+			if empty, err := entity.CopyMapToStruct(mapIn, rowOut, inFields); err != nil {
+				return nil, err, errors
+			} else {
+				if empty {
+					// Пустая map - на выход
+					return nil, nil, errors
+				}
+			}
 		}
 
 		// Обработать FK M:1 - при отрицательном cascadeUp - обрабатываем все уровни без ограничений
-		if row.Entity.HasAssociations() {
+		if rowOut.Entity.HasAssociations() {
 			if cascadeUp != 0 {
 				//  уровень уменьшаем на 1, 0 - означает только себя
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
 				// У Association не должно быть своих Composition
-				if err, localErrors = s.processAssociations(ctx, requestID, nil, row, action, exprAction, cascadeUp-1, 0, validate, calculate, s.marshalAssociationInterface); err != nil {
+				if err, localErrors = s.processAssociations(ctx, requestID, nil, rowOut, action, exprAction, cascadeUp-1, 0, validate, calculate, s.marshalAssociationInterface); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
 			} else {
 				// Если разбираем не на всю глубину, то нужно очистить лишние уровни
-				if err = s.clearAssociations(ctx, requestID, row); err != nil {
+				if err = s.clearAssociations(ctx, requestID, rowOut); err != nil {
 					errors.Append(requestID, err)
 				}
 			}
@@ -53,25 +97,25 @@ func (s *Service) processMarshalInterface(ctx context.Context, requestID uint64,
 
 		// Вычисляемые поля, которые зависят от ранее вычисленных Association
 		if calculate {
-			if !row.Options.Global.SkipCalculation {
-				if err = s.processExprs(ctx, requestID, nil, row, _meta.EXPR_ACTION_POST_MARSHAL); err != nil {
+			if !rowOut.Options.Global.SkipCalculation {
+				if err = s.processExprs(ctx, requestID, nil, rowOut, _meta.EXPR_ACTION_POST_MARSHAL); err != nil {
 					errors.Append(requestID, err)
 				}
 			}
 		}
 
 		// Обработать FK 1:M - при отрицательном cascadeDown - обрабатываем все уровни без ограничений
-		if row.Entity.HasCompositions() {
+		if rowOut.Entity.HasCompositions() {
 			if cascadeDown != 0 {
 				//  уровень уменьшаем на 1, 0 - означает только себя
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processCompositions(ctx, requestID, nil, row, action, exprAction, cascadeUp, cascadeDown-1, validate, calculate, s.marshalCompositionInterface); err != nil {
+				if err, localErrors = s.processCompositions(ctx, requestID, nil, rowOut, action, exprAction, cascadeUp, cascadeDown-1, validate, calculate, s.marshalCompositionInterface); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
 			} else {
 				// Если разбираем не на всю глубину, то нужно очистить лишние уровни
-				if err = s.clearCompositions(ctx, requestID, row); err != nil {
+				if err = s.clearCompositions(ctx, requestID, rowOut); err != nil {
 					errors.Append(requestID, err)
 				}
 			}
@@ -79,8 +123,8 @@ func (s *Service) processMarshalInterface(ctx context.Context, requestID uint64,
 
 		// Вычисляемые поля, которые зависят от ранее вычисленных Composition
 		if calculate {
-			if !row.Options.Global.SkipCalculation {
-				if err = s.processExprs(ctx, requestID, nil, row, _meta.EXPR_ACTION_POST_MARSHAL); err != nil {
+			if !rowOut.Options.Global.SkipCalculation {
+				if err = s.processExprs(ctx, requestID, nil, rowOut, _meta.EXPR_ACTION_POST_MARSHAL); err != nil {
 					errors.Append(requestID, err)
 				}
 			}
@@ -88,15 +132,15 @@ func (s *Service) processMarshalInterface(ctx context.Context, requestID uint64,
 
 		// Валидация данных
 		if validate {
-			if row.Options.Global.Validate && s.validator != nil {
-				if err = s.validator.ValidateObject(requestID, row); err != nil {
+			if rowOut.Options.Global.Validate && s.validator != nil {
+				if err = s.validator.ValidateObject(requestID, rowOut); err != nil {
 					errors.Append(requestID, err)
 				}
 			}
 		}
 
-		_log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, row.Entity.Name, time.Now().Sub(tic), len(errors))
-		err = s.processErrors(requestID, row, errors, row.Options.Global.EmbedError, "Marshal")
+		_log.Debug("END: requestID, EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), len(errors))
+		err = s.processErrors(requestID, rowOut, errors, rowOut.Options.Global.EmbedError, "Marshal")
 		return rowOut, err, errors
 	}
 

@@ -42,6 +42,7 @@ func (s *Service) ConvertMarshal(ctx context.Context, entityName string, inBuf [
 		if options, err = s.parseQueryOptions(localCtx, requestID, entity.Name, entity, nil, queryOptions, nil); err != nil {
 			return nil, inFormat, err
 		}
+		options.Global.InFormat = inFormat
 
 		if options.FromEntity == nil {
 			return nil, inFormat, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - query parameter '%s' does not defined - can not convert", entity.Name, s.cfg.QueryOption.FromEntity)).PrintfError()

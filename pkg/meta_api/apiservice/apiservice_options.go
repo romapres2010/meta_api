@@ -335,19 +335,6 @@ func (s *Service) parseGlobalOptions(requestID uint64, entity *_meta.Entity, que
 	if s != nil && queryOptions != nil && gopt != nil && entity != nil {
 
 		var (
-			//skipCacheOption       string // принудительно считать из внешнего источника
-			//useCacheOption        string // принудительно использовать кеширование - имеет приоритет над skip_cache
-			//embedErrorOption      string // встраивать отдельные типы некритичных ошибок в текст ответа
-			//validateOption        string // выполнять валидация данных
-			//txExternalOption      string // идентификатор внешней транзакции
-			//ignoreExtraField      string // игнорировать лишние поля в параметрах запроса
-			//nameFormatOption      string // формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
-			//outFormatOption       string // формат вывода результата 'json', 'yaml', 'xml', 'xsl'
-			//outTraceOption        string // вывод трассировки
-			//multiRowOption        string // признак многострочной обработки
-			//staticFilteringOption string // признак статической фильтрации
-			//persistOption         string // признак, что отправлять данные в хранилище
-			//skipCalculationOption string // принудительно отключить все вычисления
 			skipCacheOption       = queryOptions[s.cfg.QueryOption.SkipCacheFull]        // принудительно считать из внешнего источника
 			useCacheOption        = queryOptions[s.cfg.QueryOption.UseCacheFull]         // принудительно использовать кеширование - имеет приоритет над skip_cache
 			embedErrorOption      = queryOptions[s.cfg.QueryOption.EmbedErrorFull]       // встраивать отдельные типы некритичных ошибок в текст ответа
@@ -362,39 +349,6 @@ func (s *Service) parseGlobalOptions(requestID uint64, entity *_meta.Entity, que
 			persistOption         = queryOptions[s.cfg.QueryOption.PersistFull]          // признак, что отправлять данные в хранилище
 			skipCalculationOption = queryOptions[s.cfg.QueryOption.SkipCalculationFull]  // принудительно отключить все вычисления
 		)
-
-		//for optionName, optionVal := range queryOptions {
-		//	switch optionName {
-		//	case s.cfg.QueryOption.SkipCacheFull:
-		//		skipCacheOption = optionVal
-		//	case s.cfg.QueryOption.UseCacheFull:
-		//		useCacheOption = optionVal
-		//	case s.cfg.QueryOption.EmbedErrorFull:
-		//		embedErrorOption = optionVal
-		//	case s.cfg.QueryOption.ValidateFull:
-		//		validateOption = optionVal
-		//	case s.cfg.QueryOption.TxExternalFull:
-		//		txExternalOption = optionVal
-		//	case s.cfg.QueryOption.IgnoreExtraFieldFull:
-		//		ignoreExtraField = optionVal
-		//	case s.cfg.QueryOption.NameFormatFull:
-		//		nameFormatOption = optionVal
-		//	case s.cfg.QueryOption.OutFormatFull:
-		//		outFormatOption = optionVal
-		//	case s.cfg.QueryOption.OutTraceFull:
-		//		outTraceOption = optionVal
-		//	case s.cfg.QueryOption.MultiRowFull:
-		//		multiRowOption = optionVal
-		//	case s.cfg.QueryOption.StaticFilteringFull:
-		//		staticFilteringOption = optionVal
-		//	case s.cfg.QueryOption.PersistFull:
-		//		persistOption = optionVal
-		//	case s.cfg.QueryOption.SkipCalculationFull:
-		//		skipCalculationOption = optionVal
-		//	default:
-		//		continue
-		//	}
-		//}
 
 		_log.Debug("START: requestID", requestID)
 
@@ -507,7 +461,6 @@ func (s *Service) constructFieldsMap(requestID uint64, entity *_meta.Entity, fie
 				myErr.Details = errDetail
 				// вернем ожидаемый формат структуры
 				if rowExpected, err := s.newRowAll(requestID, entity, nil); err == nil {
-					//myErr.Extra = rowExpected.PtrValue
 					myErr.Extra = rowExpected.Value
 				}
 				return nil, myErr

@@ -61,6 +61,7 @@ func (s *Service) CreateMarshal(ctx context.Context, action Action, entityName s
 		if options, err = s.parseQueryOptions(localCtx, requestID, entity.Name, entity, nil, queryOptions, nil); err != nil {
 			return nil, inFormat, err, errors
 		}
+		options.Global.InFormat = inFormat
 
 		// Разрешено ли вставлять
 		if entity.Modify.CreateRestrict {
@@ -89,18 +90,18 @@ func (s *Service) CreateMarshal(ctx context.Context, action Action, entityName s
 		} // TODO - переделать - для ссылочных полей добавим ограничение - считывать только ключи
 
 		if options.Global.MultiRow {
-			// Распарсить многострочный запрос - список полей для JSON вернется только те, что в запросе
-			if inObject, err = s.unmarshalMulti(requestID, entity, options, inBuf, inFormat, options.Global.IgnoreExtraField); err != nil {
-				return nil, inFormat, err, errors
-			}
-
-			{ // создать строки во внешнем сервисе - поддерживается встраивание ошибок в исходный запрос
-				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if outObject, err, localErrors = s.createMultiUnsafe(localCtx, requestID, action, inObject, options.CascadeUp, options.CascadeDown, options.Global.UseCache); err != nil {
-					errors.Append(requestID, err)
-				}
-				innerErrors.AppendErrors(localErrors)
-			} // создать строки во внешнем сервисе - поддерживается встраивание ошибок в исходный запрос
+			//// Распарсить многострочный запрос - список полей для JSON вернется только те, что в запросе
+			//if inObject, err = s.unmarshalMulti(requestID, entity, options, inBuf, inFormat, options.Global.IgnoreExtraField); err != nil {
+			//	return nil, inFormat, err, errors
+			//}
+			//
+			//{ // создать строки во внешнем сервисе - поддерживается встраивание ошибок в исходный запрос
+			//	localErrors := _err.Errors{} // локальные ошибки вложенного метода
+			//	if outObject, err, localErrors = s.createMultiUnsafe(localCtx, requestID, action, inObject, options.CascadeUp, options.CascadeDown, options.Global.UseCache); err != nil {
+			//		errors.Append(requestID, err)
+			//	}
+			//	innerErrors.AppendErrors(localErrors)
+			//} // создать строки во внешнем сервисе - поддерживается встраивание ошибок в исходный запрос
 
 			{
 				var inInterface []interface{}

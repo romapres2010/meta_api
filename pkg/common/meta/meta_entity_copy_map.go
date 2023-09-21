@@ -62,7 +62,6 @@ func (entity *Entity) CopyMapToStruct(fromMapInterface interface{}, toRow *Objec
 		toRowRV := reflect.Indirect(toRow.RV)
 
 		// Копируем по конкретным именам полей и их индексам
-		// TODO - добавить проверку по лишним полям в fromMap
 		for _, field := range toRow.Entity.StructFields() {
 
 			// Ограничить поля определенным списком

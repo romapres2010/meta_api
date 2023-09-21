@@ -39,6 +39,7 @@ type Options struct {
 // GlobalOptions глобальные опции расчета
 type GlobalOptions struct {
 	NameFormat       string // [name_format] формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
+	InFormat         string // [in_format] формат вывода результата 'json', 'yaml', 'xml', 'xsl'
 	OutFormat        string // [out_format] формат вывода результата 'json', 'yaml', 'xml', 'xsl'
 	TxExternal       uint64 // [tx] идентификатор внешней транзакции
 	SkipCache        bool   // [skip_cache] принудительно считать из внешнего источника
