@@ -13,7 +13,7 @@ import (
 
 // processGet - обработка одной строки при считывании данных, включая валидацию
 func (s *Service) processGet(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (err error, errors _err.Errors) {
-	if s != nil && rowOut != nil && rowOut.Entity != nil && rowOut.Options != nil {
+	if s != nil && rowOut != nil && rowOut.Entity != nil {
 
 		tic := time.Now()
 		innerErrors := _err.Errors{} // Ошибки вложенных методов
@@ -74,7 +74,7 @@ func (s *Service) processGet(ctx context.Context, requestID uint64, rowIn *_meta
 		err = s.processErrors(requestID, rowOut, errors, rowOut.Options.Global.EmbedError, "Get")
 		return err, errors
 	}
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowOut != nil && rowOut.Entity != nil && rowOut.Options != nil {}", []interface{}{s, rowOut}).PrintfError(), errors
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowOut != nil && rowOut.Entity != nil {}", []interface{}{s, rowOut}).PrintfError(), errors
 }
 
 // getAssociation извлечь данные в struct - FK 1:M

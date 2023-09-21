@@ -14,7 +14,7 @@ import (
 
 // processMarshal - в ходе разбора сообщения marshaling
 func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_meta.Object, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, useExistRow bool) (err error, errors _err.Errors) {
-	if s != nil && row != nil && row.Options != nil {
+	if s != nil && row != nil {
 
 		tic := time.Now()
 		innerErrors := _err.Errors{} // Ошибки вложенных методов
@@ -37,7 +37,9 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 				if cascadeUp != 0 {
 					//  уровень уменьшаем на 1, 0 - означает только себя
 					localErrors := _err.Errors{} // локальные ошибки вложенного метода
-					if err, localErrors = s.processAssociations(ctx, requestID, nil, row, action, exprAction, cascadeUp-1, cascadeDown, validate, calculate, s.marshalAssociation); err != nil {
+					//if err, localErrors = s.processAssociations(ctx, requestID, nil, row, action, exprAction, cascadeUp-1, cascadeDown, validate, calculate, s.marshalAssociation); err != nil {
+					// У Associations не должно быть своих Compositions
+					if err, localErrors = s.processAssociations(ctx, requestID, nil, row, action, exprAction, cascadeUp-1, 0, validate, calculate, s.marshalAssociation); err != nil {
 						errors.Append(requestID, err)
 					}
 					innerErrors.AppendErrors(localErrors)
@@ -100,11 +102,11 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 		}
 	}
 
-	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil && row.Options != nil {}", []interface{}{s, row}).PrintfError(), errors
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil {}", []interface{}{s, row}).PrintfError(), errors
 }
 
 func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, associationField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (associationRow *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
-	if s != nil && rowOut != nil && associationField != nil && rowOut.Options != nil {
+	if s != nil && rowOut != nil && associationField != nil {
 
 		tic := time.Now()
 		innerErrors := _err.Errors{} // Ошибки вложенных методов
@@ -184,7 +186,7 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 				for _, key := range associationRow.Entity.Keys() {
 					if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
 						// TODO - добавить локальный cache на время выполнения запроса -целостность чтения на уровне транзакции
-						exists, rowUK, keyArgs, err, localErrors := s.getByKeyUnsafe(ctx, requestID, associationRow.Entity, associationRow.Options, associationRow, key)
+						exists, rowUK, ukKeyArgs, err, localErrors := s.getByKeyUnsafe(ctx, requestID, associationRow.Entity, associationRow.Options, associationRow, key)
 						innerErrors.AppendErrors(localErrors)
 						if err != nil {
 							errors.Append(requestID, err)
@@ -194,8 +196,8 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 								break                              // Не проверяем, что по разным PK UK, получены разные строки
 							} else {
 								// Данных не найдено при заполненном ключе
-								if !_meta.ArgsAllEmpty(keyArgs) {
-									errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_NO_DATA_FOUND, requestID, associationRow.Entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", keyArgs...)))
+								if !_meta.ArgsAllEmpty(ukKeyArgs) {
+									errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_NO_DATA_FOUND, requestID, associationRow.Entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", ukKeyArgs...)))
 								}
 							}
 						}
@@ -221,11 +223,11 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 			return nil, nil, nil, errors
 		}
 	}
-	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowOut != nil  && associationField != nil && rowOut.Options != nil {}", []interface{}{s, rowOut, associationField}).PrintfError(), errors
+	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowOut != nil  && associationField != nil {}", []interface{}{s, rowOut, associationField}).PrintfError(), errors
 }
 
 func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (compositionRows *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
-	if s != nil && rowOut != nil && compositionField != nil && rowOut.Options != nil {
+	if s != nil && rowOut != nil && compositionField != nil {
 
 		tic := time.Now()
 		innerErrors := _err.Errors{} // Ошибки вложенных методов
@@ -376,5 +378,5 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowI
 			return nil, nil, nil, errors
 		}
 	}
-	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowOut != nil && compositionField != nil && rowOut.Options != nil {}", []interface{}{s, rowOut, compositionField}).PrintfError(), errors
+	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowOut != nil && compositionField != nil {}", []interface{}{s, rowOut, compositionField}).PrintfError(), errors
 }
