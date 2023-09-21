@@ -214,6 +214,26 @@ func (s *Service) unmarshalMulti(requestID uint64, entity *_meta.Entity, options
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil && inBuf != nil {}", []interface{}{s, entity.Name}).PrintfError()
 }
 
+// unmarshalMultiInterface - распарсить много строк в структуру
+func (s *Service) unmarshalMultiInterface(requestID uint64, entity *_meta.Entity, inBuf []byte, inFormat string) (rows []interface{}, err error) {
+	if s != nil && entity != nil && inBuf != nil {
+
+		tic := time.Now()
+
+		_log.Debug("START: requestID, entity.Name", requestID, entity.Name)
+
+		err = s.unmarshal(requestID, inBuf, &rows, "unmarshalMulti", entity.Name, inFormat)
+		if err != nil {
+			return nil, err
+		}
+
+		_log.Debug("SUCCESS: requestID, entity.Name, duration", requestID, entity.Name, time.Now().Sub(tic))
+		return rows, nil
+	}
+
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil && inBuf != nil {}", []interface{}{s, entity.Name}).PrintfError()
+}
+
 //// unmarshalSinglePtr - распарсить одну строку в структуру
 //func (s *Service) unmarshalSinglePtr(requestID uint64, entity *_meta.Entity, inBuf []byte, inFormat string, ignoreExtra bool) (rowInPtr interface{}, inFields _meta.fieldsMap, err error) {
 //	if s != nil && entity != nil && inBuf != nil {
