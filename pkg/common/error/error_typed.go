@@ -110,7 +110,8 @@ const ERR_API_REFERENCE_DOES_NOT_EXISTS = "REFERENCE_DOES_NOT_EXISTS"
 const ERR_API_DUPLICATE_VALUE_ON_KEY = "DUPLICATE_VALUE_ON_KEY"
 const ERR_API_MISMATCH_VALUE_ON_KEY = "MISMATCH_VALUE_ON_KEY"
 const ERR_API_NO_DATA_FOUND_ON_KEY = "NO_DATA_FOUND_ON_KEY"
-const ERR_API_NO_DATA_FOUND = "NO_DATA_FOUND"
+
+//const ERR_API_NO_DATA_FOUND = "NO_DATA_FOUND"
 
 // globalTypedErrorMessages - типизированные сообщения
 var globalTypedErrorMessages = map[string]ErrorMessage{
@@ -203,5 +204,5 @@ var globalTypedErrorMessages = map[string]ErrorMessage{
 	ERR_API_DUPLICATE_VALUE_ON_KEY:           {ERR_API_DUPLICATE_VALUE_ON_KEY, "Entity '%s' Key '%s' - duplicate value"},
 	ERR_API_NO_DATA_FOUND_ON_KEY:             {ERR_API_NO_DATA_FOUND_ON_KEY, "Entity '%s' Key '%s' - no data found"},
 	ERR_API_MISMATCH_VALUE_ON_KEY:            {ERR_API_MISMATCH_VALUE_ON_KEY, "Entity '%s' Key '%s' - mismatch value with Key '%s'"},
-	ERR_API_NO_DATA_FOUND:                    {ERR_API_NO_DATA_FOUND, "Entity '%s' Key '%s'['%s']=['%s'] - no data found"},
+	//ERR_API_NO_DATA_FOUND:                    {ERR_API_NO_DATA_FOUND, "Entity '%s' Key '%s'['%s']=['%s'] - no data found"},
 }

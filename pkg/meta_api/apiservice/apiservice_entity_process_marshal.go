@@ -38,7 +38,7 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 					//  уровень уменьшаем на 1, 0 - означает только себя
 					localErrors := _err.Errors{} // локальные ошибки вложенного метода
 					//if err, localErrors = s.processAssociations(ctx, requestID, nil, row, action, exprAction, cascadeUp-1, cascadeDown, validate, calculate, s.marshalAssociation); err != nil {
-					// У Associations не должно быть своих Compositions
+					// У Association не должно быть своих Composition
 					if err, localErrors = s.processAssociations(ctx, requestID, nil, row, action, exprAction, cascadeUp-1, 0, validate, calculate, s.marshalAssociation); err != nil {
 						errors.Append(requestID, err)
 					}
@@ -52,7 +52,7 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 
 			}
 
-			// Вычисляемые поля
+			// Вычисляемые поля, которые зависят от ранее вычисленных Association
 			if calculate {
 				if !row.Options.Global.SkipCalculation {
 					if err = s.processExprs(ctx, requestID, nil, row, _meta.EXPR_ACTION_POST_MARSHAL); err != nil {
@@ -78,7 +78,7 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 				}
 			}
 
-			// Вычисляемые поля
+			// Вычисляемые поля, которые зависят от ранее вычисленных Composition
 			if calculate {
 				if !row.Options.Global.SkipCalculation {
 					if err = s.processExprs(ctx, requestID, nil, row, _meta.EXPR_ACTION_POST_MARSHAL); err != nil {
@@ -185,7 +185,6 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 				//if useExistRow {
 				for _, key := range associationRow.Entity.Keys() {
 					if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
-						// TODO - добавить локальный cache на время выполнения запроса -целостность чтения на уровне транзакции
 						exists, rowUK, ukKeyArgs, err, localErrors := s.getByKeyUnsafe(ctx, requestID, associationRow.Entity, associationRow.Options, associationRow, key)
 						innerErrors.AppendErrors(localErrors)
 						if err != nil {
@@ -197,7 +196,7 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 							} else {
 								// Данных не найдено при заполненном ключе
 								if !_meta.ArgsAllEmpty(ukKeyArgs) {
-									errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_NO_DATA_FOUND, requestID, associationRow.Entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", ukKeyArgs...)))
+									errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_NO_DATA_FOUND_ON_KEY, requestID, rowOut.Entity.Name, rowOut.KeyValueString(key)))
 								}
 							}
 						}

@@ -163,20 +163,19 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, object *_me
 			if checkExists || checkNotExists {
 				for _, key := range rowOut.Entity.Keys() {
 					if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
-						// TODO - добавить локальный cache на время выполнения запроса -целостность чтения на уровне транзакции
 						exists, _, _, err, localErrors := s.getByKeyUnsafe(ctx, requestID, rowOut.Entity, rowOut.Options, rowOut, key)
 						innerErrors.AppendErrors(localErrors)
 						if err != nil {
 							errors.Append(requestID, err)
 						} else {
 							if exists {
-								// Найден дубль по ключу
-								if checkExists {
+								// Найден дубль по ключу, кроме встраиваемых сущностей
+								if checkExists && !rowOut.Entity.Embed {
 									errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_DUPLICATE_VALUE_ON_KEY, requestID, rowOut.Entity.Name, rowOut.KeyValueString(key)))
 								}
 							} else {
-								// Не найден по ключу
-								if checkNotExists {
+								// Не найден по ключу - проверяем только PK (Update только по PK)
+								if checkNotExists && key.Type == _meta.KEY_TYPE_PK {
 									errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_NO_DATA_FOUND_ON_KEY, requestID, rowOut.Entity.Name, rowOut.KeyValueString(key)))
 								}
 							}
