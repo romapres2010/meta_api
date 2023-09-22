@@ -13,7 +13,7 @@ import (
 )
 
 // processPersist - создание одной строки и всех подчиненных объектов этой строки
-func (s *Service) processPersist(ctx context.Context, requestID uint64, action Action, exprAction _meta.ExprAction, rowIn *_meta.Object, rowOut *_meta.Object, cascadeUp int, cascadeDown int) (err error, errors _err.Errors) {
+func (s *Service) processPersist(ctx context.Context, requestID uint64, action Action, exprAction _meta.ExprAction, rowIn *_meta.Object, rowOut *_meta.Object, cascadeUp int, cascadeDown int, addCrossRef bool) (err error, errors _err.Errors) {
 	if s != nil && rowIn != nil && rowOut != nil && rowIn.Options != nil {
 
 		tic := time.Now()
@@ -47,7 +47,7 @@ func (s *Service) processPersist(ctx context.Context, requestID uint64, action A
 		if rowOut.Entity.HasCompositions() && cascadeDown != 0 {
 			//  уровень уменьшаем на 1, 0 - означает только себя
 			localErrors := _err.Errors{} // локальные ошибки вложенного метода
-			if err, localErrors = s.processCompositions(ctx, requestID, rowIn, rowOut, action, exprAction, cascadeUp, cascadeDown-1, false, false, s.persistComposition); err != nil {
+			if err, localErrors = s.processCompositions(ctx, requestID, rowIn, rowOut, action, exprAction, cascadeUp, cascadeDown-1, false, false, false, s.persistComposition); err != nil {
 				errors.Append(requestID, err)
 			}
 			innerErrors.AppendErrors(localErrors)
@@ -60,7 +60,7 @@ func (s *Service) processPersist(ctx context.Context, requestID uint64, action A
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowIn != nil && rowOut != nil && rowIn.Options != nil {}", []interface{}{s, rowIn, rowOut}).PrintfError(), errors
 }
 
-func (s *Service) persistComposition(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (compositionOutRows *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
+func (s *Service) persistComposition(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, addCrossRef bool) (compositionOutRows *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
 	if s != nil && rowIn != nil && compositionField != nil && rowIn.Options != nil {
 
 		tic := time.Now()

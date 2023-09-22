@@ -220,7 +220,7 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, entity *_meta
 		if exists && !errors.HasError() && !innerErrors.HasError() {
 			// Пост обработка только для полей, которые нужно возвращать
 			localErrors := _err.Errors{} // локальные ошибки вложенного метода
-			if err, localErrors = s.processGet(ctx, requestID, nil, rowOut, PERSIST_ACTION_GET, _meta.EXPR_ACTION_POST_FETCH, 0, 0, false, true); err != nil {
+			if err, localErrors = s.processGet(ctx, requestID, nil, rowOut, PERSIST_ACTION_GET, _meta.EXPR_ACTION_POST_FETCH, 0, 0, false, true, false); err != nil {
 				errors.Append(requestID, err)
 			}
 			innerErrors.AppendErrors(localErrors)
@@ -229,7 +229,7 @@ func (s *Service) getUnsafe(ctx context.Context, requestID uint64, entity *_meta
 		// Постобработка - каскадная обработка, вычисления, валидация
 		if exists && !errors.HasError() && !innerErrors.HasError() {
 			localErrors := _err.Errors{} // локальные ошибки вложенного метода
-			if err, localErrors = s.processGet(ctx, requestID, nil, rowOut, PERSIST_ACTION_GET, _meta.EXPR_ACTION_INSIDE_GET, cascadeUp, cascadeDown, rowOut.Options.Global.Validate, true); err != nil {
+			if err, localErrors = s.processGet(ctx, requestID, nil, rowOut, PERSIST_ACTION_GET, _meta.EXPR_ACTION_INSIDE_GET, cascadeUp, cascadeDown, rowOut.Options.Global.Validate, true, false); err != nil {
 				errors.Append(requestID, err)
 			}
 			innerErrors.AppendErrors(localErrors)

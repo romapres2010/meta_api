@@ -108,28 +108,36 @@ func (s *Service) createSingleInterfaceUnsafe(ctx context.Context, requestID uin
 		}()
 
 		switch action {
-		//case PERSIST_ACTION_CREATE, PERSIST_ACTION_UPDATE:
+		case PERSIST_ACTION_UPDATE:
+			if entity.Modify.UpdateRestrict {
+				return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to update", entity.Name)), errors
+			}
 		case PERSIST_ACTION_CREATE:
+			if entity.Modify.CreateRestrict {
+				return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name)), errors
+			}
 		default:
 			return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', - incorrect action '%s'", entity.Name, action)), errors
-		}
-
-		// Разрешено ли создавать
-		if entity.Modify.CreateRestrict {
-			return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name)), errors
 		}
 
 		// Предобработка Marshal - каскадная обработка, вычисления - валидацию не делать
 		if !errors.HasError() && !innerErrors.HasError() {
 
-			{ // Разбираем сообщение, делаем вычисления PRE_MARSHAL, POST_MARSHAL
+			// Сформировать struct из map[string]interface{} и скопировать только нужные поля
+			if rowIn, err = s.marshalMapToStruct(requestID, entity, options, rowInI, true); err != nil {
+				//if rowIn, err = s.marshalMapToStruct(requestID, entity, options, rowInI, false); err != nil {
+				return nil, err, errors
+			}
+
+			{ // Разбираем сообщение
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if rowIn, err, localErrors = s.processMarshalInterface(ctx, requestID, action, entity, options, rowInI, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, false, true); err != nil {
-					return nil, err, errors
-					//errors.Append(requestID, err)
+				if err, localErrors = s.processMarshal2(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, false, false, false); err != nil {
+					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
-			} // Разбираем сообщение, делаем вычисления PRE_MARSHAL, POST_MARSHAL
+			} // Разбираем сообщение
+
+			return rowIn, err, errors
 
 			// Вычисляемые поля перед обработкой текущего объекта без рекурсии
 			if !options.Global.SkipCalculation {
@@ -140,7 +148,7 @@ func (s *Service) createSingleInterfaceUnsafe(ctx context.Context, requestID uin
 
 			{ // Разбираем сообщение, делаем вычисления PRE_MARSHAL, POST_MARSHAL
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processMarshal(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, false, true); err != nil {
+				if err, localErrors = s.processMarshal(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, false, true, true); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)

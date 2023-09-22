@@ -13,7 +13,7 @@ import (
 )
 
 // processMarshal - в ходе разбора сообщения marshaling
-func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_meta.Object, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (err error, errors _err.Errors) {
+func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_meta.Object, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, addCrossRef bool) (err error, errors _err.Errors) {
 	if s != nil && row != nil {
 
 		tic := time.Now()
@@ -38,7 +38,7 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 					//  уровень уменьшаем на 1, 0 - означает только себя
 					localErrors := _err.Errors{} // локальные ошибки вложенного метода
 					// У Association не должно быть своих Composition
-					if err, localErrors = s.processAssociations(ctx, requestID, nil, row, action, exprAction, cascadeUp-1, 0, validate, calculate, s.marshalAssociation); err != nil {
+					if err, localErrors = s.processAssociations(ctx, requestID, nil, row, action, exprAction, cascadeUp-1, 0, validate, calculate, addCrossRef, s.marshalAssociation); err != nil {
 						errors.Append(requestID, err)
 					}
 					innerErrors.AppendErrors(localErrors)
@@ -65,7 +65,7 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 				if cascadeDown != 0 {
 					//  уровень уменьшаем на 1, 0 - означает только себя
 					localErrors := _err.Errors{} // локальные ошибки вложенного метода
-					if err, localErrors = s.processCompositions(ctx, requestID, nil, row, action, exprAction, cascadeUp, cascadeDown-1, validate, calculate, s.marshalComposition); err != nil {
+					if err, localErrors = s.processCompositions(ctx, requestID, nil, row, action, exprAction, cascadeUp, cascadeDown-1, validate, calculate, addCrossRef, s.marshalComposition); err != nil {
 						errors.Append(requestID, err)
 					}
 					innerErrors.AppendErrors(localErrors)
@@ -104,7 +104,7 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil {}", []interface{}{s, row}).PrintfError(), errors
 }
 
-func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, associationField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (associationRow *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
+func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, associationField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, addCrossRef bool) (associationRow *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
 	if s != nil && rowOut != nil && associationField != nil {
 
 		tic := time.Now()
@@ -173,7 +173,7 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 			{ // Рекурсивная обработка каскадно
 				if associationRow != nil {
 					localErrors := _err.Errors{} // локальные ошибки вложенного метода
-					if err, localErrors = s.processMarshal(ctx, requestID, associationRow, action, exprAction, cascadeUp, cascadeDown, validate, calculate); err != nil {
+					if err, localErrors = s.processMarshal(ctx, requestID, associationRow, action, exprAction, cascadeUp, cascadeDown, validate, calculate, addCrossRef); err != nil {
 						errors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
 					}
 					innerErrors.AppendErrors(localErrors)
@@ -223,7 +223,7 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowOut != nil  && associationField != nil {}", []interface{}{s, rowOut, associationField}).PrintfError(), errors
 }
 
-func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (compositionRows *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
+func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, addCrossRef bool) (compositionRows *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
 	if s != nil && rowOut != nil && compositionField != nil {
 
 		tic := time.Now()
@@ -348,7 +348,7 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowI
 				{ // Рекурсивная обработка каскадно
 					if compositionDestRow != nil {
 						localErrors := _err.Errors{} // локальные ошибки вложенного метода
-						if err, localErrors = s.processMarshal(ctx, requestID, compositionDestRow, action, exprAction, cascadeUp, cascadeDown, validate, calculate); err != nil {
+						if err, localErrors = s.processMarshal(ctx, requestID, compositionDestRow, action, exprAction, cascadeUp, cascadeDown, validate, calculate, addCrossRef); err != nil {
 							rowErrors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
 						}
 						//innerErrors.AppendErrors(localErrors)

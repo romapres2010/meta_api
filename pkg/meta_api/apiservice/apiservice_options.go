@@ -427,12 +427,24 @@ func (s *Service) constructFieldsMap(requestID uint64, entity *_meta.Entity, fie
 
 					// Если поле является ссылкой, то нужно добавить все поля этой ссылки, чтобы они выбирались из БД
 					if field.InternalType == _meta.FIELD_TYPE_ASSOCIATION || field.InternalType == _meta.FIELD_TYPE_COMPOSITION {
+
 						ref := field.Reference()
 						if ref != nil {
 							ref.AddFieldsToMap(&fieldsMap)
 						} else {
 							errDetail = append(errDetail, fmt.Sprintf("Entity '%s', Reference '%s' - empty 'Reference' pointer", entity.Name, field.Name))
 						}
+
+						//// Добавить себя в реверсивную ссылку Composition-Association
+						//if toReference := ref.ToReference(); toReference != nil {
+						//	// Реверсивная reference должна быть типа Association
+						//	if toReference.Type == _meta.REFERENCE_TYPE_ASSOCIATION {
+						//		// toReference.field - поле зеркального данному Composition-Association
+						//		if associationField := toReference.Field(); associationField != nil {
+						//
+						//		}
+						//	}
+						//}
 					}
 
 					// Если поле входит в состав ссылки, то нужно добавить эту ссылку как поле и все поля этой ссылки
@@ -447,10 +459,25 @@ func (s *Service) constructFieldsMap(requestID uint64, entity *_meta.Entity, fie
 					}
 
 				} else {
-
 					// не найденные поля игнорируем, если в них есть "." - это может относиться к вложенным сущностям
 					if !(ignoreExtra || strings.ContainsAny(fieldName, ".")) {
 						errDetail = append(errDetail, fmt.Sprintf("Entity '%s' has not have enabled field '%s', '%s'='%s'", entity.Name, fieldName, s.cfg.QueryOption.NameFormat, nameFormat))
+					}
+				}
+			}
+
+			// Добавим реверсивную ссылку Composition-Association
+			if addRefFields {
+				// создадим в момент первого использования, так как может и не существовать запрошенного поля
+				if fieldsMap == nil {
+					fieldsMap = make(_meta.FieldsMap, len(entity.StructFields())) // максимальное количество равно всем полям структуры
+				}
+
+				for _, ref := range entity.References() {
+					if ref.Type == _meta.REFERENCE_TYPE_ASSOCIATION {
+						if refField := ref.Field(); refField != nil {
+							fieldsMap[refField.Name] = refField
+						}
 					}
 				}
 			}

@@ -20,7 +20,6 @@ func (s *Service) marshalMapToStruct(requestID uint64, entity *_meta.Entity, opt
 		var ok bool
 		var inFieldsName []string
 		var inFields _meta.FieldsMap
-		var localOptions = options
 
 		// На вход получаем map[string]interface{} или *map[string]interface{}
 		if reflect.TypeOf(rowInI).Kind() != reflect.Ptr {
@@ -36,42 +35,43 @@ func (s *Service) marshalMapToStruct(requestID uint64, entity *_meta.Entity, opt
 			mapIn = *fromMapPtr
 		}
 
-		// Список полей для копирования
-		for fieldName, _ := range mapIn {
-			inFieldsName = append(inFieldsName, fieldName)
-		}
+		if restrictOutFields {
+			// Список полей для копирования
+			for fieldName, _ := range mapIn {
+				inFieldsName = append(inFieldsName, fieldName)
+			}
 
-		if len(inFieldsName) > 0 {
-			// Подготовим map с полями, которые нужны
-			inFields, err = s.constructFieldsMap(requestID, entity, inFieldsName, options.Global.InFormat, options.Global.IgnoreExtraField, false)
+			if len(inFieldsName) > 0 {
+				// Подготовим map с полями, которые нужны
+				inFields, err = s.constructFieldsMap(requestID, entity, inFieldsName, options.Global.InFormat, options.Global.IgnoreExtraField, true)
+				if err != nil {
+					return nil, err
+				}
+			} else {
+				// на входе нет данных - пустой объект не создаем
+				return nil, nil
+			}
+
+			// Ограничить поля выходной структуры, тем, что в map - используется для update
+			localOptions := options.Clone()
+			localOptions.Fields = inFields
+
+			// Создадим структуру под пришедший на вход список полей
+			rowOut, err = s.newRowRestrict(requestID, entity, localOptions)
 			if err != nil {
 				return nil, err
 			}
 		} else {
-			// на входе нет данных - пустой объект не создаем
-			return nil, nil
-		}
-
-		// Ограничить поля выходной структуры, тем, что в map - используется для update
-		if restrictOutFields {
-			localOptions = options.Clone()
-			localOptions.Fields = inFields
-		}
-
-		// Создадим структуру под полный или пришедший на вход список полей
-		rowOut, err = s.newRowRestrict(requestID, entity, localOptions)
-		if err != nil {
-			return nil, err
+			// Создадим структуру под полный список полей
+			rowOut, err = s.newRowAll(requestID, entity, options)
+			if err != nil {
+				return nil, err
+			}
 		}
 
 		// Скопировать только нужные поля
-		if empty, err := entity.CopyMapToStruct(mapIn, rowOut, inFields); err != nil {
+		if _, err = entity.CopyMapToStruct(mapIn, rowOut, inFields); err != nil {
 			return nil, err
-		} else {
-			if empty {
-				// Пустая map - на выход
-				return nil, nil
-			}
 		}
 
 		return rowOut, nil
@@ -80,13 +80,13 @@ func (s *Service) marshalMapToStruct(requestID uint64, entity *_meta.Entity, opt
 }
 
 // processMarshal - в ходе разбора сообщения marshaling
-func (s *Service) processMarshalInterface(ctx context.Context, requestID uint64, action Action, entity *_meta.Entity, options *_meta.Options, rowInI interface{}, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (rowOut *_meta.Object, err error, errors _err.Errors) {
-	if s != nil && rowInI != nil {
+func (s *Service) processMarshal2(ctx context.Context, requestID uint64, row *_meta.Object, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, addCrossRef bool) (err error, errors _err.Errors) {
+	if s != nil && row != nil {
 
 		tic := time.Now()
 		innerErrors := _err.Errors{} // Ошибки вложенных методов
 
-		_log.Debug("START: requestID, EntityName", requestID, entity.Name)
+		_log.Debug("START: requestID, row.EntityName", requestID, row.Entity.Name)
 
 		defer func() {
 			if innerErrors.HasError() {
@@ -94,84 +94,78 @@ func (s *Service) processMarshalInterface(ctx context.Context, requestID uint64,
 			}
 		}()
 
-		// Сформировать struct из map[string]interface{} и скопировать только нужные поля
-		if rowOut, err = s.marshalMapToStruct(requestID, entity, options, rowInI, true); err != nil {
-			//if rowOut, err = s.marshalMapToStruct(requestID, entity, options, rowInI, false); err != nil {
-			return nil, err, errors
-		}
-
 		// Обработать FK M:1 - при отрицательном cascadeUp - обрабатываем все уровни без ограничений
-		if rowOut.Entity.HasAssociations() {
+		if row.Entity.HasAssociations() {
 			if cascadeUp != 0 {
 				//  уровень уменьшаем на 1, 0 - означает только себя
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
 				// У Association не должно быть своих Composition
-				if err, localErrors = s.processAssociations(ctx, requestID, nil, rowOut, action, exprAction, cascadeUp-1, 0, validate, calculate, s.marshalAssociationInterface); err != nil {
+				if err, localErrors = s.processAssociations(ctx, requestID, nil, row, action, exprAction, cascadeUp-1, 0, validate, calculate, addCrossRef, s.marshalAssociation2); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
 			} else {
 				// Если разбираем не на всю глубину, то нужно очистить лишние уровни
-				if err = s.clearAssociations(ctx, requestID, rowOut); err != nil {
+				if err = s.clearAssociations(ctx, requestID, row); err != nil {
 					errors.Append(requestID, err)
 				}
 			}
 
 		}
 
-		// Вычисляемые поля, которые зависят от ранее вычисленных Association
-		if calculate {
-			if !rowOut.Options.Global.SkipCalculation {
-				if err = s.processExprs(ctx, requestID, nil, rowOut, _meta.EXPR_ACTION_POST_MARSHAL); err != nil {
-					errors.Append(requestID, err)
-				}
-			}
-		}
+		//// Вычисляемые поля, которые зависят от ранее вычисленных Association
+		//if calculate {
+		//	if !row.Options.Global.SkipCalculation {
+		//		if err = s.processExprs(ctx, requestID, nil, row, _meta.EXPR_ACTION_POST_MARSHAL); err != nil {
+		//			errors.Append(requestID, err)
+		//		}
+		//	}
+		//}
 
 		// Обработать FK 1:M - при отрицательном cascadeDown - обрабатываем все уровни без ограничений
-		if rowOut.Entity.HasCompositions() {
+		if row.Entity.HasCompositions() {
 			if cascadeDown != 0 {
 				//  уровень уменьшаем на 1, 0 - означает только себя
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processCompositions(ctx, requestID, nil, rowOut, action, exprAction, cascadeUp, cascadeDown-1, validate, calculate, s.marshalCompositionInterface); err != nil {
+				if err, localErrors = s.processCompositions(ctx, requestID, nil, row, action, exprAction, cascadeUp, cascadeDown-1, validate, calculate, addCrossRef, s.marshalComposition2); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
 			} else {
 				// Если разбираем не на всю глубину, то нужно очистить лишние уровни
-				if err = s.clearCompositions(ctx, requestID, rowOut); err != nil {
+				if err = s.clearCompositions(ctx, requestID, row); err != nil {
 					errors.Append(requestID, err)
 				}
 			}
 		}
 
-		// Вычисляемые поля, которые зависят от ранее вычисленных Composition
-		if calculate {
-			if !rowOut.Options.Global.SkipCalculation {
-				if err = s.processExprs(ctx, requestID, nil, rowOut, _meta.EXPR_ACTION_POST_MARSHAL); err != nil {
-					errors.Append(requestID, err)
-				}
-			}
-		}
+		//// Вычисляемые поля, которые зависят от ранее вычисленных Composition
+		//if calculate {
+		//	if !row.Options.Global.SkipCalculation {
+		//		if err = s.processExprs(ctx, requestID, nil, row, _meta.EXPR_ACTION_POST_MARSHAL); err != nil {
+		//			errors.Append(requestID, err)
+		//		}
+		//	}
+		//}
+		//
+		//// Валидация данных
+		//if validate {
+		//	if row.Options.Global.Validate && s.validator != nil {
+		//		if err = s.validator.ValidateObject(requestID, row); err != nil {
+		//			errors.Append(requestID, err)
+		//		}
+		//	}
+		//}
 
-		// Валидация данных
-		if validate {
-			if rowOut.Options.Global.Validate && s.validator != nil {
-				if err = s.validator.ValidateObject(requestID, rowOut); err != nil {
-					errors.Append(requestID, err)
-				}
-			}
-		}
-
-		_log.Debug("END: requestID, EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), len(errors))
-		err = s.processErrors(requestID, rowOut, errors, rowOut.Options.Global.EmbedError, "Marshal")
-		return rowOut, err, errors
+		_log.Debug("END: requestID, EntityName, duration, errors", requestID, row.Entity.Name, time.Now().Sub(tic), len(errors))
+		err = s.processErrors(requestID, row, errors, row.Options.Global.EmbedError, "Marshal")
+		return err, errors
 	}
 
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil {}", []interface{}{s, rowInI}).PrintfError(), errors
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil {}", []interface{}{s, row}).PrintfError(), errors
 }
 
-func (s *Service) marshalAssociationInterface(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, associationField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (associationRow *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
+func (s *Service) marshalAssociation2(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, associationField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, addCrossRef bool) (associationRow *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
 	if s != nil && rowOut != nil && associationField != nil {
 
 		tic := time.Now()
@@ -212,71 +206,76 @@ func (s *Service) marshalAssociationInterface(ctx context.Context, requestID uin
 				return nil, nil, err, errors
 			}
 
-			// Создадим структуру под список полей
-			associationRow, err = s.newRowRestrict(requestID, toEntity, optionsRef)
-			if err != nil {
-				return nil, nil, err, errors
+			// Сформировать struct из map[string]interface{} и скопировать только нужные поля
+			if associationRow, err = s.marshalMapToStruct(requestID, toEntity, optionsRef, associationFieldRV.Interface(), true); err != nil {
+				errors.Append(requestID, err) // накапливаем ошибки
 			}
 
-			{ // Два режима работы, либо получаем на вход *struct{}, либо *map[string]interface{}
-				if associationFieldRV.Kind() == reflect.Ptr && reflect.Indirect(associationFieldRV).Kind() == reflect.Struct {
-					// TODO - вложенные *struct{} нужно разобрать в Object и выстроить association и composition
-					// Если получили *struct{}, то можем брать ее напрямую - конвертация не нужна
-					associationRow.SetFromRV(associationFieldRV)
-
-				} else {
-					// Ожидаем получить на вход *map[string]interface{} - скопируем только те поля, которые нужные в ответе
-					if empty, err := toEntity.CopyMapToStruct(associationFieldRV.Interface(), associationRow, optionsRef.Fields); err != nil {
-						errors.Append(requestID, err) // накапливаем ошибки
-					} else {
-						if empty {
-							// Пустая map - на выход
-							return nil, nil, nil, errors
-						}
-					}
-				}
-			} // Два режима работы, либо получаем на вход *struct{}, либо *map[string]interface{}
+			//// Создадим структуру под список полей
+			//associationRow, err = s.newRowRestrict(requestID, toEntity, optionsRef)
+			//if err != nil {
+			//	return nil, nil, err, errors
+			//}
+			//
+			//{ // Два режима работы, либо получаем на вход *struct{}, либо *map[string]interface{}
+			//	if associationFieldRV.Kind() == reflect.Ptr && reflect.Indirect(associationFieldRV).Kind() == reflect.Struct {
+			//		// TODO - вложенные *struct{} нужно разобрать в Object и выстроить association и composition
+			//		// Если получили *struct{}, то можем брать ее напрямую - конвертация не нужна
+			//		associationRow.SetFromRV(associationFieldRV)
+			//
+			//	} else {
+			//		// Ожидаем получить на вход *map[string]interface{} - скопируем только те поля, которые нужные в ответе
+			//		if empty, err := toEntity.CopyMapToStruct(associationFieldRV.Interface(), associationRow, optionsRef.Fields); err != nil {
+			//			errors.Append(requestID, err) // накапливаем ошибки
+			//		} else {
+			//			if empty {
+			//				// Пустая map - на выход
+			//				return nil, nil, nil, errors
+			//			}
+			//		}
+			//	}
+			//} // Два режима работы, либо получаем на вход *struct{}, либо *map[string]interface{}
 
 			{ // Рекурсивная обработка каскадно
 				if associationRow != nil {
 					localErrors := _err.Errors{} // локальные ошибки вложенного метода
-					if err, localErrors = s.processMarshal(ctx, requestID, associationRow, action, exprAction, cascadeUp, cascadeDown, validate, calculate); err != nil {
+					if err, localErrors = s.processMarshal2(ctx, requestID, associationRow, action, exprAction, cascadeUp, cascadeDown, validate, calculate, addCrossRef); err != nil {
 						errors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
 					}
 					innerErrors.AppendErrors(localErrors)
 				}
 			} // Рекурсивная обработка каскадно
 
-			{ // Если association существует по PK UK - взять ее, иначе ошибка
-				for _, key := range associationRow.Entity.Keys() {
-					if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
-						exists, rowUK, ukKeyArgs, err, localErrors := s.getByKeyUnsafe(ctx, requestID, associationRow.Entity, associationRow.Options, associationRow, key)
-						innerErrors.AppendErrors(localErrors)
-						if err != nil {
-							errors.Append(requestID, err)
-						} else {
-							if exists {
-								associationRow.SetFromRV(rowUK.RV) // возьмем найденную строку
-								break                              // Не проверяем, что по разным PK UK, получены разные строки
-							} else {
-								// Данных не найдено при заполненном ключе
-								if !_meta.ArgsAllEmpty(ukKeyArgs) {
-									errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_NO_DATA_FOUND, requestID, associationRow.Entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", ukKeyArgs...)))
-								}
-							}
-						}
-					}
-				}
-			} // Если association существует по PK UK - взять ее, иначе ошибка
+			//{ // Если association существует по PK UK - взять ее, иначе ошибка
+			//	for _, key := range associationRow.Entity.Keys() {
+			//		if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
+			//			exists, rowUK, ukKeyArgs, err, localErrors := s.getByKeyUnsafe(ctx, requestID, associationRow.Entity, associationRow.Options, associationRow, key)
+			//			innerErrors.AppendErrors(localErrors)
+			//			if err != nil {
+			//				errors.Append(requestID, err)
+			//			} else {
+			//				if exists {
+			//					associationRow.SetFromRV(rowUK.RV) // возьмем найденную строку
+			//					break                              // Не проверяем, что по разным PK UK, получены разные строки
+			//				} else {
+			//					// Данных не найдено при заполненном ключе
+			//					if !_meta.ArgsAllEmpty(ukKeyArgs) {
+			//						errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_NO_DATA_FOUND, requestID, associationRow.Entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", ukKeyArgs...)))
+			//					}
+			//				}
+			//			}
+			//		}
+			//	}
+			//} // Если association существует по PK UK - взять ее, иначе ошибка
 
-			// Вычисляемые поля после рекурсивной обработкой, чтобы они попали в родительские объекты
-			if calculate {
-				if !associationRow.Options.Global.SkipCalculation {
-					if err = s.processExprs(ctx, requestID, nil, associationRow, _meta.EXPR_ACTION_PRE_MARSHAL); err != nil {
-						errors.Append(requestID, err)
-					}
-				}
-			}
+			//// Вычисляемые поля после рекурсивной обработкой, чтобы они попали в родительские объекты
+			//if calculate {
+			//	if !associationRow.Options.Global.SkipCalculation {
+			//		if err = s.processExprs(ctx, requestID, nil, associationRow, _meta.EXPR_ACTION_PRE_MARSHAL); err != nil {
+			//			errors.Append(requestID, err)
+			//		}
+			//	}
+			//}
 
 			_log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), len(errors))
 			err = s.processErrors(requestID, associationRow, errors, rowOut.Options.Global.EmbedError, "Association marshal")
@@ -290,7 +289,7 @@ func (s *Service) marshalAssociationInterface(ctx context.Context, requestID uin
 	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowOut != nil  && associationField != nil {}", []interface{}{s, rowOut, associationField}).PrintfError(), errors
 }
 
-func (s *Service) marshalCompositionInterface(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (compositionRows *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
+func (s *Service) marshalComposition2(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, addCrossRef bool) (compositionRows *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
 	if s != nil && rowOut != nil && compositionField != nil {
 
 		tic := time.Now()
@@ -369,25 +368,31 @@ func (s *Service) marshalCompositionInterface(ctx context.Context, requestID uin
 					compositionSourceRowRV = compositionFieldValueRV // map[string]interface{} в виде interface {}
 				}
 
-				// Создадим структуру под список полей
-				compositionDestRow, err := s.newRowRestrict(requestID, toEntity, optionsRef)
+				// Сформировать struct из map[string]interface{} и скопировать только нужные поля
+				compositionDestRow, err := s.marshalMapToStruct(requestID, toEntity, optionsRef, compositionSourceRowRV.Interface(), true)
 				if err != nil {
-					return nil, nil, err, errors
+					errors.Append(requestID, err) // накапливаем ошибки
 				}
 
-				{ // Два режима работы, либо получаем на вход *struct{}, либо *map[string]interface{}
-					if compositionSourceRowRV.Kind() == reflect.Ptr && reflect.Indirect(compositionSourceRowRV).Kind() == reflect.Struct {
-						// TODO - вложенные *struct{} нужно разобрать в Object и выстроить association и composition
-						// Если получили *struct{}, то можем брать ее напрямую - конвертация не нужна
-						compositionDestRow.SetFromRV(compositionSourceRowRV)
-
-					} else {
-						// Ожидаем получить на вход *map[string]interface{} - скопируем только те поля, которые нужные в ответе
-						if _, err = toEntity.CopyMapToStruct(compositionSourceRowRV.Interface(), compositionDestRow, optionsRef.Fields); err != nil {
-							rowErrors.Append(requestID, err)
-						}
-					}
-				} // Два режима работы, либо получаем на вход *struct{}, либо *map[string]interface{}
+				//// Создадим структуру под список полей
+				//compositionDestRow, err := s.newRowRestrict(requestID, toEntity, optionsRef)
+				//if err != nil {
+				//	return nil, nil, err, errors
+				//}
+				//
+				//{ // Два режима работы, либо получаем на вход *struct{}, либо *map[string]interface{}
+				//	if compositionSourceRowRV.Kind() == reflect.Ptr && reflect.Indirect(compositionSourceRowRV).Kind() == reflect.Struct {
+				//		// TODO - вложенные *struct{} нужно разобрать в Object и выстроить association и composition
+				//		// Если получили *struct{}, то можем брать ее напрямую - конвертация не нужна
+				//		compositionDestRow.SetFromRV(compositionSourceRowRV)
+				//
+				//	} else {
+				//		// Ожидаем получить на вход *map[string]interface{} - скопируем только те поля, которые нужные в ответе
+				//		if _, err = toEntity.CopyMapToStruct(compositionSourceRowRV.Interface(), compositionDestRow, optionsRef.Fields); err != nil {
+				//			rowErrors.Append(requestID, err)
+				//		}
+				//	}
+				//} // Два режима работы, либо получаем на вход *struct{}, либо *map[string]interface{}
 
 				{ // Добавляем в массив объектов - даже если были ошибки
 					if compositionDestRow != nil {
@@ -401,21 +406,21 @@ func (s *Service) marshalCompositionInterface(ctx context.Context, requestID uin
 					}
 				} // Добавляем в массив объектов - даже если были ошибки
 
-				// Вычисляемые поля перед рекурсивной обработкой, чтобы они попали в подчиненные объекты
-				if calculate {
-					if compositionDestRow != nil {
-						if !compositionDestRow.Options.Global.SkipCalculation {
-							if err = s.processExprs(ctx, requestID, nil, compositionDestRow, _meta.EXPR_ACTION_PRE_MARSHAL); err != nil {
-								rowErrors.Append(requestID, err)
-							}
-						}
-					}
-				}
+				//// Вычисляемые поля перед рекурсивной обработкой, чтобы они попали в подчиненные объекты
+				//if calculate {
+				//	if compositionDestRow != nil {
+				//		if !compositionDestRow.Options.Global.SkipCalculation {
+				//			if err = s.processExprs(ctx, requestID, nil, compositionDestRow, _meta.EXPR_ACTION_PRE_MARSHAL); err != nil {
+				//				rowErrors.Append(requestID, err)
+				//			}
+				//		}
+				//	}
+				//}
 
 				{ // Рекурсивная обработка каскадно
 					if compositionDestRow != nil {
 						localErrors := _err.Errors{} // локальные ошибки вложенного метода
-						if err, localErrors = s.processMarshal(ctx, requestID, compositionDestRow, action, exprAction, cascadeUp, cascadeDown, validate, calculate); err != nil {
+						if err, localErrors = s.processMarshal2(ctx, requestID, compositionDestRow, action, exprAction, cascadeUp, cascadeDown, validate, calculate, addCrossRef); err != nil {
 							rowErrors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
 						}
 						//innerErrors.AppendErrors(localErrors)

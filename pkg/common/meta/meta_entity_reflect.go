@@ -45,10 +45,10 @@ func (entity *Entity) FieldRV(field *Field, row *Object) (value reflect.Value, e
 			if fieldValue.IsValid() {
 				return fieldValue, nil
 			} else {
-				return reflect.Value{}, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s', field '%s' - does not exists or not valid, index '%v'", entity.Name, field.Name, fieldIndex)).PrintfError()
+				return reflect.Value{}, _err.NewTypedTraceEmpty(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s', field '%s' - does not exists or not valid, index '%v'", entity.Name, field.Name, fieldIndex))
 			}
 		} else {
-			return reflect.Value{}, _err.NewTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - index of field '%s' not found", entity.Name, field.Name)).PrintfError()
+			return reflect.Value{}, _err.NewTypedTraceEmpty(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s' - index of field '%s' not found", entity.Name, field.Name))
 		}
 	}
 	return reflect.Value{}, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if entity != nil && field != nil && row != nil && entity == row.Entity {}", []interface{}{entity, field, row}).PrintfError()
@@ -130,7 +130,7 @@ func (entity *Entity) FieldsRV(fields Fields, row *Object) (values []reflect.Val
 			if field != nil {
 				fieldRV, errInner := entity.FieldRV(field, row)
 				if errInner != nil {
-					return nil, _err.WithCauseTyped(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, errInner, fmt.Sprintf("Entity '%s' - ERROR get field '%s' by in index", entity.Name, field.Name)).PrintfError()
+					return nil, err
 				} else {
 					values = append(values, fieldRV) // Дорогая операция
 				}
