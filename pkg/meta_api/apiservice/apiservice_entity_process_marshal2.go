@@ -12,6 +12,73 @@ import (
 	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
+// marshalMapToStruct - сформировать Object из map[string]interface{}
+func (s *Service) marshalMapToStruct(requestID uint64, entity *_meta.Entity, options *_meta.Options, rowInI interface{}, restrictOutFields bool) (rowOut *_meta.Object, err error) {
+	if s != nil && entity != nil && options != nil && rowInI != nil {
+
+		var mapIn map[string]interface{}
+		var ok bool
+		var inFieldsName []string
+		var inFields _meta.FieldsMap
+		var localOptions = options
+
+		// На вход получаем map[string]interface{} или *map[string]interface{}
+		if reflect.TypeOf(rowInI).Kind() != reflect.Ptr {
+			mapIn, ok = rowInI.(map[string]interface{})
+			if !ok {
+				return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - marshal error - must be *map[string]interface{} got '%s'", entity.Name, reflect.TypeOf(rowInI).Kind().String()))
+			}
+		} else {
+			fromMapPtr, ok := rowInI.(*map[string]interface{})
+			if !ok {
+				return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - marshal error - must be map[string]interface{} got '%s'", entity.Name, reflect.TypeOf(rowInI).Kind().String()))
+			}
+			mapIn = *fromMapPtr
+		}
+
+		// Список полей для копирования
+		for fieldName, _ := range mapIn {
+			inFieldsName = append(inFieldsName, fieldName)
+		}
+
+		if len(inFieldsName) > 0 {
+			// Подготовим map с полями, которые нужны
+			inFields, err = s.constructFieldsMap(requestID, entity, inFieldsName, options.Global.InFormat, options.Global.IgnoreExtraField, false)
+			if err != nil {
+				return nil, err
+			}
+		} else {
+			// на входе нет данных - пустой объект не создаем
+			return nil, nil
+		}
+
+		// Ограничить поля выходной структуры, тем, что в map - используется для update
+		if restrictOutFields {
+			localOptions = options.Clone()
+			localOptions.Fields = inFields
+		}
+
+		// Создадим структуру под полный или пришедший на вход список полей
+		rowOut, err = s.newRowRestrict(requestID, entity, localOptions)
+		if err != nil {
+			return nil, err
+		}
+
+		// Скопировать только нужные поля
+		if empty, err := entity.CopyMapToStruct(mapIn, rowOut, inFields); err != nil {
+			return nil, err
+		} else {
+			if empty {
+				// Пустая map - на выход
+				return nil, nil
+			}
+		}
+
+		return rowOut, nil
+	}
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil && options != nil && rowInI != nil {}", []interface{}{s, entity, options, rowInI}).PrintfError()
+}
+
 // processMarshal - в ходе разбора сообщения marshaling
 func (s *Service) processMarshalInterface(ctx context.Context, requestID uint64, action Action, entity *_meta.Entity, options *_meta.Options, rowInI interface{}, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool) (rowOut *_meta.Object, err error, errors _err.Errors) {
 	if s != nil && rowInI != nil {
@@ -27,53 +94,10 @@ func (s *Service) processMarshalInterface(ctx context.Context, requestID uint64,
 			}
 		}()
 
-		{
-			var mapIn map[string]interface{}
-			var ok bool
-			var inFieldsName []string
-			var inFields _meta.FieldsMap
-
-			// На вход получаем map[string]interface{} или *map[string]interface{}
-			if reflect.TypeOf(rowInI).Kind() != reflect.Ptr {
-				mapIn, ok = rowInI.(map[string]interface{})
-				if !ok {
-					return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - marshal error - must be map[string]interface{} got '%s'", entity.Name, reflect.TypeOf(rowInI).Kind().String())), errors
-				}
-			} else {
-				fromMapPtr, ok := rowInI.(*map[string]interface{})
-				if !ok {
-					return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - marshal error - must be map[string]interface{} got '%s'", entity.Name, reflect.TypeOf(rowInI).Kind().String())), errors
-				}
-				mapIn = *fromMapPtr
-			}
-
-			for mapName, _ := range mapIn {
-				inFieldsName = append(inFieldsName, mapName)
-			}
-
-			if len(inFieldsName) > 0 {
-				// Подготовим map с полями, которые нужны
-				inFields, err = s.constructFieldsMap(requestID, entity, inFieldsName, options.Global.InFormat, options.Global.IgnoreExtraField, false)
-				if err != nil {
-					return nil, err, errors
-				}
-			}
-
-			// Создадим структуру под полный список полей
-			rowOut, err = s.newRowRestrict(requestID, entity, options)
-			if err != nil {
-				return nil, err, errors
-			}
-
-			// Скопировать только нужные поля
-			if empty, err := entity.CopyMapToStruct(mapIn, rowOut, inFields); err != nil {
-				return nil, err, errors
-			} else {
-				if empty {
-					// Пустая map - на выход
-					return nil, nil, errors
-				}
-			}
+		// Сформировать struct из map[string]interface{} и скопировать только нужные поля
+		if rowOut, err = s.marshalMapToStruct(requestID, entity, options, rowInI, true); err != nil {
+			//if rowOut, err = s.marshalMapToStruct(requestID, entity, options, rowInI, false); err != nil {
+			return nil, err, errors
 		}
 
 		// Обработать FK M:1 - при отрицательном cascadeUp - обрабатываем все уровни без ограничений
@@ -319,8 +343,8 @@ func (s *Service) marshalCompositionInterface(ctx context.Context, requestID uin
 				} else {
 					compositionFieldValueRVLen = compositionFieldValueRV.Len() // Ожидаем на вход много строк
 
-					// Создадим slice под список полей - массив строк
-					if compositionRows, err = s.newSliceRestrict(requestID, toEntity, optionsRef, 0, compositionFieldValueRVLen); err != nil {
+					// Создадим slice []interface{}, так как на вход могли прийти разные структуры
+					if compositionRows, err = s.newSliceAnyRestrict(requestID, toEntity, optionsRef, 0, compositionFieldValueRVLen); err != nil {
 						return nil, nil, err, errors
 					}
 				}

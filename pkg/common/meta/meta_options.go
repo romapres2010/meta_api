@@ -36,6 +36,26 @@ type Options struct {
 	Global             *GlobalOptions       // глобальные опции расчета
 }
 
+func (opt *Options) Clone() (out *Options) {
+	if opt != nil {
+		out = &Options{}
+		*out = *opt
+
+		out.DbFieldsWhere = make(map[string]string, len(opt.DbFieldsWhere))
+		for key, val := range opt.DbFieldsWhere {
+			out.DbFieldsWhere[key] = val
+		}
+
+		out.FilterPostRefExprs = make(map[*Reference]*Expr, len(opt.FilterPostRefExprs))
+		for key, val := range opt.FilterPostRefExprs {
+			out.FilterPostRefExprs[key] = val
+		}
+
+		return out
+	}
+	return nil
+}
+
 // GlobalOptions глобальные опции расчета
 type GlobalOptions struct {
 	NameFormat       string // [name_format] формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
