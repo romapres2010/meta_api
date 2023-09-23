@@ -246,16 +246,34 @@ func (s *Service) prePersistComposition(ctx context.Context, requestID uint64, r
 
 				rowErrors := _err.Errors{}
 
-				//// Вычисляемые поля перед рекурсивной обработкой, чтобы они попали в подчиненные объекты
-				//if opt.calculate {
-				//	if compositionRow != nil {
-				//		if !compositionRow.Options.Global.SkipCalculation {
-				//			if err = s.processExprs(ctx, requestID, nil, compositionRow, _meta.EXPR_ACTION_POST_MARSHAL); err != nil {
-				//				rowErrors.Append(requestID, err)
-				//			}
-				//		}
-				//	}
-				//}
+				{ // Поместим в себя реверсивную ссылку на родителя, для отработки всех вычислений, позже удалим ее
+					if toReference := reference.ToReference(); toReference != nil {
+						// Реверсивная reference должна быть типа Association
+						if toReference.Type == _meta.REFERENCE_TYPE_ASSOCIATION {
+							// toReference.field - поле зеркального данному Composition-Association
+							if associationField := toReference.Field(); associationField != nil {
+								// найдем значение поля, в которое поместить структуру
+								associationFieldRV, err := compositionRow.FieldRV(associationField)
+								if err != nil {
+									// Целевого поля может не быть - это нормальная ситуация
+								} else {
+									associationFieldRV.Set(rowOut.RV) // Встроим ссылку на структуру в структуру
+								}
+							}
+						}
+					}
+				}
+
+				// Вычисляемые поля перед рекурсивной обработкой, чтобы они попали в подчиненные объекты
+				if opt.calculate {
+					if compositionRow != nil {
+						if !compositionRow.Options.Global.SkipCalculation {
+							if err = s.processExprs(ctx, requestID, nil, compositionRow, _meta.EXPR_ACTION_POST_MARSHAL); err != nil {
+								rowErrors.Append(requestID, err)
+							}
+						}
+					}
+				}
 
 				{ // Рекурсивная обработка каскадно
 					if compositionRow != nil {

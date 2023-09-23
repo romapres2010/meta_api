@@ -113,6 +113,7 @@ func (s *Service) processCompositions(ctx context.Context, requestID uint64, row
 						}
 
 						{ // Добавить себя в реверсивную ссылку Composition-Association
+							//if false {
 							if opt.addCrossRef {
 								if toReference := reference.ToReference(); toReference != nil {
 
@@ -149,15 +150,13 @@ func (s *Service) processCompositions(ctx context.Context, requestID uint64, row
 														if err != nil {
 															// Целевого поля может не быть - это нормальная ситуация
 															//errors.Append(requestID, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Composition ='%s' - FromEntityName '%s', ToReference '%s' ERROR get Association field='%s' value by in index", entity.Name, reference.Name, toEntity.Name, toReference.Name, associationField.Name)))
-															continue
-														}
+														} else {
+															associationFieldRV.Set(rowAssociation.RV) // Встроим ссылку на структуру в структуру
 
-														associationFieldRV.Set(rowAssociation.RV) // Встроим ссылку на структуру в структуру
-
-														// Сохранить копию текущей строки как Association на поле
-														if err = rowComposition.SetAssociationUnsafe(associationField, rowAssociation); err != nil {
-															errors.Append(requestID, err)
-															continue
+															// Сохранить копию текущей строки как Association на поле
+															if err = rowComposition.SetAssociationUnsafe(associationField, rowAssociation); err != nil {
+																errors.Append(requestID, err)
+															}
 														}
 													}
 												}
