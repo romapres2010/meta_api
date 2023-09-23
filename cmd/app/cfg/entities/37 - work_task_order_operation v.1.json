@@ -20,8 +20,6 @@
         "xls_sheet": "Операции заказа"
     },
     "modify": {
-        "update_restrict": true,
-        "delete_restrict": true
     },
 	"keys": [
         {
@@ -70,7 +68,7 @@
             },
             "db_storage": {},
             "tag": {
-                "json": "work_task_order",
+                "json": "work_task_order,omitempty",
                 "xml": "work_task_order",
                 "xls": "Заказы заданий"
             }

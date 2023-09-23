@@ -38,7 +38,7 @@
             },
             "db_storage": {},
             "tag": {
-                "json": "work_task",
+                "json": "work_task,omitempty",
                 "xml": "work_task",
                 "xls": "Журнал заданий"
             }

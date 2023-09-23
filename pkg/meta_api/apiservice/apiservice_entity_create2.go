@@ -95,7 +95,9 @@ func (s *Service) createSingleInterfaceUnsafe(ctx context.Context, requestID uin
 	if s != nil && rowInI != nil {
 
 		tic := time.Now()
-		innerErrors := _err.Errors{} // Ошибки вложенных методов
+		innerErrors := _err.Errors{}   // Ошибки вложенных методов
+		restrictMarshalFields := false // Признак - ограничить поля теми, что пришли на вход в marshal
+		addCrossRef := false
 		var rowIn *_meta.Object
 
 		_log.Debug("START: requestID, entityName", requestID, entity.Name)
@@ -112,10 +114,16 @@ func (s *Service) createSingleInterfaceUnsafe(ctx context.Context, requestID uin
 			if entity.Modify.UpdateRestrict {
 				return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to update", entity.Name)), errors
 			}
+			restrictMarshalFields = true // Для Update ограничивать список полей, тем, что пришло на вход
+			addCrossRef = false          // Для Update НЕ нужно включать кросс ссылки на родителя
+
 		case PERSIST_ACTION_CREATE:
 			if entity.Modify.CreateRestrict {
 				return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name)), errors
 			}
+			restrictMarshalFields = false // Для Create НЕ ограничивать список полей, тем, что пришло на вход - вставляем всю структуру
+			addCrossRef = true            // Для Create нужно включать кросс ссылки на родителя
+
 		default:
 			return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - 'createSingleInterfaceUnsafe' incorrect action '%s'", entity.Name, action)), errors
 		}
@@ -124,38 +132,27 @@ func (s *Service) createSingleInterfaceUnsafe(ctx context.Context, requestID uin
 		if !errors.HasError() && !innerErrors.HasError() {
 
 			// Сформировать struct из map[string]interface{} и скопировать только нужные поля
-			//if rowIn, err = s.marshalMap(requestID, entity, options, rowInI, true); err != nil {
-			if rowIn, err = s.marshalMap(requestID, entity, options, rowInI, false); err != nil {
+			if rowIn, err = s.marshalMap(requestID, entity, options, rowInI, restrictMarshalFields); err != nil {
 				return nil, err, errors
 			}
 
 			{ // Разбираем сообщение
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processMarshal(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, processOptions{validate: false, calculate: false, addCrossRef: false, composition: true}); err != nil {
+				if err, localErrors = s.processMarshal(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, processOptions{validate: false, calculate: false, addCrossRef: false, composition: true, restrictMarshalFields: restrictMarshalFields}); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
 			} // Разбираем сообщение
 
-			//return rowIn, err, errors
-
-			//// Вычисляемые поля перед обработкой текущего объекта без рекурсии
-			//if !options.Global.SkipCalculation {
-			//	if err = s.processExprs(ctx, requestID, nil, rowIn, _meta.EXPR_ACTION_PRE_MARSHAL); err != nil {
-			//		errors.Append(requestID, err)
-			//	}
-			//}
-
 			{ // Подготавливаем сообщение к persist
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processPrePersist(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, processOptions{validate: false, calculate: true, addCrossRef: true, composition: true}); err != nil {
+				if err, localErrors = s.processPrePersist(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, processOptions{validate: false, calculate: true, addCrossRef: addCrossRef, composition: true}); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
 			} // Подготавливаем сообщение к persist
 
 			return rowIn, err, errors
-
 		}
 
 		// Постобработка Marshal - каскадная обработка, вычисления, валидация, фильтрация

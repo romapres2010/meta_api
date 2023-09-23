@@ -20,8 +20,6 @@
         "xls_sheet": "Журнал заданий"
     },
     "modify": {
-        "update_restrict": true,
-        "delete_restrict": true
     },
     "expressions": [
         {

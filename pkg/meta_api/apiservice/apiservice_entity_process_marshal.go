@@ -27,14 +27,14 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 			}
 		}()
 
-		//// Вычисляемые поля
-		//if calculate {
-		//	if !row.Options.Global.SkipCalculation {
-		//		if err = s.processExprs(ctx, requestID, nil, row, _meta.EXPR_ACTION_PRE_MARSHAL); err != nil {
-		//			errors.Append(requestID, err)
-		//		}
-		//	}
-		//}
+		// Вычисляемые поля
+		if opt.calculate {
+			if !row.Options.Global.SkipCalculation {
+				if err = s.processExprs(ctx, requestID, nil, row, _meta.EXPR_ACTION_PRE_MARSHAL); err != nil {
+					errors.Append(requestID, err)
+				}
+			}
+		}
 
 		// Обработать FK M:1 - при отрицательном cascadeUp - обрабатываем все уровни без ограничений
 		if row.Entity.HasAssociations() {
@@ -131,8 +131,7 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 			}
 
 			// Сформировать struct из map[string]interface{} и скопировать только нужные поля
-			//if associationRow, err = s.marshalMap(requestID, toEntity, optionsRef, associationFieldRV.Interface(), true); err != nil {
-			if associationRow, err = s.marshalMap(requestID, toEntity, optionsRef, associationFieldRV.Interface(), false); err != nil {
+			if associationRow, err = s.marshalMap(requestID, toEntity, optionsRef, associationFieldRV.Interface(), opt.restrictMarshalFields); err != nil {
 				errors.Append(requestID, err) // накапливаем ошибки
 			}
 
@@ -238,8 +237,7 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowI
 				}
 
 				// Сформировать struct из map[string]interface{} и скопировать только нужные поля
-				//compositionDestRow, err := s.marshalMap(requestID, toEntity, optionsRef, compositionSourceRowRV.Interface(), true)
-				compositionDestRow, err := s.marshalMap(requestID, toEntity, optionsRef, compositionSourceRowRV.Interface(), false)
+				compositionDestRow, err := s.marshalMap(requestID, toEntity, optionsRef, compositionSourceRowRV.Interface(), opt.restrictMarshalFields)
 				if err != nil {
 					errors.Append(requestID, err) // накапливаем ошибки
 				}

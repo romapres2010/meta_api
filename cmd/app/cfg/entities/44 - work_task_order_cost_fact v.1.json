@@ -38,7 +38,7 @@
             },
             "db_storage": {},
             "tag": {
-                "json": "work_task_order",
+                "json": "work_task_order,omitempty",
                 "xml": "work_task_order",
                 "xls": "Заказ заданий"
             }

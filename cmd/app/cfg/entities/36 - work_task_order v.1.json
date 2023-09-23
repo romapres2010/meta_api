@@ -20,8 +20,6 @@
         "xls_sheet": "Заказы заданий"
     },
     "modify": {
-        "update_restrict": true,
-        "delete_restrict": true
     },
 	"keys": [
         {
@@ -130,7 +128,7 @@
             },
             "db_storage": {},
             "tag": {
-                "json": "work_task",
+                "json": "work_task,omitempty",
                 "xml": "work_task",
                 "xls": "Журнал заданий"
             }

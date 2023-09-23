@@ -138,11 +138,12 @@ const ctxTxIdKey ctxKeType = 4
 
 // processOptions - опции каскадной обработки
 type processOptions struct {
-	validate    bool // Признак - выполнять валидация данных
-	calculate   bool // Признак - выполнять расчеты данных
-	addCrossRef bool // Признак - выполнять расчеты данных
-	association bool // Признак - является association
-	composition bool // Признак - является composition
+	validate              bool // Признак - выполнять валидация данных
+	calculate             bool // Признак - выполнять расчеты данных
+	addCrossRef           bool // Признак - выполнять расчеты данных
+	association           bool // Признак - является association
+	composition           bool // Признак - является composition
+	restrictMarshalFields bool // Признак - ограничить поля теми, что пришли на вход в marshal
 }
 
 // Service represent API service
