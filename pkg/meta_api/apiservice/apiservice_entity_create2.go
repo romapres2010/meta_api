@@ -131,7 +131,7 @@ func (s *Service) createSingleInterfaceUnsafe(ctx context.Context, requestID uin
 
 			{ // Разбираем сообщение
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processMarshal(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, false, false, false); err != nil {
+				if err, localErrors = s.processMarshal(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, processOptions{validate: false, calculate: false, addCrossRef: false, composition: true}); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
@@ -148,7 +148,7 @@ func (s *Service) createSingleInterfaceUnsafe(ctx context.Context, requestID uin
 
 			{ // Подготавливаем сообщение к persist
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processPrePersist(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, false, true, true); err != nil {
+				if err, localErrors = s.processPrePersist(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, processOptions{validate: false, calculate: true, addCrossRef: true, composition: true}); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)

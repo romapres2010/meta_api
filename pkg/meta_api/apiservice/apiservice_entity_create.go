@@ -290,7 +290,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, acti
 
 			{ // Разбираем сообщение, делаем вычисления PRE_MARSHAL, POST_MARSHAL
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processPrePersist(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, false, true, true); err != nil {
+				if err, localErrors = s.processPrePersist(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, processOptions{validate: false, calculate: true, addCrossRef: true, composition: true}); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)

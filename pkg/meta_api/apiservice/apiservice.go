@@ -136,6 +136,15 @@ type ctxKeType int
 const ctxCacheKey ctxKeType = 3
 const ctxTxIdKey ctxKeType = 4
 
+// processOptions - опции каскадной обработки
+type processOptions struct {
+	validate    bool // Признак - выполнять валидация данных
+	calculate   bool // Признак - выполнять расчеты данных
+	addCrossRef bool // Признак - выполнять расчеты данных
+	association bool // Признак - является association
+	composition bool // Признак - является composition
+}
+
 // Service represent API service
 type Service struct {
 	ctx    context.Context    // корневой контекст при инициации сервиса

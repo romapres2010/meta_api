@@ -12,10 +12,10 @@ import (
 	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
-type processCompositionFn func(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, addCrossRef bool) (compositionRows *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors)
+type processCompositionFn func(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, opt processOptions) (compositionRows *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors)
 
 // processCompositions - обработать все Composition обработчиком
-func (s *Service) processCompositions(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, addCrossRef bool, processFn processCompositionFn) (err error, errors _err.Errors) {
+func (s *Service) processCompositions(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, opt processOptions, processFn processCompositionFn) (err error, errors _err.Errors) {
 	if s != nil && rowOut != nil && processFn != nil {
 
 		innerErrors := _err.Errors{} // Ошибки вложенных методов
@@ -80,7 +80,10 @@ func (s *Service) processCompositions(ctx context.Context, requestID uint64, row
 			}
 
 			// Обработаем Composition
-			compositionRows, keyArgs, err, localErrors := processFn(ctx, requestID, rowIn, rowOut, compositionField, action, exprAction, cascadeUp, cascadeDown, validate, calculate, addCrossRef)
+			localOpt := opt
+			localOpt.composition = true
+			localOpt.association = false
+			compositionRows, keyArgs, err, localErrors := processFn(ctx, requestID, rowIn, rowOut, compositionField, action, exprAction, cascadeUp, cascadeDown, localOpt)
 			innerErrors.AppendErrors(localErrors)
 			if err != nil {
 				errors.Append(requestID, err)
@@ -110,7 +113,7 @@ func (s *Service) processCompositions(ctx context.Context, requestID uint64, row
 						}
 
 						{ // Добавить себя в реверсивную ссылку Composition-Association
-							if addCrossRef {
+							if opt.addCrossRef {
 								if toReference := reference.ToReference(); toReference != nil {
 
 									// Реверсивная reference должна быть типа Association
