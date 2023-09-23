@@ -399,6 +399,13 @@ func (o *Object) SetAssociationUnsafe(field *Field, obj *Object) error {
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && field != nil && obj != nil && field.reference != nil {}", []interface{}{o, field, obj}).PrintfError()
 }
 
+func (o *Object) GetAssociationUnsafe(field *Field) (obj *Object) {
+	if o != nil && field != nil && field.reference != nil && o.AssociationMap != nil {
+		return o.AssociationMap[field.reference]
+	}
+	return nil
+}
+
 func (o *Object) SetCompositionUnsafe(field *Field, obj *Object) error {
 	if o != nil && field != nil && obj != nil && field.reference != nil {
 		if o.CompositionMap == nil { // Создадим при первом использовании

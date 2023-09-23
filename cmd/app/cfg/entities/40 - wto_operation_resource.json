@@ -20,8 +20,6 @@
         "xls_sheet": "Ресурсы операции задания"
     },
     "modify": {
-        "update_restrict": true,
-        "delete_restrict": true
     },
     "keys": [
         {

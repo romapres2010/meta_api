@@ -117,42 +117,45 @@ func (s *Service) createSingleInterfaceUnsafe(ctx context.Context, requestID uin
 				return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name)), errors
 			}
 		default:
-			return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', - incorrect action '%s'", entity.Name, action)), errors
+			return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - 'createSingleInterfaceUnsafe' incorrect action '%s'", entity.Name, action)), errors
 		}
 
 		// Предобработка Marshal - каскадная обработка, вычисления - валидацию не делать
 		if !errors.HasError() && !innerErrors.HasError() {
 
 			// Сформировать struct из map[string]interface{} и скопировать только нужные поля
-			if rowIn, err = s.marshalMapToStruct(requestID, entity, options, rowInI, true); err != nil {
-				//if rowIn, err = s.marshalMapToStruct(requestID, entity, options, rowInI, false); err != nil {
+			//if rowIn, err = s.marshalMap(requestID, entity, options, rowInI, true); err != nil {
+			if rowIn, err = s.marshalMap(requestID, entity, options, rowInI, false); err != nil {
 				return nil, err, errors
 			}
 
 			{ // Разбираем сообщение
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processMarshal2(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, false, false, false); err != nil {
+				if err, localErrors = s.processMarshal(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, false, false, false); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
 			} // Разбираем сообщение
 
-			return rowIn, err, errors
+			//return rowIn, err, errors
 
-			// Вычисляемые поля перед обработкой текущего объекта без рекурсии
-			if !options.Global.SkipCalculation {
-				if err = s.processExprs(ctx, requestID, nil, rowIn, _meta.EXPR_ACTION_PRE_MARSHAL); err != nil {
-					errors.Append(requestID, err)
-				}
-			}
+			//// Вычисляемые поля перед обработкой текущего объекта без рекурсии
+			//if !options.Global.SkipCalculation {
+			//	if err = s.processExprs(ctx, requestID, nil, rowIn, _meta.EXPR_ACTION_PRE_MARSHAL); err != nil {
+			//		errors.Append(requestID, err)
+			//	}
+			//}
 
-			{ // Разбираем сообщение, делаем вычисления PRE_MARSHAL, POST_MARSHAL
+			{ // Подготавливаем сообщение к persist
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processMarshal(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, false, true, true); err != nil {
+				if err, localErrors = s.processPrePersist(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, false, true, true); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
-			} // Разбираем сообщение, делаем вычисления PRE_MARSHAL, POST_MARSHAL
+			} // Подготавливаем сообщение к persist
+
+			return rowIn, err, errors
+
 		}
 
 		// Постобработка Marshal - каскадная обработка, вычисления, валидация, фильтрация

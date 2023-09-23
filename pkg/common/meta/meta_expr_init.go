@@ -135,6 +135,8 @@ func (ex *Expr) init(entity *Entity, field *Field) (err error) {
 			ex.Action != EXPR_ACTION_POST_GET &&
 			ex.Action != EXPR_ACTION_INSIDE_GET &&
 			ex.Action != EXPR_ACTION_PUT &&
+			ex.Action != EXPR_ACTION_PRE_CREATE &&
+			ex.Action != EXPR_ACTION_PRE_UPDATE &&
 			ex.Action != EXPR_ACTION_PRE_PUT &&
 			ex.Action != EXPR_ACTION_POST_PUT &&
 			ex.Action != EXPR_ACTION_MARSHAL &&

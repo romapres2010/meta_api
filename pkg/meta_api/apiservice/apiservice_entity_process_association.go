@@ -12,6 +12,14 @@ import (
 	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
+type processOptions struct {
+	validate    bool // Признак - выполнять валидация данных
+	calculate   bool // Признак - выполнять расчеты данных
+	addCrossRef bool // Признак - выполнять расчеты данных
+	association bool // Признак - является association
+	composition bool // Признак - является composition
+}
+
 type processAssociationFn func(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, associationField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, addCrossRef bool) (associationRow *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors)
 
 func (s *Service) processAssociations(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, validate bool, calculate bool, addCrossRef bool, processFn processAssociationFn) (err error, errors _err.Errors) {

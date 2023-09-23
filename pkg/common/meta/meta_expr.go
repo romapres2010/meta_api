@@ -30,6 +30,8 @@ const (
 	EXPR_ACTION_INSIDE_GET   ExprAction = "INSIDE_GET" // Срабатывает в самом конце извлечение полного дерева сущностей
 	EXPR_ACTION_POST_GET     ExprAction = "POST_GET"   // Срабатывает после извлечения данных из кэша или внешнего источника по данной сущности
 	EXPR_ACTION_PUT          ExprAction = "PUT"
+	EXPR_ACTION_PRE_CREATE   ExprAction = "PRE_CREATE"   // Срабатывает перед началом вставки на данных исходной записи
+	EXPR_ACTION_PRE_UPDATE   ExprAction = "PRE_UPDATE"   // Срабатывает перед началом обновления на данных исходной записи
 	EXPR_ACTION_PRE_PUT      ExprAction = "PRE_PUT"      // Срабатывает перед началом вставки на данных исходной записи
 	EXPR_ACTION_INSIDE_PUT   ExprAction = "INSIDE_PUT"   // Срабатывает перед началом вставки на данных исходной записи
 	EXPR_ACTION_POST_PUT     ExprAction = "POST_PUT"     // Срабатывает после вставки на данных вставленной записи
@@ -179,6 +181,8 @@ func (ex *Expr) CheckAction(action ExprAction) bool {
 		if ex.Status != STATUS_ENABLED {
 			return false
 		}
+
+		return true
 
 		// Только выражения, которые применимы к типу запроса
 		switch action {

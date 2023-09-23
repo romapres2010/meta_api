@@ -28,7 +28,7 @@
             "status": "DISABLE",
             "name": "Get next 'DefectNumber' from sequence 'defect_number'",
             "type": "DB Calculate",
-            "action": "PRE_MARSHAL",
+            "action": "PRE_CREATE",
             "code": "Select (case when $1::int is null then nextval('defect_number') else $1::int end), (case when $2::varchar is null then 'New TaskNumber from sequence defect_number: ' || $1::varchar else $2 end)",
             "fields": [
                 "DefectNumber",

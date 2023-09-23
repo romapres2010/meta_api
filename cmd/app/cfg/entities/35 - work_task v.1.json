@@ -28,7 +28,7 @@
             "status": "DISABLE",
             "name": "Get next 'TaskNumber' from sequence 'work_task_number'",
             "type": "DB Calculate",
-            "action": "PRE_MARSHAL",
+            "action": "PRE_CREATE",
             "code": "Select (case when $1::int is null then nextval('work_task_number') else $1::int end), (case when $2::varchar is null then 'New TaskNumber from sequence work_task_number: ' || $1::varchar else $2 end)",
             "fields": [
                 "TaskNumber",
@@ -1253,7 +1253,7 @@
                     "status": "ENABLED",
                     "name": "Get next 'TaskNumber' from sequence 'work_task_number'",
                     "type": "DB Calculate",
-                    "action": "PRE_MARSHAL",
+                    "action": "PRE_CREATE",
                     "code": "Select (case when $1::int is null then nextval('work_task_number') else $1::int end)",
                     "fields": [
                         "TaskNumber"
