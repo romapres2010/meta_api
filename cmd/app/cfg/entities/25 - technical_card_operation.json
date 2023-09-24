@@ -206,7 +206,7 @@
                     "status": "ENABLED",
                     "name": "Get 'AssetClassId' from association 'AssetClass'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "AssetClassId != nil ? AssetClassId : (AssetClass?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "AssetClassId",
@@ -240,7 +240,7 @@
                     "status": "ENABLED",
                     "name": "Get 'AssetNodeId' from association 'AssetNode'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "AssetNodeId != nil ? AssetNodeId : (AssetNode?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "AssetNodeId",
@@ -275,7 +275,7 @@
                     "status": "ENABLED",
                     "name": "Get 'ResultVariantId' from association 'ResultInputOption'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "ResultVariantId != nil ? ResultVariantId : (ResultInputOption?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "ResultVariantId",
@@ -310,7 +310,7 @@
                     "status": "ENABLED",
                     "name": "Get 'TechnicalCardId' from association 'TechnicalCard'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "TechnicalCardId != nil ? TechnicalCardId : (TechnicalCard?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "TechnicalCardId",
@@ -345,7 +345,7 @@
                     "status": "ENABLED",
                     "name": "Get 'PreviousOperationId' from association 'PreviousOperation'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "PreviousOperationId != nil ? PreviousOperationId : (PreviousOperation?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "PreviousOperationId",
@@ -402,7 +402,7 @@
                     "status": "ENABLED",
                     "name": "Get 'ParentId' from association 'ParentTechCardOperation'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "ParentId != nil ? ParentId : (ParentTechCardOperation?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "ParentId",

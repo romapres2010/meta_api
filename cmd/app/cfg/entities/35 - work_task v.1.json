@@ -484,7 +484,7 @@
                     "status": "ENABLED",
                     "name": "Get 'PreviousTaskId' from association 'PreviousTask'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "PreviousTaskId != nil ? PreviousTaskId : (PreviousTask?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "PreviousTaskId",
@@ -519,7 +519,7 @@
                     "status": "ENABLED",
                     "name": "Get 'WorkerId' from association 'WorkerUser'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "WorkerId != nil ? WorkerId : (WorkerUser?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "WorkerId",
@@ -554,7 +554,7 @@
                     "status": "ENABLED",
                     "name": "Get 'WorkGroupId' from association 'WorkGroup'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "WorkGroupId != nil ? WorkGroupId : (WorkGroup?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "WorkGroupId",
@@ -589,7 +589,7 @@
                     "status": "ENABLED",
                     "name": "Get 'AdditionalFeatureId' from association 'AdditionalFeature'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "AdditionalFeatureId != nil ? AdditionalFeatureId : (AdditionalFeature?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "AdditionalFeatureId",
@@ -624,7 +624,7 @@
                     "status": "ENABLED",
                     "name": "Get 'DivisionId' from association 'Division'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "DivisionId != nil ? DivisionId : (Division?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "DivisionId",
@@ -659,7 +659,7 @@
                     "status": "ENABLED",
                     "name": "Get 'CurrencyId' from association 'Currency'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "CurrencyId != nil ? CurrencyId : (Currency?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "CurrencyId",
@@ -694,7 +694,7 @@
                     "status": "ENABLED",
                     "name": "Get 'AssetId' from association 'Asset'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "AssetId != nil ? AssetId : (Asset?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "AssetId",
@@ -729,7 +729,7 @@
                     "status": "ENABLED",
                     "name": "Get 'ServiceTypeId' from association 'ServiceType'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "ServiceTypeId != nil ? ServiceTypeId : (ServiceType?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "ServiceTypeId",
@@ -764,7 +764,7 @@
                     "status": "ENABLED",
                     "name": "Get 'ControlledParameterId' from association 'ControlledParameter'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "ControlledParameterId != nil ? ControlledParameterId : (ControlledParameter?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "ControlledParameterId",
@@ -799,7 +799,7 @@
                     "status": "ENABLED",
                     "name": "Get 'DateIntervalId' from association 'DateInterval'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "DateIntervalId != nil ? DateIntervalId : (DateInterval?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "DateIntervalId",
@@ -834,7 +834,7 @@
                     "status": "ENABLED",
                     "name": "Get 'RepairCycleId' from association 'RepairCycle'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "RepairCycleId != nil ? RepairCycleId : (RepairCycle?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "RepairCycleId",
@@ -869,7 +869,7 @@
                     "status": "ENABLED",
                     "name": "Get 'ServiceRuleId' from association 'ServiceRule'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "ServiceRuleId != nil ? ServiceRuleId : (ServiceRule?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "ServiceRuleId",
@@ -904,7 +904,7 @@
                     "status": "ENABLED",
                     "name": "Get 'TypicalTaskId' from association 'TypicalTask'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "TypicalTaskId != nil ? TypicalTaskId : (TypicalTask?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "TypicalTaskId",
@@ -939,7 +939,7 @@
                     "status": "ENABLED",
                     "name": "Get 'EventId' from association 'Event'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "EventId != nil ? EventId : (Event?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "EventId",
@@ -974,7 +974,7 @@
                     "status": "ENABLED",
                     "name": "Get 'CronId' from association 'CronRuleCondition'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "CronId != nil ? CronId : (CronRuleCondition?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "CronId",

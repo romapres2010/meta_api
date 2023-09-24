@@ -53,7 +53,7 @@
                    "status": "ENABLED",
                    "name": "Get 'WorkTaskId' from association 'WorkTask'",
                    "type": "Calculate",
-                   "action": "POST_MARSHAL",
+                   "action": "INSIDE_MARSHAL",
                    "code": "Id != nil ? (WorkTask?.Id != nil ? WorkTask?.Id : Id) : (WorkTask?.Id ?? PtrEmptyUUID())",
                    "fields": [
                        "Id",

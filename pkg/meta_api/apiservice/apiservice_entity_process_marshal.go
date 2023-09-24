@@ -131,9 +131,8 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 			}
 
 			// Сформировать struct из map[string]interface{} и скопировать только нужные поля
-			// Для association не ограничиваем поля, иначе не сработают формулы
-			if associationRow, err = s.marshalMap(requestID, toEntity, optionsRef, associationFieldRV.Interface(), false); err != nil {
-				//if associationRow, err = s.marshalMap(requestID, toEntity, optionsRef, associationFieldRV.Interface(), opt.restrictMarshalFields); err != nil {
+			//if associationRow, err = s.marshalMap(requestID, toEntity, optionsRef, associationFieldRV.Interface(), false); err != nil { // Для association не ограничиваем поля, иначе не сработают формулы
+			if associationRow, err = s.marshalMap(requestID, toEntity, optionsRef, associationFieldRV.Interface(), opt.restrictMarshalFields); err != nil {
 				errors.Append(requestID, err) // накапливаем ошибки
 			}
 

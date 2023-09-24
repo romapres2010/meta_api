@@ -228,7 +228,7 @@
                     "status": "ENABLED",
                     "name": "Get 'WorkerId' from association 'WorkerUser'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "WorkerId != nil ? WorkerId : (WorkerUser?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "WorkerId",
@@ -263,7 +263,7 @@
                     "status": "ENABLED",
                     "name": "Get 'WorkGroupId' from association 'WorkGroup'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "WorkGroupId != nil ? WorkGroupId : (WorkGroup?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "WorkGroupId",
@@ -298,7 +298,7 @@
                     "status": "ENABLED",
                     "name": "Get 'AdditionalFeatureId' from association 'AdditionalFeature'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "AdditionalFeatureId != nil ? AdditionalFeatureId : (AdditionalFeature?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "AdditionalFeatureId",
@@ -333,7 +333,7 @@
                     "status": "ENABLED",
                     "name": "Get 'DivisionId' from association 'Division'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "DivisionId != nil ? DivisionId : (Division?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "DivisionId",
@@ -368,7 +368,7 @@
                     "status": "ENABLED",
                     "name": "Get 'CurrencyId' from association 'Currency'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "CurrencyId != nil ? CurrencyId : (Currency?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "CurrencyId",
@@ -403,7 +403,7 @@
                     "status": "ENABLED",
                     "name": "Get 'AssetId' from association 'Asset'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "AssetId != nil ? AssetId : (Asset?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "AssetId",
@@ -438,7 +438,7 @@
                     "status": "ENABLED",
                     "name": "Get 'ServiceTypeId' from association 'ServiceType'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "ServiceTypeId != nil ? ServiceTypeId : (ServiceType?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "ServiceTypeId",
@@ -473,7 +473,7 @@
                     "status": "ENABLED",
                     "name": "Get 'ApproverId' from association 'Approver'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "ApproverId != nil ? ApproverId : (Approver?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "ApproverId",

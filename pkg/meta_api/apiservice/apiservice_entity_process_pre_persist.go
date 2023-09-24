@@ -70,7 +70,7 @@ func (s *Service) processPrePersist(ctx context.Context, requestID uint64, row *
 			// Вычисляемые поля, которые зависят от ранее вычисленных Association
 			if opt.calculate {
 				if !row.Options.Global.SkipCalculation {
-					if err = s.processExprs(ctx, requestID, nil, row, _meta.EXPR_ACTION_POST_MARSHAL); err != nil {
+					if err = s.processExprs(ctx, requestID, nil, row, _meta.EXPR_ACTION_INSIDE_MARSHAL); err != nil {
 						errors.Append(requestID, err)
 					}
 				}
@@ -246,7 +246,7 @@ func (s *Service) prePersistComposition(ctx context.Context, requestID uint64, r
 										// Поместим в себя реверсивную ссылку на родителя, для отработки всех вычислений, позже удалим ее
 										associationFieldRV.Set(rowOut.RV) // Встроим ссылку на родителя
 
-										if err = s.processExprs(ctx, requestID, nil, compositionRow, _meta.EXPR_ACTION_POST_MARSHAL); err != nil {
+										if err = s.processExprs(ctx, requestID, nil, compositionRow, _meta.EXPR_ACTION_INSIDE_MARSHAL); err != nil {
 											rowErrors.Append(requestID, err)
 										}
 

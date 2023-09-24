@@ -223,7 +223,7 @@
                     "status": "ENABLED",
                     "name": "Get 'WorkTaskId' from association 'WorkTask'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "WorkTaskId != nil ? WorkTaskId : (WorkTask?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "WorkTaskId",
@@ -258,7 +258,7 @@
                     "status": "ENABLED",
                     "name": "Get 'WorkTaskOrderId' from association 'WorkTaskOrder'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "WorkTaskOrderId != nil ? WorkTaskOrderId : (WorkTaskOrder?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "WorkTaskOrderId",
@@ -293,7 +293,7 @@
                     "status": "ENABLED",
                     "name": "Get 'WorkTaskOrderOperationId' from association 'WorkTaskOrderOperation'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "WorkTaskOrderOperationId != nil ? WorkTaskOrderOperationId : (WorkTaskOrderOperation?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "WorkTaskOrderOperationId",
@@ -328,7 +328,7 @@
                     "status": "ENABLED",
                     "name": "Get 'OwnerId' from association 'Owner'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "OwnerId != nil ? OwnerId : (Owner?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "OwnerId",
@@ -363,7 +363,7 @@
                     "status": "ENABLED",
                     "name": "Get 'RegisteredById' from association 'RegisteredBy'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "RegisteredById != nil ? RegisteredById : (RegisteredBy?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "RegisteredById",
@@ -398,7 +398,7 @@
                     "status": "ENABLED",
                     "name": "Get 'TypicalDefectId' from association 'TypicalDefect'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "TypicalDefectId != nil ? TypicalDefectId : (TypicalDefect?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "TypicalDefectId",
@@ -433,7 +433,7 @@
                     "status": "ENABLED",
                     "name": "Get 'AssetId' from association 'Asset'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "AssetId != nil ? AssetId : (Asset?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "AssetId",

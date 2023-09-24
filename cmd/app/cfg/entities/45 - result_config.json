@@ -88,7 +88,7 @@
                    "status": "ENABLED",
                    "name": "Get 'ResultInputOption' from association 'ResultInputOption'",
                    "type": "Calculate",
-                   "action": "POST_MARSHAL",
+                   "action": "INSIDE_MARSHAL",
                    "code": "Id != nil ? Id : (ResultInputOption?.Id ?? PtrEmptyUUID())",
                    "fields": [
                        "Id",

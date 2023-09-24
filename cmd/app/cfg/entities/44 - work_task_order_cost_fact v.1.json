@@ -53,7 +53,7 @@
                    "status": "ENABLED",
                    "name": "Get 'WorkTaskOrderId' from association 'WorkTaskOrder'",
                    "type": "Calculate",
-                   "action": "POST_MARSHAL",
+                   "action": "INSIDE_MARSHAL",
                    "code": "Id != nil ? (WorkTaskOrder?.Id != nil ? WorkTaskOrder?.Id : Id) : (WorkTaskOrder?.Id ?? PtrEmptyUUID())",
                    "fields": [
                        "Id",

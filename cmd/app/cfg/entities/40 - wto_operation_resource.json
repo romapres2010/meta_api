@@ -309,7 +309,7 @@
                     "status": "ENABLED",
                     "name": "Get 'WorkTaskOrderOperationId' from association 'WorkTaskOrderOperation'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "WorkTaskOrderOperationId != nil ? WorkTaskOrderOperationId : (WorkTaskOrderOperation?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "WorkTaskOrderOperationId",
@@ -344,7 +344,7 @@
                     "status": "ENABLED",
                     "name": "Get 'ResourceId' from association 'Resource'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "ResourceId != nil ? ResourceId : (Resource?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "ResourceId",
@@ -379,7 +379,7 @@
                     "status": "ENABLED",
                     "name": "Get 'AssetResourceId' from association 'Asset'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "AssetResourceId != nil ? AssetResourceId : (Asset?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "AssetResourceId",
@@ -414,7 +414,7 @@
                     "status": "ENABLED",
                     "name": "Get 'StaffId' from association 'Staff'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "StaffId != nil ? StaffId : (Staff?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "StaffId",
@@ -449,7 +449,7 @@
                     "status": "ENABLED",
                     "name": "Get 'CurrencyId' from association 'Currency'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "CurrencyId != nil ? CurrencyId : (Currency?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "CurrencyId",
@@ -484,7 +484,7 @@
                     "status": "ENABLED",
                     "name": "Get 'MeasureUnitId' from association 'MeasureUnit'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "MeasureUnitId != nil ? MeasureUnitId : (MeasureUnit?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "MeasureUnitId",

@@ -255,7 +255,7 @@
                     "status": "ENABLED",
                     "name": "Get 'AssetClassId' from association 'AssetClass'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "AssetClassId != nil ? AssetClassId : (AssetClass?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "AssetClassId",
@@ -290,7 +290,7 @@
                     "status": "ENABLED",
                     "name": "Get 'AssetNodeId' from association 'AssetNode'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "AssetNodeId != nil ? AssetNodeId : (AssetNode?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "AssetNodeId",
@@ -325,7 +325,7 @@
                     "status": "ENABLED",
                     "name": "Get 'ResultVariantId' from association 'ResultInputOption'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "ResultVariantId != nil ? ResultVariantId : (ResultInputOption?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "ResultVariantId",
@@ -360,7 +360,7 @@
                     "status": "ENABLED",
                     "name": "Get 'WorkTaskOrderId' from association 'WorkTaskOrder'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "WorkTaskOrderId != nil ? WorkTaskOrderId : (WorkTaskOrder?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "WorkTaskOrderId",
@@ -395,7 +395,7 @@
                     "status": "ENABLED",
                     "name": "Get 'PreviousOperationId' from association 'PreviousOrderOperation'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "PreviousOperationId != nil ? PreviousOperationId : (PreviousOrderOperation?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "PreviousOperationId",
@@ -452,7 +452,7 @@
                     "status": "ENABLED",
                     "name": "Get 'WorkerId' from association 'WorkerUser'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "WorkerId != nil ? WorkerId : (WorkerUser?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "WorkerId",

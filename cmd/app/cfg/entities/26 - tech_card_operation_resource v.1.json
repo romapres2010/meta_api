@@ -140,7 +140,7 @@
                     "status": "ENABLED",
                     "name": "Get 'ResourceId' from association 'Resource'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "ResourceId != nil ? ResourceId : (Resource?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "ResourceId",
@@ -174,7 +174,7 @@
                     "status": "ENABLED",
                     "name": "Get 'MeasureUnitId' from association 'MeasureUnit'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "MeasureUnitId != nil ? MeasureUnitId : (MeasureUnit?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "MeasureUnitId",
@@ -209,7 +209,7 @@
                     "status": "ENABLED",
                     "name": "Get 'TechnicalCardOperationId' from association 'TechnicalCardOperation'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "TechnicalCardOperationId != nil ? TechnicalCardOperationId : (TechnicalCardOperation?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "TechnicalCardOperationId",
@@ -244,7 +244,7 @@
                     "status": "ENABLED",
                     "name": "Get 'ParentId' from association 'ParentTechCardOperationResource'",
                     "type": "Calculate",
-                    "action": "POST_MARSHAL",
+                    "action": "INSIDE_MARSHAL",
                     "code": "ParentId != nil ? ParentId : (ParentTechCardOperationResource?.Id ?? PtrEmptyUUID())",
                     "fields": [
                         "ParentId",
