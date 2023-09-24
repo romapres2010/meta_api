@@ -12,8 +12,8 @@ import (
 	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
-// processPrePersist - в ходе разбора сообщения marshaling
-func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_meta.Object, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, opt processOptions) (err error, errors _err.Errors) {
+// processPostMarshal - в ходе разбора сообщения marshaling
+func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_meta.Object, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, opt *processOptions) (err error, errors _err.Errors) {
 	if s != nil && row != nil {
 
 		tic := time.Now()
@@ -72,15 +72,6 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 			}
 		}
 
-		//// Вычисляемые поля
-		//if calculate {
-		//	if !row.Options.Global.SkipCalculation {
-		//		if err = s.processExprs(ctx, requestID, nil, row, _meta.EXPR_ACTION_POST_MARSHAL); err != nil {
-		//			errors.Append(requestID, err)
-		//		}
-		//	}
-		//}
-
 		_log.Debug("END: requestID, EntityName, duration, errors", requestID, row.Entity.Name, time.Now().Sub(tic), len(errors))
 		err = s.processErrors(requestID, row, errors, row.Options.Global.EmbedError, "Marshal")
 		return err, errors
@@ -89,7 +80,7 @@ func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_me
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil {}", []interface{}{s, row}).PrintfError(), errors
 }
 
-func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, associationField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, opt processOptions) (associationRow *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
+func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, associationField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, opt *processOptions) (associationRow *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
 	if s != nil && rowOut != nil && associationField != nil {
 
 		tic := time.Now()
@@ -112,7 +103,7 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 			if r != nil {
 				associationRow = nil
 				keyArgs = nil
-				err = _recover.GetRecoverError(r, requestID, "prePersistAssociation", rowOut.Entity.Name)
+				err = _recover.GetRecoverError(r, requestID, "postMarshalAssociation", rowOut.Entity.Name)
 			}
 		}()
 
@@ -131,8 +122,7 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 			}
 
 			// Сформировать struct из map[string]interface{} и скопировать только нужные поля
-			//if associationRow, err = s.marshalMap(requestID, toEntity, optionsRef, associationFieldRV.Interface(), false); err != nil { // Для association не ограничиваем поля, иначе не сработают формулы
-			if associationRow, err = s.marshalMap(requestID, toEntity, optionsRef, associationFieldRV.Interface(), opt.restrictMarshalFields); err != nil {
+			if associationRow, err = s.marshalMap(requestID, toEntity, optionsRef, associationFieldRV.Interface(), opt.restrictMarshalFields, true, true); err != nil {
 				errors.Append(requestID, err) // накапливаем ошибки
 			}
 
@@ -158,7 +148,7 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowOut != nil  && associationField != nil {}", []interface{}{s, rowOut, associationField}).PrintfError(), errors
 }
 
-func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, opt processOptions) (compositionRows *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
+func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, opt *processOptions) (compositionRows *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
 	if s != nil && rowOut != nil && compositionField != nil {
 
 		tic := time.Now()
@@ -181,7 +171,7 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowI
 			if r != nil {
 				compositionRows = nil
 				keyArgs = nil
-				err = _recover.GetRecoverError(r, requestID, "prePersistComposition", rowOut.Entity.Name)
+				err = _recover.GetRecoverError(r, requestID, "postMarshalComposition", rowOut.Entity.Name)
 			}
 		}()
 
@@ -238,7 +228,7 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowI
 				}
 
 				// Сформировать struct из map[string]interface{} и скопировать только нужные поля
-				compositionDestRow, err := s.marshalMap(requestID, toEntity, optionsRef, compositionSourceRowRV.Interface(), opt.restrictMarshalFields)
+				compositionDestRow, err := s.marshalMap(requestID, toEntity, optionsRef, compositionSourceRowRV.Interface(), opt.restrictMarshalFields, true, true)
 				if err != nil {
 					errors.Append(requestID, err) // накапливаем ошибки
 				}
@@ -289,7 +279,7 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowI
 }
 
 // marshalMap - сформировать Object из map[string]interface{}
-func (s *Service) marshalMap(requestID uint64, entity *_meta.Entity, options *_meta.Options, rowInI interface{}, restrictOutFields bool) (rowOut *_meta.Object, err error) {
+func (s *Service) marshalMap(requestID uint64, entity *_meta.Entity, options *_meta.Options, rowInI interface{}, restrictOutFields bool, addRefFields bool, addUKFields bool) (rowOut *_meta.Object, err error) {
 	if s != nil && entity != nil && options != nil && rowInI != nil {
 
 		var mapIn map[string]interface{}
@@ -319,7 +309,7 @@ func (s *Service) marshalMap(requestID uint64, entity *_meta.Entity, options *_m
 
 			if len(inFieldsName) > 0 {
 				// Подготовим map с полями, которые нужны
-				inFields, err = s.constructFieldsMap(requestID, entity, inFieldsName, options.Global.InFormat, options.Global.IgnoreExtraField, true)
+				inFields, err = s.constructFieldsMap(requestID, entity, inFieldsName, options.Global.InFormat, options.Global.IgnoreExtraField, addRefFields, addUKFields)
 				if err != nil {
 					return nil, err
 				}

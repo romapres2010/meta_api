@@ -12,9 +12,9 @@ import (
 	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
-type processAssociationFn func(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, associationField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, opt processOptions) (associationRow *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors)
+type processAssociationFn func(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, associationField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, opt *processOptions) (associationRow *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors)
 
-func (s *Service) processAssociations(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, opt processOptions, processFn processAssociationFn) (err error, errors _err.Errors) {
+func (s *Service) processAssociations(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, opt *processOptions, processFn processAssociationFn) (err error, errors _err.Errors) {
 	if s != nil && rowOut != nil && processFn != nil {
 
 		innerErrors := _err.Errors{} // Ошибки вложенных методов
@@ -79,7 +79,7 @@ func (s *Service) processAssociations(ctx context.Context, requestID uint64, row
 			}
 
 			// Обработаем Association
-			localOpt := opt
+			localOpt := opt.Clone()
 			localOpt.composition = false
 			localOpt.association = true
 			associationRow, keyArgs, err, localErrors := processFn(ctx, requestID, rowIn, rowOut, associationField, action, exprAction, cascadeUp, cascadeDown, localOpt)

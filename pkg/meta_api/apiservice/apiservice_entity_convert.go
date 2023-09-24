@@ -253,7 +253,7 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, ent
 
 			// В ходе предобработки нужно вычислить поля, перед их вставкой
 			localErrors := _err.Errors{} // локальные ошибки вложенного метода
-			if err, localErrors = s.processPrePersist(ctx, requestID, rowFrom, PERSIST_ACTION_CREATE, _meta.EXPR_ACTION_PRE_PUT, -1, -1, processOptions{validate: rowFrom.Options.Global.Validate, calculate: true, addCrossRef: true}); err != nil {
+			if err, localErrors = s.processPostMarshal(ctx, requestID, rowFrom, PERSIST_ACTION_CREATE, _meta.EXPR_ACTION_PRE_PUT, -1, -1, &processOptions{validate: rowFrom.Options.Global.Validate, calculate: true, addCrossRef: true}); err != nil {
 				errors.Append(requestID, err)
 			}
 			innerErrors.AppendErrors(localErrors)

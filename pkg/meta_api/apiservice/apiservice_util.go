@@ -20,6 +20,8 @@ func (s *Service) setPKFromUK(ctx context.Context, requestID uint64, row *_meta.
 			}
 		}()
 
+		// TODO - проверить, если PK заполнен, то он в приоритете, и по нему найти UK (должно быть два режима работы через PK или через UK)
+
 		if pkKey := row.PKKey(); pkKey != nil {
 
 			var exists bool
@@ -27,7 +29,6 @@ func (s *Service) setPKFromUK(ctx context.Context, requestID uint64, row *_meta.
 			var ukCnt int
 
 			for _, key := range row.Entity.Keys() {
-
 				if key != nil && key.Type == _meta.KEY_TYPE_UK {
 					ukCnt++
 					localErrors := _err.Errors{} // локальные ошибки вложенного метода
@@ -38,6 +39,7 @@ func (s *Service) setPKFromUK(ctx context.Context, requestID uint64, row *_meta.
 					} else {
 						if exists {
 							// Из найденной строки возьмем PK объекта
+							// TODO - нужно переписывать все уникальные ключи
 							if pkRV, err := rowUK.KeyFieldsRV(pkKey); err != nil {
 								errors.Append(requestID, err)
 							} else {

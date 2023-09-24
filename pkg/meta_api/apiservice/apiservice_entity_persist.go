@@ -73,7 +73,7 @@ func (s *Service) persistSingleUnsafe(ctx context.Context, requestID uint64, act
 		// Каскадная обработка для создания подчиненных объектов - родительские объекты не обрабатывать
 		if !errors.HasError() && !innerErrors.HasError() {
 			localErrors := _err.Errors{} // локальные ошибки вложенного метода
-			if err, localErrors = s.processPersist(ctx, requestID, action, _meta.EXPR_ACTION_INSIDE_PUT, rowIn, rowOut, cascadeUp, cascadeDown, processOptions{}); err != nil {
+			if err, localErrors = s.processPersist(ctx, requestID, action, _meta.EXPR_ACTION_INSIDE_PUT, rowIn, rowOut, cascadeUp, cascadeDown, &processOptions{}); err != nil {
 				errors.Append(requestID, err)
 			}
 			innerErrors.AppendErrors(localErrors)
@@ -83,7 +83,7 @@ func (s *Service) persistSingleUnsafe(ctx context.Context, requestID uint64, act
 		if !errors.HasError() && !innerErrors.HasError() {
 			// Каскадно вниз не делать, иначе потеряем накопленные ошибки в несозданных записях
 			localErrors := _err.Errors{} // локальные ошибки вложенного метода
-			if err, localErrors = s.processGet(ctx, requestID, rowIn, rowOut, PERSIST_ACTION_CREATE, _meta.EXPR_ACTION_POST_GET, 1, 0, processOptions{validate: rowOut.Options.Global.Validate, calculate: true, addCrossRef: false}); err != nil {
+			if err, localErrors = s.processGet(ctx, requestID, rowIn, rowOut, PERSIST_ACTION_CREATE, _meta.EXPR_ACTION_POST_GET, 1, 0, &processOptions{validate: rowOut.Options.Global.Validate, calculate: true, addCrossRef: false}); err != nil {
 				errors.Append(requestID, err)
 			}
 			innerErrors.AppendErrors(localErrors)

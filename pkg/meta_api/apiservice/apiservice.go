@@ -140,10 +140,24 @@ const ctxTxIdKey ctxKeType = 4
 type processOptions struct {
 	validate              bool // Признак - выполнять валидация данных
 	calculate             bool // Признак - выполнять расчеты данных
-	addCrossRef           bool // Признак - выполнять расчеты данных
+	addCrossRef           bool // Признак - добавлять кросс ссылки composition-association
 	association           bool // Признак - является association
 	composition           bool // Признак - является composition
 	restrictMarshalFields bool // Признак - ограничить поля теми, что пришли на вход в marshal
+	filter                bool // Признак - выполнять фильтрацию данных
+	checkExists           bool // Признак - проверять существование по PK UK
+	checkNotExists        bool // Признак - проверять НЕ существование по PK UK
+	setPKFromUK           bool // Признак - устанавливать PK по заполненному UK
+}
+
+func (opt *processOptions) Clone() (out *processOptions) {
+	if opt != nil {
+		out = &processOptions{}
+		*out = *opt
+
+		return out
+	}
+	return nil
 }
 
 // Service represent API service

@@ -12,8 +12,8 @@ import (
 	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
-// processPrePersist - в ходе разбора сообщения marshaling
-func (s *Service) processPrePersist(ctx context.Context, requestID uint64, row *_meta.Object, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, opt processOptions) (err error, errors _err.Errors) {
+// processPostMarshal - в ходе разбора сообщения marshaling
+func (s *Service) processPostMarshal(ctx context.Context, requestID uint64, row *_meta.Object, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, opt *processOptions) (err error, errors _err.Errors) {
 	if s != nil && row != nil {
 
 		tic := time.Now()
@@ -30,7 +30,7 @@ func (s *Service) processPrePersist(ctx context.Context, requestID uint64, row *
 		switch action {
 		case PERSIST_ACTION_CREATE, PERSIST_ACTION_UPDATE:
 		default:
-			return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - 'processPrePersist' incorrect action '%s'", row.Entity.Name, action)), errors
+			return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - 'processPostMarshal' incorrect action '%s'", row.Entity.Name, action)), errors
 		}
 
 		// Обрабатываем только структуры
@@ -60,7 +60,7 @@ func (s *Service) processPrePersist(ctx context.Context, requestID uint64, row *
 					//  уровень уменьшаем на 1, 0 - означает только себя
 					localErrors := _err.Errors{} // локальные ошибки вложенного метода
 					// У Association не должно быть своих Composition
-					if err, localErrors = s.processAssociations(ctx, requestID, nil, row, action, exprAction, cascadeUp-1, 0, opt, s.prePersistAssociation); err != nil {
+					if err, localErrors = s.processAssociations(ctx, requestID, nil, row, action, exprAction, cascadeUp-1, 0, opt, s.postMarshalAssociation); err != nil {
 						errors.Append(requestID, err)
 					}
 					innerErrors.AppendErrors(localErrors)
@@ -76,12 +76,26 @@ func (s *Service) processPrePersist(ctx context.Context, requestID uint64, row *
 				}
 			}
 
+			{ // В режиме UPDATE, если row существует по UK - взять его PK
+				if opt.setPKFromUK {
+					if !opt.association { // для association не выполняем операций create, update
+						if !(errors.HasError() || innerErrors.HasError()) {
+							localErrors := _err.Errors{} // локальные ошибки вложенного метода
+							if err, localErrors = s.setPKFromUK(ctx, requestID, row); err != nil {
+								errors.Append(requestID, err)
+							}
+							innerErrors.AppendErrors(localErrors)
+						}
+					}
+				}
+			} // В режиме UPDATE, если row существует по UK - взять его PK
+
 			// Обработать FK 1:M - при отрицательном cascadeDown - обрабатываем все уровни без ограничений
 			if row.Entity.HasCompositions() {
 				if cascadeDown != 0 {
 					//  уровень уменьшаем на 1, 0 - означает только себя
 					localErrors := _err.Errors{} // локальные ошибки вложенного метода
-					if err, localErrors = s.processCompositions(ctx, requestID, nil, row, action, exprAction, cascadeUp, cascadeDown-1, opt, s.prePersistComposition); err != nil {
+					if err, localErrors = s.processCompositions(ctx, requestID, nil, row, action, exprAction, cascadeUp, cascadeDown-1, opt, s.postMarshalComposition); err != nil {
 						errors.Append(requestID, err)
 					}
 					innerErrors.AppendErrors(localErrors)
@@ -96,6 +110,21 @@ func (s *Service) processPrePersist(ctx context.Context, requestID uint64, row *
 					}
 				}
 			}
+
+			// TODO - приходится делать 2 раза - подумать как избежать
+			{ // В режиме UPDATE, если row существует по UK - взять его PK
+				if opt.setPKFromUK {
+					if !opt.association { // для association не выполняем операций create, update
+						if !(errors.HasError() || innerErrors.HasError()) {
+							localErrors := _err.Errors{} // локальные ошибки вложенного метода
+							if err, localErrors = s.setPKFromUK(ctx, requestID, row); err != nil {
+								errors.Append(requestID, err)
+							}
+							innerErrors.AppendErrors(localErrors)
+						}
+					}
+				}
+			} // В режиме UPDATE, если row существует по UK - взять его PK
 
 			// Валидация данных
 			if opt.validate {
@@ -115,7 +144,7 @@ func (s *Service) processPrePersist(ctx context.Context, requestID uint64, row *
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil {}", []interface{}{s, row}).PrintfError(), errors
 }
 
-func (s *Service) prePersistAssociation(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, associationField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, opt processOptions) (associationRow *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
+func (s *Service) postMarshalAssociation(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, associationField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, opt *processOptions) (associationRow *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
 	if s != nil && rowOut != nil && associationField != nil {
 
 		tic := time.Now()
@@ -138,7 +167,7 @@ func (s *Service) prePersistAssociation(ctx context.Context, requestID uint64, r
 			if r != nil {
 				associationRow = nil
 				keyArgs = nil
-				err = _recover.GetRecoverError(r, requestID, "prePersistAssociation", rowOut.Entity.Name)
+				err = _recover.GetRecoverError(r, requestID, "postMarshalAssociation", rowOut.Entity.Name)
 			}
 		}()
 
@@ -148,7 +177,7 @@ func (s *Service) prePersistAssociation(ctx context.Context, requestID uint64, r
 
 			{ // Рекурсивная обработка каскадно
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processPrePersist(ctx, requestID, associationRow, action, exprAction, cascadeUp, cascadeDown, opt); err != nil {
+				if err, localErrors = s.processPostMarshal(ctx, requestID, associationRow, action, exprAction, cascadeUp, cascadeDown, opt); err != nil {
 					errors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
 				}
 				innerErrors.AppendErrors(localErrors)
@@ -192,7 +221,7 @@ func (s *Service) prePersistAssociation(ctx context.Context, requestID uint64, r
 	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowOut != nil  && associationField != nil {}", []interface{}{s, rowOut, associationField}).PrintfError(), errors
 }
 
-func (s *Service) prePersistComposition(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, opt processOptions) (compositionRows *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
+func (s *Service) postMarshalComposition(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, opt *processOptions) (compositionRows *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
 	if s != nil && rowOut != nil && compositionField != nil {
 
 		tic := time.Now()
@@ -215,7 +244,7 @@ func (s *Service) prePersistComposition(ctx context.Context, requestID uint64, r
 			if r != nil {
 				compositionRows = nil
 				keyArgs = nil
-				err = _recover.GetRecoverError(r, requestID, "prePersistComposition", rowOut.Entity.Name)
+				err = _recover.GetRecoverError(r, requestID, "postMarshalComposition", rowOut.Entity.Name)
 			}
 		}()
 
@@ -260,7 +289,7 @@ func (s *Service) prePersistComposition(ctx context.Context, requestID uint64, r
 
 				{ // Рекурсивная обработка каскадно
 					localErrors := _err.Errors{} // локальные ошибки вложенного метода
-					if err, localErrors = s.processPrePersist(ctx, requestID, compositionRow, action, exprAction, cascadeUp, cascadeDown, opt); err != nil {
+					if err, localErrors = s.processPostMarshal(ctx, requestID, compositionRow, action, exprAction, cascadeUp, cascadeDown, opt); err != nil {
 						rowErrors.Append(requestID, err) // Не встраиваем ошибки - накапливаем
 					}
 					rowErrors.AppendErrors(localErrors)

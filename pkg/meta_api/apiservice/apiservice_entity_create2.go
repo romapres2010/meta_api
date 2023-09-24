@@ -97,7 +97,8 @@ func (s *Service) createSingleInterfaceUnsafe(ctx context.Context, requestID uin
 		tic := time.Now()
 		innerErrors := _err.Errors{}   // Ошибки вложенных методов
 		restrictMarshalFields := false // Признак - ограничить поля теми, что пришли на вход в marshal
-		addCrossRef := false
+		setPKFromUK := false           // Признак - устанавливать PK по заполненному UK
+		addCrossRef := false           // Признак - добавлять кросс ссылки composition-association
 		var rowIn *_meta.Object
 
 		_log.Debug("START: requestID, entityName", requestID, entity.Name)
@@ -116,6 +117,7 @@ func (s *Service) createSingleInterfaceUnsafe(ctx context.Context, requestID uin
 			}
 			restrictMarshalFields = true // Для Update ограничивать список полей, тем, что пришло на вход
 			addCrossRef = false          // Для Update НЕ нужно включать кросс ссылки на родителя
+			setPKFromUK = true           // Для Update нужно искать и подменять PK по  UK
 
 		case PERSIST_ACTION_CREATE:
 			if entity.Modify.CreateRestrict {
@@ -123,22 +125,24 @@ func (s *Service) createSingleInterfaceUnsafe(ctx context.Context, requestID uin
 			}
 			restrictMarshalFields = false // Для Create НЕ ограничивать список полей, тем, что пришло на вход - вставляем всю структуру
 			addCrossRef = true            // Для Create нужно включать кросс ссылки на родителя
+			setPKFromUK = false           // Для Update НЕ нужно искать и подменять PK по  UK
 
 		default:
 			return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - 'createSingleInterfaceUnsafe' incorrect action '%s'", entity.Name, action)), errors
 		}
 
-		// Предобработка Marshal - каскадная обработка, вычисления - валидацию не делать
+		// Marshal - каскадная обработка, вычисления - валидацию не делать
 		if !errors.HasError() && !innerErrors.HasError() {
 
 			// Сформировать struct из map[string]interface{} и скопировать только нужные поля
-			if rowIn, err = s.marshalMap(requestID, entity, options, rowInI, restrictMarshalFields); err != nil {
+			// TODO - добавить два последних параметра
+			if rowIn, err = s.marshalMap(requestID, entity, options, rowInI, restrictMarshalFields, true, true); err != nil {
 				return nil, err, errors
 			}
 
 			{ // Разбираем сообщение
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processMarshal(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, processOptions{validate: false, calculate: false, addCrossRef: false, composition: true, restrictMarshalFields: restrictMarshalFields}); err != nil {
+				if err, localErrors = s.processMarshal(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, &processOptions{validate: false, calculate: false, addCrossRef: false, composition: true, restrictMarshalFields: restrictMarshalFields}); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
@@ -146,50 +150,47 @@ func (s *Service) createSingleInterfaceUnsafe(ctx context.Context, requestID uin
 
 			{ // Подготавливаем сообщение к persist
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processPrePersist(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, processOptions{validate: false, calculate: true, addCrossRef: addCrossRef, composition: true}); err != nil {
+				if err, localErrors = s.processPostMarshal(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, &processOptions{validate: false, calculate: true, addCrossRef: addCrossRef, composition: true, setPKFromUK: setPKFromUK}); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
 			} // Подготавливаем сообщение к persist
 
-			return rowIn, err, errors
+			//return rowIn, err, errors
 		}
 
 		// Постобработка Marshal - каскадная обработка, вычисления, валидация, фильтрация
 		if !errors.HasError() && !innerErrors.HasError() {
 			checkExists := false
 			checkNotExists := false
-			setPKFromUK := false
 
 			if action == PERSIST_ACTION_CREATE {
 				checkExists = true
 				checkNotExists = false
-				setPKFromUK = false
-				//} else if action == PERSIST_ACTION_UPDATE {
-				//	checkExists = false
-				//	checkNotExists = true
-				//	setPKFromUK = true
+			} else if action == PERSIST_ACTION_UPDATE {
+				checkExists = false
+				checkNotExists = true
 			}
 
-			{ // Делаем вычисления POST_MARSHAL
-				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_POST_MARSHAL, false, true, false, false, false, setPKFromUK); err != nil {
-					errors.Append(requestID, err)
-				}
-				innerErrors.AppendErrors(localErrors)
-			} // Делаем делаем вычисления POST_MARSHAL
-
-			{ // Делаем вычисления
-				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_PRE_PUT, false, true, false, false, false, false); err != nil {
-					errors.Append(requestID, err)
-				}
-				innerErrors.AppendErrors(localErrors)
-			} // Делаем вычисления
+			//{ // Делаем вычисления POST_MARSHAL
+			//	localErrors := _err.Errors{} // локальные ошибки вложенного метода
+			//	if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_POST_MARSHAL, false, true, false, false, false, setPKFromUK); err != nil {
+			//		errors.Append(requestID, err)
+			//	}
+			//	innerErrors.AppendErrors(localErrors)
+			//} // Делаем делаем вычисления POST_MARSHAL
+			//
+			//{ // Делаем вычисления
+			//	localErrors := _err.Errors{} // локальные ошибки вложенного метода
+			//	if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_PRE_PUT, false, true, false, false, false, false); err != nil {
+			//		errors.Append(requestID, err)
+			//	}
+			//	innerErrors.AppendErrors(localErrors)
+			//} // Делаем вычисления
 
 			{ // Делаем, валидацию, проверяем наличие записей
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, true, false, false, checkExists, checkNotExists, setPKFromUK); err != nil {
+				if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, true, false, false, checkExists, checkNotExists, false); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)

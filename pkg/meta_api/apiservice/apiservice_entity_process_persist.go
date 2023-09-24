@@ -13,7 +13,7 @@ import (
 )
 
 // processPersist - создание одной строки и всех подчиненных объектов этой строки
-func (s *Service) processPersist(ctx context.Context, requestID uint64, action Action, exprAction _meta.ExprAction, rowIn *_meta.Object, rowOut *_meta.Object, cascadeUp int, cascadeDown int, opt processOptions) (err error, errors _err.Errors) {
+func (s *Service) processPersist(ctx context.Context, requestID uint64, action Action, exprAction _meta.ExprAction, rowIn *_meta.Object, rowOut *_meta.Object, cascadeUp int, cascadeDown int, opt *processOptions) (err error, errors _err.Errors) {
 	if s != nil && rowIn != nil && rowOut != nil && rowIn.Options != nil {
 
 		tic := time.Now()
@@ -60,7 +60,7 @@ func (s *Service) processPersist(ctx context.Context, requestID uint64, action A
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowIn != nil && rowOut != nil && rowIn.Options != nil {}", []interface{}{s, rowIn, rowOut}).PrintfError(), errors
 }
 
-func (s *Service) persistComposition(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, opt processOptions) (compositionOutRows *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
+func (s *Service) persistComposition(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, compositionField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, opt *processOptions) (compositionOutRows *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
 	if s != nil && rowIn != nil && compositionField != nil && rowIn.Options != nil {
 
 		tic := time.Now()
@@ -104,7 +104,8 @@ func (s *Service) persistComposition(ctx context.Context, requestID uint64, rowI
 						return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Keys [%s], Composition '%s' - must be an array for cardinality='%s'", rowOut.Entity.Name, rowOut.KeysValueString(), compositionField.Name, reference.Cardinality)), errors
 					} else {
 						// Создадим выходной slice composition под список полей
-						if compositionOutRows, err = s.newSliceRestrict(requestID, toEntity, optionsRef, 0, compositionInRowsLen); err != nil {
+						//if compositionOutRows, err = s.newSliceRestrict(requestID, toEntity, optionsRef, 0, compositionInRowsLen); err != nil {
+						if compositionOutRows, err = s.newSliceAnyRestrict(requestID, toEntity, optionsRef, 0, compositionInRowsLen); err != nil {
 							return nil, nil, err, errors
 						}
 					}

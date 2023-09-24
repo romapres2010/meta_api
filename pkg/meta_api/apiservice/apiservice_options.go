@@ -168,7 +168,7 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, key s
 
 					if len(outFields) > 0 {
 						// Подготовим map с полями, которые нужны
-						opt.Fields, err = s.constructFieldsMap(requestID, opt.Entity, outFields, opt.Global.NameFormat, opt.Global.IgnoreExtraField, false)
+						opt.Fields, err = s.constructFieldsMap(requestID, opt.Entity, outFields, opt.Global.NameFormat, opt.Global.IgnoreExtraField, false, false)
 						if err != nil {
 							return nil, err
 						}
@@ -407,7 +407,7 @@ func (s *Service) parseGlobalOptions(requestID uint64, entity *_meta.Entity, que
 }
 
 // constructFieldsMap сформировать набор полей для ограничения возвращаемых полей
-func (s *Service) constructFieldsMap(requestID uint64, entity *_meta.Entity, fieldsName []string, nameFormat string, ignoreExtra bool, addRefFields bool) (fieldsMap _meta.FieldsMap, err error) {
+func (s *Service) constructFieldsMap(requestID uint64, entity *_meta.Entity, fieldsName []string, nameFormat string, ignoreExtra bool, addRefFields bool, addUKFields bool) (fieldsMap _meta.FieldsMap, err error) {
 	if s != nil && entity != nil {
 		isRestrictFieldsTag := fieldsName != nil && len(fieldsName) > 0
 
@@ -478,6 +478,18 @@ func (s *Service) constructFieldsMap(requestID uint64, entity *_meta.Entity, fie
 						if refField := ref.Field(); refField != nil {
 							fieldsMap[refField.Name] = refField
 						}
+					}
+				}
+			}
+
+			if addUKFields {
+				// создадим в момент первого использования, так как может и не существовать запрошенного поля
+				if fieldsMap == nil {
+					fieldsMap = make(_meta.FieldsMap, len(entity.StructFields())) // максимальное количество равно всем полям структуры
+				}
+				for _, key := range entity.Keys() {
+					if key.Type == _meta.KEY_TYPE_UK {
+						key.AddFieldsToMap(&fieldsMap)
 					}
 				}
 			}
