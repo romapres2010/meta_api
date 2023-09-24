@@ -156,13 +156,17 @@ func (s *Service) prePersistAssociation(ctx context.Context, requestID uint64, r
 
 			{ // Если association существует по PK UK - взять ее, иначе ошибка
 				for _, key := range associationRow.Entity.Keys() {
+					// TODO - важен ли порядок? сначала PK, потом UK
 					if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
-						exists, rowUK, ukKeyArgs, err, localErrors := s.getByKeyUnsafe(ctx, requestID, associationRow.Entity, associationRow.Options, associationRow, key)
+						associationRowOptions := associationRow.Options.Clone()
+						associationRowOptions.Fields = nil // Извлекать все поля - они нужны для формул
+						exists, rowUK, ukKeyArgs, err, localErrors := s.getByKeyUnsafe(ctx, requestID, associationRow.Entity, associationRowOptions, associationRow, key)
 						innerErrors.AppendErrors(localErrors)
 						if err != nil {
 							errors.Append(requestID, err)
 						} else {
 							if exists {
+								associationRow.Options = associationRowOptions
 								associationRow.SetFromRV(rowUK.RV) // возьмем найденную строку
 								break                              // Не проверяем, что по разным PK UK, получены разные строки
 							} else {
