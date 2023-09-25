@@ -142,10 +142,10 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, object *_me
 			}
 
 			//{ // В режиме UPDATE, если row существует по UK - взять его PK
-			//	if setPKFromUK {
+			//	if findFromKey {
 			//		if !(errors.HasError() || innerErrors.HasError()) {
 			//			localErrors := _err.Errors{} // локальные ошибки вложенного метода
-			//			if err, localErrors = s.setPKFromUK(ctx, requestID, row); err != nil {
+			//			if err, localErrors = s.findFromKey(ctx, requestID, row); err != nil {
 			//				errors.Append(requestID, err)
 			//			}
 			//			innerErrors.AppendErrors(localErrors)

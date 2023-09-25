@@ -434,17 +434,6 @@ func (s *Service) constructFieldsMap(requestID uint64, entity *_meta.Entity, fie
 						} else {
 							errDetail = append(errDetail, fmt.Sprintf("Entity '%s', Reference '%s' - empty 'Reference' pointer", entity.Name, field.Name))
 						}
-
-						//// Добавить себя в реверсивную ссылку Composition-Association
-						//if toReference := ref.ToReference(); toReference != nil {
-						//	// Реверсивная reference должна быть типа Association
-						//	if toReference.Type == _meta.REFERENCE_TYPE_ASSOCIATION {
-						//		// toReference.field - поле зеркального данному Composition-Association
-						//		if associationField := toReference.Field(); associationField != nil {
-						//
-						//		}
-						//	}
-						//}
 					}
 
 					// Если поле входит в состав ссылки, то нужно добавить эту ссылку как поле и все поля этой ссылки

@@ -148,6 +148,8 @@ type processOptions struct {
 	checkExists           bool // Признак - проверять существование по PK UK
 	checkNotExists        bool // Признак - проверять НЕ существование по PK UK
 	setPKFromUK           bool // Признак - устанавливать PK по заполненному UK
+	addRefFields          bool // Признак - добавлять ссылочные поля для соответствующих Reference
+	addUKFields           bool // Признак - добавлять поля всех UK
 }
 
 func (opt *processOptions) Clone() (out *processOptions) {

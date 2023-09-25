@@ -75,3 +75,12 @@ type GlobalOptions struct {
 	KeepLock         bool   // признак блокировать данные в cache
 	UseUKVSPK        bool   // использовать UK для идентификации строки при Update / Delete
 }
+
+func (opt *GlobalOptions) Clone() (out *GlobalOptions) {
+	if opt != nil {
+		out = &GlobalOptions{}
+		*out = *opt
+		return out
+	}
+	return nil
+}

@@ -122,7 +122,7 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 			}
 
 			// Сформировать struct из map[string]interface{} и скопировать только нужные поля
-			if associationRow, err = s.marshalMap(requestID, toEntity, optionsRef, associationFieldRV.Interface(), opt.restrictMarshalFields, true, true); err != nil {
+			if associationRow, err = s.marshalMap(requestID, toEntity, optionsRef, associationFieldRV.Interface(), opt.restrictMarshalFields, opt.addRefFields, opt.addUKFields); err != nil {
 				errors.Append(requestID, err) // накапливаем ошибки
 			}
 
@@ -207,7 +207,7 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowI
 					}
 				}
 			} else {
-				// На вход НЕ получаем только указатели на slice
+				// На вход НЕ получаем указатели на slice
 				if compositionFieldValueRV.Kind() == reflect.Slice {
 					return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Keys [%s], Composition '%s' - marshal error - must NOT be an array for cardinality='%s'", rowOut.Entity.Name, rowOut.KeysValueString(), compositionField.Name, reference.Cardinality)), errors
 				} else {
@@ -228,7 +228,7 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowI
 				}
 
 				// Сформировать struct из map[string]interface{} и скопировать только нужные поля
-				compositionDestRow, err := s.marshalMap(requestID, toEntity, optionsRef, compositionSourceRowRV.Interface(), opt.restrictMarshalFields, true, true)
+				compositionDestRow, err := s.marshalMap(requestID, toEntity, optionsRef, compositionSourceRowRV.Interface(), opt.restrictMarshalFields, opt.addRefFields, opt.addUKFields)
 				if err != nil {
 					errors.Append(requestID, err) // накапливаем ошибки
 				}

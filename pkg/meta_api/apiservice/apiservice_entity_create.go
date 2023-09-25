@@ -310,7 +310,7 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, acti
 				//} else if action == PERSIST_ACTION_UPDATE {
 				//	checkExists = false
 				//	checkNotExists = true
-				//	setPKFromUK = true
+				//	findFromKey = true
 			}
 
 			{ // Делаем вычисления POST_MARSHAL

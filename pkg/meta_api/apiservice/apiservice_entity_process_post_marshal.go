@@ -76,12 +76,13 @@ func (s *Service) processPostMarshal(ctx context.Context, requestID uint64, row 
 				}
 			}
 
+			// TODO - для update делать отдельный проход для поиска существующих ключей и подмены PK
 			{ // В режиме UPDATE, если row существует по UK - взять его PK
 				if opt.setPKFromUK {
 					if !opt.association { // для association не выполняем операций create, update
 						if !(errors.HasError() || innerErrors.HasError()) {
 							localErrors := _err.Errors{} // локальные ошибки вложенного метода
-							if err, localErrors = s.setPKFromUK(ctx, requestID, row); err != nil {
+							if err, localErrors = s.findFromKey(ctx, requestID, row, nil); err != nil {
 								errors.Append(requestID, err)
 							}
 							innerErrors.AppendErrors(localErrors)
@@ -111,13 +112,13 @@ func (s *Service) processPostMarshal(ctx context.Context, requestID uint64, row 
 				}
 			}
 
-			// TODO - приходится делать 2 раза - подумать как избежать
+			// TODO - для update делать отдельный проход для поиска существующих ключей и подмены PK
 			{ // В режиме UPDATE, если row существует по UK - взять его PK
 				if opt.setPKFromUK {
 					if !opt.association { // для association не выполняем операций create, update
 						if !(errors.HasError() || innerErrors.HasError()) {
 							localErrors := _err.Errors{} // локальные ошибки вложенного метода
-							if err, localErrors = s.setPKFromUK(ctx, requestID, row); err != nil {
+							if err, localErrors = s.findFromKey(ctx, requestID, row, nil); err != nil {
 								errors.Append(requestID, err)
 							}
 							innerErrors.AppendErrors(localErrors)
@@ -184,33 +185,48 @@ func (s *Service) postMarshalAssociation(ctx context.Context, requestID uint64, 
 			} // Рекурсивная обработка каскадно
 
 			{ // Если association существует по PK UK - взять ее, иначе ошибка
+				existsOnAnyKey := false // Найдено хоть по одному ключу
+				allKeysEmpty := true    // Все ключи были пустыми
+
 				for _, key := range associationRow.Entity.Keys() {
-					// TODO - важен ли порядок? сначала PK, потом UK
-					if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
-						associationRowOptions := associationRow.Options.Clone()
-						associationRowOptions.Fields = nil // Извлекать все поля - они нужны для формул
-						exists, rowUK, ukKeyArgs, err, localErrors := s.getByKeyUnsafe(ctx, requestID, associationRow.Entity, associationRowOptions, associationRow, key)
+					if key != nil {
+
+						localOptions := associationRow.Options.Clone()
+						localOptions.Fields = nil // Извлекать все поля - они нужны для формул
+						LocalOptionsGlobal := associationRow.Options.Global.Clone()
+						LocalOptionsGlobal.Validate = false // Валидацию данных не выполнять
+						localOptions.Global = LocalOptionsGlobal
+
+						exists, rowUK, ukKeyArgs, err, localErrors := s.getByKeyUnsafe(ctx, requestID, associationRow.Entity, localOptions, associationRow, key)
 						innerErrors.AppendErrors(localErrors)
 						if err != nil {
 							errors.Append(requestID, err)
 						} else {
 							if exists {
-								associationRow.Options = associationRowOptions
+								associationRow.Options = localOptions
 								associationRow.SetFromRV(rowUK.RV) // возьмем найденную строку
+								existsOnAnyKey = true              // Найдено хоть по одному ключу
 								break                              // Не проверяем, что по разным PK UK, получены разные строки
 							} else {
 								// Данных не найдено при заполненном ключе
 								if !_meta.ArgsAllEmpty(ukKeyArgs) {
+									allKeysEmpty = false
 									errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_NO_DATA_FOUND, requestID, associationRow.Entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", ukKeyArgs...)))
 								}
 							}
 						}
 					}
 				}
+
+				// Не найдено association и все ключи пустые - удаляем
+				if !existsOnAnyKey && allKeysEmpty {
+					return nil, nil, nil, errors
+				}
+
 			} // Если association существует по PK UK - взять ее, иначе ошибка
 
 			_log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), len(errors))
-			err = s.processErrors(requestID, associationRow, errors, rowOut.Options.Global.EmbedError, "Association PrePersist")
+			err = s.processErrors(requestID, associationRow, errors, rowOut.Options.Global.EmbedError, "Association Post Marshal")
 			return associationRow, keyArgs, err, errors
 
 		} else {
@@ -296,7 +312,7 @@ func (s *Service) postMarshalComposition(ctx context.Context, requestID uint64, 
 				} // Рекурсивная обработка каскадно
 
 				_log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), len(errors))
-				err = s.processErrors(requestID, compositionRow, rowErrors, rowOut.Options.Global.EmbedError, "Composition PrePersist")
+				err = s.processErrors(requestID, compositionRow, rowErrors, rowOut.Options.Global.EmbedError, "Composition Post Marshal")
 				errors.Append(requestID, err)
 				innerErrors.AppendErrors(rowErrors)
 			}
@@ -315,4 +331,98 @@ func (s *Service) postMarshalComposition(ctx context.Context, requestID uint64, 
 		}
 	}
 	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowOut != nil && compositionField != nil {}", []interface{}{s, rowOut, compositionField}).PrintfError(), errors
+}
+
+// findFromKey - Если row существует по UK - взять его PK
+func (s *Service) findFromKey(ctx context.Context, requestID uint64, row *_meta.Object, key *_meta.Key) (err error, errors _err.Errors) {
+	if s != nil && row != nil {
+
+		innerErrors := _err.Errors{} // Ошибки вложенных методов
+
+		// Консолидируем все ошибки
+		defer func() {
+			if innerErrors.HasError() {
+				errors.AppendErrors(innerErrors)
+			}
+		}()
+
+		if pkKey := row.PKKey(); pkKey != nil {
+
+			var exists bool
+			var rowUK *_meta.Object
+			var keyCnt int
+			var keys _meta.Keys
+
+			localOptions := row.Options.Clone()
+			LocalOptionsGlobal := row.Options.Global.Clone()
+			LocalOptionsGlobal.Validate = false // Валидацию данных не выполнять
+			localOptions.Global = LocalOptionsGlobal
+
+			if key != nil {
+				// Работаем только по указанному ключу
+				keys = append(keys, key)
+			} else {
+				// Работаем только по всем ключам
+				keys = append(keys, row.Entity.Keys()...)
+			}
+
+			for _, key1 := range keys {
+				if key1 != nil && key1.Type == _meta.KEY_TYPE_UK {
+					keyCnt++
+					localErrors := _err.Errors{} // локальные ошибки вложенного метода
+					exists, rowUK, _, err, localErrors = s.getByKeyUnsafe(ctx, requestID, row.Entity, localOptions, row, key1)
+					innerErrors.AppendErrors(localErrors)
+					if err != nil {
+						errors.Append(requestID, err)
+					} else {
+						if exists {
+							// Из найденной строки возьмем PK объекта и все остальные, незаполненные UK, кроме себя
+							for _, key2 := range row.Entity.Keys() {
+								if key2 != key1 {
+									// Проверим, что ключ не заполнен
+									if key2Val, err := row.KeyFieldsValue(key2); err != nil {
+										errors.Append(requestID, err)
+									} else {
+										if _meta.ArgsAllEmpty(key2Val) {
+											// Пустой ключ переписываем
+											if rowUKKeyRV, err := rowUK.KeyFieldsRV(key2); err != nil {
+												errors.Append(requestID, err)
+											} else {
+												// Скопируем к себе
+												if err = row.SetKeyFieldsRV(key2, rowUKKeyRV); err != nil {
+													errors.Append(requestID, err)
+												}
+												break
+											}
+										}
+									}
+								}
+							}
+							//// TODO - нужно переписывать все уникальные ключи
+							//if pkRV, err := rowUK.KeyFieldsRV(pkKey); err != nil {
+							//	errors.Append(requestID, err)
+							//} else {
+							//	// Скопируем PK к себе
+							//	if err = row.SetKeyFieldsRV(pkKey, pkRV); err != nil {
+							//		errors.Append(requestID, err)
+							//	}
+							//}
+							//break
+						}
+					}
+				}
+			}
+
+			//if keyCnt > 0 && !exists {
+			//	//if err = row.ZeroFieldsRV(pkKey.Fields()); err != nil {
+			//	//	errors.Append(requestID, err)
+			//	//}
+			//	errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_NO_DATA_FOUND_ON_KEY, requestID, row.Entity.Name, row.KeysValueString()))
+			//}
+		}
+
+		err = s.processErrors(requestID, row, errors, row.Options.Global.EmbedError, "findFromKey")
+		return err, errors
+	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil {}", []interface{}{s, row}).PrintfError(), errors
 }

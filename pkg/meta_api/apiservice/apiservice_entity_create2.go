@@ -94,12 +94,9 @@ func (s *Service) createMultiInterfaceUnsafe(ctx context.Context, requestID uint
 func (s *Service) createSingleInterfaceUnsafe(ctx context.Context, requestID uint64, action Action, entity *_meta.Entity, options *_meta.Options, rowInI interface{}, cascadeUp int, cascadeDown int, useCache bool) (rowOut *_meta.Object, err error, errors _err.Errors) {
 	if s != nil && rowInI != nil {
 
-		tic := time.Now()
-		innerErrors := _err.Errors{}   // Ошибки вложенных методов
-		restrictMarshalFields := false // Признак - ограничить поля теми, что пришли на вход в marshal
-		setPKFromUK := false           // Признак - устанавливать PK по заполненному UK
-		addCrossRef := false           // Признак - добавлять кросс ссылки composition-association
 		var rowIn *_meta.Object
+		tic := time.Now()
+		innerErrors := _err.Errors{} // Ошибки вложенных методов
 
 		_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
@@ -110,7 +107,27 @@ func (s *Service) createSingleInterfaceUnsafe(ctx context.Context, requestID uin
 			}
 		}()
 
+		restrictMarshalFields := false // Признак - ограничить поля теми, что пришли на вход в marshal
+		setPKFromUK := false           // Признак - устанавливать PK по заполненному UK
+		addCrossRef := false           // Признак - добавлять кросс ссылки composition-association
+		addRefFields := false          // Признак - добавлять ссылочные поля для соответствующих Reference
+		addUKFields := false           // Признак - добавлять поля всех UK
+		checkExists := false
+		checkNotExists := false
+
 		switch action {
+		case PERSIST_ACTION_CREATE:
+			if entity.Modify.CreateRestrict {
+				return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name)), errors
+			}
+			restrictMarshalFields = false // Для Create НЕ ограничивать список полей, тем, что пришло на вход - вставляем всю структуру
+			addCrossRef = true            // Для Create нужно включать кросс ссылки на родителя
+			setPKFromUK = false           // Для Create НЕ нужно искать и подменять PK по  UK
+			addRefFields = false          // Для Create НЕ нужно добавлять ссылочные поля, чтобы разбирались Association
+			addUKFields = false           // Для Create НЕ нужно добавлять поля UK
+			checkExists = true
+			checkNotExists = false
+
 		case PERSIST_ACTION_UPDATE:
 			if entity.Modify.UpdateRestrict {
 				return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to update", entity.Name)), errors
@@ -118,14 +135,10 @@ func (s *Service) createSingleInterfaceUnsafe(ctx context.Context, requestID uin
 			restrictMarshalFields = true // Для Update ограничивать список полей, тем, что пришло на вход
 			addCrossRef = false          // Для Update НЕ нужно включать кросс ссылки на родителя
 			setPKFromUK = true           // Для Update нужно искать и подменять PK по  UK
-
-		case PERSIST_ACTION_CREATE:
-			if entity.Modify.CreateRestrict {
-				return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name)), errors
-			}
-			restrictMarshalFields = false // Для Create НЕ ограничивать список полей, тем, что пришло на вход - вставляем всю структуру
-			addCrossRef = true            // Для Create нужно включать кросс ссылки на родителя
-			setPKFromUK = false           // Для Update НЕ нужно искать и подменять PK по  UK
+			addRefFields = true          // Для Update нужно добавлять ссылочные поля, чтобы разбирались Association
+			addUKFields = true           // Для Update нужно добавлять поля UK TODO - добавить входной параметр [persist_by_uk]
+			checkExists = false
+			checkNotExists = true
 
 		default:
 			return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - 'createSingleInterfaceUnsafe' incorrect action '%s'", entity.Name, action)), errors
@@ -135,18 +148,19 @@ func (s *Service) createSingleInterfaceUnsafe(ctx context.Context, requestID uin
 		if !errors.HasError() && !innerErrors.HasError() {
 
 			// Сформировать struct из map[string]interface{} и скопировать только нужные поля
-			// TODO - добавить два последних параметра
-			if rowIn, err = s.marshalMap(requestID, entity, options, rowInI, restrictMarshalFields, true, true); err != nil {
+			if rowIn, err = s.marshalMap(requestID, entity, options, rowInI, restrictMarshalFields, addRefFields, addUKFields); err != nil {
 				return nil, err, errors
 			}
 
 			{ // Разбираем сообщение
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processMarshal(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, &processOptions{validate: false, calculate: false, addCrossRef: false, composition: true, restrictMarshalFields: restrictMarshalFields}); err != nil {
+				if err, localErrors = s.processMarshal(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, &processOptions{validate: false, calculate: true, addCrossRef: false, composition: true, restrictMarshalFields: restrictMarshalFields, addRefFields: addRefFields, addUKFields: addUKFields}); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
 			} // Разбираем сообщение
+
+			//return rowIn, err, errors
 
 			{ // Подготавливаем сообщение к persist
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
@@ -161,20 +175,18 @@ func (s *Service) createSingleInterfaceUnsafe(ctx context.Context, requestID uin
 
 		// Постобработка Marshal - каскадная обработка, вычисления, валидация, фильтрация
 		if !errors.HasError() && !innerErrors.HasError() {
-			checkExists := false
-			checkNotExists := false
-
-			if action == PERSIST_ACTION_CREATE {
-				checkExists = true
-				checkNotExists = false
-			} else if action == PERSIST_ACTION_UPDATE {
-				checkExists = false
-				checkNotExists = true
-			}
+			//
+			//if action == PERSIST_ACTION_CREATE {
+			//	checkExists = true
+			//	checkNotExists = false
+			//} else if action == PERSIST_ACTION_UPDATE {
+			//	checkExists = false
+			//	checkNotExists = true
+			//}
 
 			//{ // Делаем вычисления POST_MARSHAL
 			//	localErrors := _err.Errors{} // локальные ошибки вложенного метода
-			//	if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_POST_MARSHAL, false, true, false, false, false, setPKFromUK); err != nil {
+			//	if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_POST_MARSHAL, false, true, false, false, false, findFromKey); err != nil {
 			//		errors.Append(requestID, err)
 			//	}
 			//	innerErrors.AppendErrors(localErrors)
@@ -188,9 +200,11 @@ func (s *Service) createSingleInterfaceUnsafe(ctx context.Context, requestID uin
 			//	innerErrors.AppendErrors(localErrors)
 			//} // Делаем вычисления
 
+			// TODO - для update делать отдельный проход для поиска существующих ключей и подмены PK
 			{ // Делаем, валидацию, проверяем наличие записей
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
 				if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, true, false, false, checkExists, checkNotExists, false); err != nil {
+					//if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, false, false, false, checkExists, checkNotExists, false); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)

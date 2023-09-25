@@ -115,7 +115,7 @@ func (s *Service) processAssociations(ctx context.Context, requestID uint64, row
 					_log.Debug("Reference Association - Entity NOT FOUND: requestID, entityName, reference.Name, toEntity.Name, toKey.Name, toKey.fields, keyArgs", requestID, entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString(), keyArgs)
 
 					associationFieldRV.Set(reflect.Zero(_meta.FIELD_TYPE_ASSOCIATION_RT)) // Очищаем associationFieldRV
-					delete(rowOut.CompositionMap, reference)                              // Удаляем из структуры объектов
+					delete(rowOut.AssociationMap, reference)                              // Удаляем из структуры объектов
 
 					// Ссылка обязательная - ошибка
 					if reference.Required {
