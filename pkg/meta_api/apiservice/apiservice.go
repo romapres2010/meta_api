@@ -141,8 +141,8 @@ type processOptions struct {
 	validate              bool // Признак - выполнять валидация данных
 	calculate             bool // Признак - выполнять расчеты данных
 	addCrossRef           bool // Признак - добавлять кросс ссылки composition-association
-	association           bool // Признак - является association
-	composition           bool // Признак - является composition
+	association           bool // Признак - является association TODO - вынести в параметры
+	composition           bool // Признак - является composition TODO - вынести в параметры
 	restrictMarshalFields bool // Признак - ограничить поля теми, что пришли на вход в marshal
 	filter                bool // Признак - выполнять фильтрацию данных
 	checkExists           bool // Признак - проверять существование по PK UK
