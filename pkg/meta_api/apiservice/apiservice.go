@@ -143,7 +143,7 @@ type processOptions struct {
 	addCrossRef           bool // Признак - добавлять кросс ссылки composition-association
 	association           bool // Признак - является association TODO - вынести в параметры
 	composition           bool // Признак - является composition TODO - вынести в параметры
-	restrictMarshalFields bool // Признак - ограничить поля теми, что пришли на вход в marshal
+	restrictMarshalFields bool // Признак - ограничить поля теми, что пришли на вход в MarshalEntity
 	filter                bool // Признак - выполнять фильтрацию данных
 	checkExists           bool // Признак - проверять существование по PK UK
 	checkNotExists        bool // Признак - проверять НЕ существование по PK UK
@@ -453,13 +453,13 @@ func (s *Service) GetEntity(entityName string) *_meta.Entity {
 		defer s.mx.RUnlock()
 
 		return s.meta.GetEntity(entityName)
-		//return s.getEntityUnsafe(entityName)
+		//return s.GetEntityUnsafe(entityName)
 	}
 	_ = _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if s != nil && s.meta != nil {}", []interface{}{s}).PrintfError()
 	return nil
 }
 
-func (s *Service) getEntityUnsafe(entityName string) *_meta.Entity {
+func (s *Service) GetEntityUnsafe(entityName string) *_meta.Entity {
 	if s != nil && s.meta != nil {
 		return s.meta.GetEntityUnsafe(entityName)
 	}

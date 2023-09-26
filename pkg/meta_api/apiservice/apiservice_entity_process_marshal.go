@@ -116,7 +116,7 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 		// Проверим, что есть данные для копирования
 		if associationFieldRV.IsValid() && !associationFieldRV.IsNil() && !associationFieldRV.IsZero() {
 
-			optionsRef, err := s.parseQueryOptions(ctx, requestID, rowOut.Options.Key+".association."+toEntity.Name, toEntity, associationField, rowOut.Options.QueryOptionsDown, rowOut.Options.Global)
+			optionsRef, err := s.ParseQueryOptions(ctx, requestID, rowOut.Options.Key+".association."+toEntity.Name, toEntity, associationField, rowOut.Options.QueryOptionsDown, rowOut.Options.Global)
 			if err != nil {
 				return nil, nil, err, errors
 			}
@@ -137,7 +137,7 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 			} // Рекурсивная обработка каскадно
 
 			_log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), len(errors))
-			err = s.processErrors(requestID, associationRow, errors, rowOut.Options.Global.EmbedError, "Association marshal")
+			err = s.processErrors(requestID, associationRow, errors, rowOut.Options.Global.EmbedError, "Association MarshalEntity")
 			return associationRow, keyArgs, err, errors
 
 		} else {
@@ -187,7 +187,7 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowI
 		// Если исходных данных нет, то пробросим
 		if compositionFieldValueRV.IsValid() && !compositionFieldValueRV.IsZero() {
 
-			optionsRef, err := s.parseQueryOptions(ctx, requestID, rowOut.Options.Key+".composition."+toEntity.Name, toEntity, compositionField, rowOut.Options.QueryOptionsDown, rowOut.Options.Global)
+			optionsRef, err := s.ParseQueryOptions(ctx, requestID, rowOut.Options.Key+".composition."+toEntity.Name, toEntity, compositionField, rowOut.Options.QueryOptionsDown, rowOut.Options.Global)
 			if err != nil {
 				return nil, nil, err, errors
 			}
@@ -197,7 +197,7 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowI
 			if reference.Cardinality == _meta.REFERENCE_CARDINALITY_M {
 				// На вход получаем только указатели на slice
 				if compositionFieldValueRV.Kind() != reflect.Slice {
-					return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Keys [%s], Composition '%s' - marshal error - must be an array for cardinality='%s'", rowOut.Entity.Name, rowOut.KeysValueString(), compositionField.Name, reference.Cardinality)), errors
+					return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Keys [%s], Composition '%s' - MarshalEntity error - must be an array for cardinality='%s'", rowOut.Entity.Name, rowOut.KeysValueString(), compositionField.Name, reference.Cardinality)), errors
 				} else {
 					compositionFieldValueRVLen = compositionFieldValueRV.Len() // Ожидаем на вход много строк
 
@@ -209,7 +209,7 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowI
 			} else {
 				// На вход НЕ получаем указатели на slice
 				if compositionFieldValueRV.Kind() == reflect.Slice {
-					return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Keys [%s], Composition '%s' - marshal error - must NOT be an array for cardinality='%s'", rowOut.Entity.Name, rowOut.KeysValueString(), compositionField.Name, reference.Cardinality)), errors
+					return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Keys [%s], Composition '%s' - MarshalEntity error - must NOT be an array for cardinality='%s'", rowOut.Entity.Name, rowOut.KeysValueString(), compositionField.Name, reference.Cardinality)), errors
 				} else {
 					compositionFieldValueRVLen = 1 // Ожидаем на вход одну строку
 				}
@@ -257,14 +257,14 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowI
 				} // Рекурсивная обработка каскадно
 
 				_log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), len(errors))
-				err = s.processErrors(requestID, compositionDestRow, rowErrors, rowOut.Options.Global.EmbedError, "Composition marshal")
+				err = s.processErrors(requestID, compositionDestRow, rowErrors, rowOut.Options.Global.EmbedError, "Composition MarshalEntity")
 				errors.Append(requestID, err)
 				innerErrors.AppendErrors(rowErrors)
 			}
 
 			if errors.HasError() {
 				_log.Debug("ERROR: requestID, entityName, duration", requestID, rowOut.Entity.Name, time.Now().Sub(tic))
-				return nil, nil, errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Composition '%s' - marshal error", rowOut.Entity.Name, rowOut.KeysValueString(), compositionField.Name)), errors
+				return nil, nil, errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Composition '%s' - MarshalEntity error", rowOut.Entity.Name, rowOut.KeysValueString(), compositionField.Name)), errors
 			} else {
 				_log.Debug("SUCCESS: requestID, entityName, duration", requestID, rowOut.Entity.Name, time.Now().Sub(tic))
 				return compositionRows, keyArgs, nil, errors
@@ -291,12 +291,12 @@ func (s *Service) marshalMap(requestID uint64, entity *_meta.Entity, options *_m
 		if reflect.TypeOf(rowInI).Kind() != reflect.Ptr {
 			mapIn, ok = rowInI.(map[string]interface{})
 			if !ok {
-				return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - marshal error - must be *map[string]interface{} got '%s'", entity.Name, reflect.TypeOf(rowInI).Kind().String()))
+				return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - MarshalEntity error - must be *map[string]interface{} got '%s'", entity.Name, reflect.TypeOf(rowInI).Kind().String()))
 			}
 		} else {
 			fromMapPtr, ok := rowInI.(*map[string]interface{})
 			if !ok {
-				return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - marshal error - must be map[string]interface{} got '%s'", entity.Name, reflect.TypeOf(rowInI).Kind().String()))
+				return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - MarshalEntity error - must be map[string]interface{} got '%s'", entity.Name, reflect.TypeOf(rowInI).Kind().String()))
 			}
 			mapIn = *fromMapPtr
 		}
@@ -329,7 +329,7 @@ func (s *Service) marshalMap(requestID uint64, entity *_meta.Entity, options *_m
 			}
 		} else {
 			// Создадим структуру под полный список полей
-			rowOut, err = s.newRowAll(requestID, entity, options)
+			rowOut, err = s.NewRowAll(requestID, entity, options)
 			if err != nil {
 				return nil, err
 			}

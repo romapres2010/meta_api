@@ -93,7 +93,7 @@ func (s *Service) persistComposition(ctx context.Context, requestID uint64, rowI
 			// Обрабатываем только непустые slice
 			if compositionInRowsLen := len(compositionInRows.Objects); compositionInRowsLen > 0 {
 
-				optionsRef, err := s.parseQueryOptions(ctx, requestID, rowIn.Options.Key+".composition."+toEntity.Name, toEntity, compositionField, rowIn.Options.QueryOptionsDown, rowIn.Options.Global)
+				optionsRef, err := s.ParseQueryOptions(ctx, requestID, rowIn.Options.Key+".composition."+toEntity.Name, toEntity, compositionField, rowIn.Options.QueryOptionsDown, rowIn.Options.Global)
 				if err != nil {
 					return nil, nil, err, errors
 				}

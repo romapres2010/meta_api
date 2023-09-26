@@ -116,7 +116,7 @@ func (s *Service) getAssociation(ctx context.Context, requestID uint64, rowIn *_
 			return nil, nil, nil, errors
 		}
 
-		optionsRef, err := s.parseQueryOptions(ctx, requestID, rowOut.Options.Key+".association."+toEntity.Name, toEntity, associationField, rowOut.Options.QueryOptionsDown, rowOut.Options.Global)
+		optionsRef, err := s.ParseQueryOptions(ctx, requestID, rowOut.Options.Key+".association."+toEntity.Name, toEntity, associationField, rowOut.Options.QueryOptionsDown, rowOut.Options.Global)
 		if err != nil {
 			return nil, nil, err, errors
 		}
@@ -180,7 +180,7 @@ func (s *Service) getComposition(ctx context.Context, requestID uint64, rowIn *_
 			return nil, nil, nil, errors
 		}
 
-		optionsRef, err := s.parseQueryOptions(ctx, requestID, rowOut.Options.Key+".composition."+toEntity.Name, toEntity, compositionField, rowOut.Options.QueryOptionsDown, rowOut.Options.Global)
+		optionsRef, err := s.ParseQueryOptions(ctx, requestID, rowOut.Options.Key+".composition."+toEntity.Name, toEntity, compositionField, rowOut.Options.QueryOptionsDown, rowOut.Options.Global)
 		if err != nil {
 			return nil, nil, err, errors
 		}

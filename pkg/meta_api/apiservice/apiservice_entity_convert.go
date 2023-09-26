@@ -35,11 +35,11 @@ func (s *Service) ConvertMarshal(ctx context.Context, entityName string, inBuf [
 		s.metaRLock()
 		defer s.metaRUnLock()
 
-		if entity = s.getEntityUnsafe(entityName); entity == nil {
+		if entity = s.GetEntityUnsafe(entityName); entity == nil {
 			return nil, inFormat, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity with name '%s' does not exists", entityName)).PrintfError()
 		}
 
-		if options, err = s.parseQueryOptions(localCtx, requestID, entity.Name, entity, nil, queryOptions, nil); err != nil {
+		if options, err = s.ParseQueryOptions(localCtx, requestID, entity.Name, entity, nil, queryOptions, nil); err != nil {
 			return nil, inFormat, err
 		}
 		options.Global.InFormat = inFormat
@@ -55,12 +55,12 @@ func (s *Service) ConvertMarshal(ctx context.Context, entityName string, inBuf [
 
 		if options.Global.MultiRow {
 			// Распарсить многострочный запрос в формате FromEntity
-			if fromObject, err = s.unmarshalMulti(requestID, options.FromEntity, options, inBuf, inFormat, options.Global.IgnoreExtraField); err != nil {
+			if fromObject, err = s.UnmarshalMultiObject(requestID, options.FromEntity, options, inBuf, inFormat, options.Global.IgnoreExtraField); err != nil {
 				return nil, inFormat, err
 			}
 		} else {
 			// Распарсить однострочный запрос в формате FromEntity
-			if fromObject, err = s.unmarshalSingle(requestID, options.FromEntity, options, inBuf, inFormat, options.Global.IgnoreExtraField); err != nil {
+			if fromObject, err = s.UnmarshalSingleObject(requestID, options.FromEntity, options, inBuf, inFormat, options.Global.IgnoreExtraField); err != nil {
 				return nil, inFormat, err
 			}
 		}
@@ -103,9 +103,9 @@ func (s *Service) ConvertMarshal(ctx context.Context, entityName string, inBuf [
 		// сформируем ответ, возможно с уже встроенной ошибкой
 		if outObject != nil {
 			var errInner error
-			outBuf, errInner = s.marshal(requestID, outObject.Value, "Convert", entityName, options.Global.OutFormat)
+			outBuf, errInner = s.MarshalEntity(requestID, outObject.Value, "Convert", entityName, options.Global.OutFormat)
 			if errInner != nil {
-				_log.Debug("ERROR - marshal: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
+				_log.Debug("ERROR - MarshalEntity: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
 				return nil, inFormat, errInner
 			} else {
 				_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))

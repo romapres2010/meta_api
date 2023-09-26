@@ -15,8 +15,8 @@ import (
 	_xlsx "github.com/romapres2010/meta_api/pkg/common/xlsx"
 )
 
-// marshal трансформировать произвольную структуру в 'json', 'yaml', 'xml', 'xls'
-func (s *Service) marshal(requestID uint64, val any, operation, name string, format string) (buf []byte, myerr error) {
+// MarshalEntity трансформировать произвольную структуру в 'json', 'yaml', 'xml', 'xls'
+func (s *Service) MarshalEntity(requestID uint64, val any, operation, name string, format string) (buf []byte, myerr error) {
 	_log.Debug("START: requestID, name", requestID, name)
 
 	var err error

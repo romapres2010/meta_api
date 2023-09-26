@@ -17,8 +17,8 @@ import (
 	_storage "github.com/romapres2010/meta_api/pkg/meta_api/storageservice"
 )
 
-// CreateMarshal создать строку во внешнем сервисе
-func (s *Service) CreateMarshal(ctx context.Context, action Action, entityName string, inBuf []byte, inFormat string, queryOptions _meta.QueryOptions) (outBuf []byte, outFormat string, err error, errors _err.Errors) {
+// PersistMarshal создать строку во внешнем сервисе
+func (s *Service) PersistMarshal(ctx context.Context, action Action, entityName string, inBuf []byte, inFormat string, queryOptions _meta.QueryOptions) (outBuf []byte, outFormat string, err error, errors _err.Errors) {
 	requestID := _ctx.FromContextHTTPRequestID(ctx) // RequestID передается через context
 
 	if s != nil && entityName != "" {
@@ -26,7 +26,6 @@ func (s *Service) CreateMarshal(ctx context.Context, action Action, entityName s
 		var localCtx = contextWithOptionsCache(ctx) // Создадим новый контекст и встроим в него OptionsCache
 		var entity *_meta.Entity
 		var options *_meta.Options
-		var inObject *_meta.Object
 		var outObject *_meta.Object
 
 		tic := time.Now()
@@ -54,11 +53,11 @@ func (s *Service) CreateMarshal(ctx context.Context, action Action, entityName s
 		s.metaRLock()
 		defer s.metaRUnLock()
 
-		if entity = s.getEntityUnsafe(entityName); entity == nil {
+		if entity = s.GetEntityUnsafe(entityName); entity == nil {
 			return nil, inFormat, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity with name '%s' does not exists", entityName)), errors
 		}
 
-		if options, err = s.parseQueryOptions(localCtx, requestID, entity.Name, entity, nil, queryOptions, nil); err != nil {
+		if options, err = s.ParseQueryOptions(localCtx, requestID, entity.Name, entity, nil, queryOptions, nil); err != nil {
 			return nil, inFormat, err, errors
 		}
 		options.Global.InFormat = inFormat
@@ -90,56 +89,43 @@ func (s *Service) CreateMarshal(ctx context.Context, action Action, entityName s
 		} // TODO - переделать - для ссылочных полей добавим ограничение - считывать только ключи
 
 		if options.Global.MultiRow {
-			//// Распарсить многострочный запрос - список полей для JSON вернется только те, что в запросе
-			//if inObject, err = s.unmarshalMulti(requestID, entity, options, inBuf, inFormat, options.Global.IgnoreExtraField); err != nil {
-			//	return nil, inFormat, err, errors
-			//}
-			//
-			//{ // создать строки во внешнем сервисе - поддерживается встраивание ошибок в исходный запрос
-			//	localErrors := _err.Errors{} // локальные ошибки вложенного метода
-			//	if outObject, err, localErrors = s.createMultiUnsafe(localCtx, requestID, action, inObject, options.CascadeUp, options.CascadeDown, options.Global.UseCache); err != nil {
-			//		errors.Append(requestID, err)
-			//	}
-			//	innerErrors.AppendErrors(localErrors)
-			//} // создать строки во внешнем сервисе - поддерживается встраивание ошибок в исходный запрос
+			var rowsInI []interface{}
 
-			{
-				var inInterface []interface{}
-				// Распарсить многострочный запрос - список полей для JSON вернется только те, что в запросе
-				inInterface, err = s.unmarshalMultiInterface(requestID, entity, inBuf, inFormat)
-				if err != nil {
-					return nil, inFormat, err, errors
-				}
-
-				{ // создать строки во внешнем сервисе - поддерживается встраивание ошибок в исходный запрос
-					localErrors := _err.Errors{} // локальные ошибки вложенного метода
-					if outObject, err, localErrors = s.createMultiInterfaceUnsafe(localCtx, requestID, action, entity, options, inInterface, options.CascadeUp, options.CascadeDown, options.Global.UseCache); err != nil {
-						errors.Append(requestID, err)
-					}
-					innerErrors.AppendErrors(localErrors)
-				} // создать строки во внешнем сервисе - поддерживается встраивание ошибок в исходный запрос
-			}
-		} else {
-			// Распарсить однострочный запрос - список полей полный для сущности
-			if inObject, err = s.unmarshalSingle(requestID, entity, options, inBuf, inFormat, options.Global.IgnoreExtraField); err != nil {
+			// Распарсить многострочный запрос - список полей для JSON вернется только те, что в запросе
+			if rowsInI, err = s.UnmarshalMultiInterface(requestID, entity, inBuf, inFormat); err != nil {
 				return nil, inFormat, err, errors
 			}
 
-			{ // создать строку во внешнем сервисе
+			{ // создать строки во внешнем сервисе - поддерживается встраивание ошибок в исходный запрос
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if outObject, err, localErrors = s.createSingleUnsafe(localCtx, requestID, action, inObject, options.CascadeUp, options.CascadeDown, options.Global.UseCache); err != nil {
+				if outObject, err, localErrors = s.PersistMultiUnsafe(localCtx, requestID, action, entity, options, rowsInI, options.CascadeUp, options.CascadeDown, options.Global.UseCache); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
-			} // создать строку во внешнем сервисе
+			} // создать строки во внешнем сервисе - поддерживается встраивание ошибок в исходный запрос
+		} else {
+			var rowInI interface{}
+
+			// Распарсить запрос - список полей для JSON вернется только те, что в запросе
+			if rowInI, err = s.UnmarshalSingleInterface(requestID, entity, inBuf, inFormat); err != nil {
+				return nil, inFormat, err, errors
+			}
+
+			{ // создать строки во внешнем сервисе - поддерживается встраивание ошибок в исходный запрос
+				localErrors := _err.Errors{} // локальные ошибки вложенного метода
+				if outObject, err, localErrors = s.PersistSingleUnsafe(localCtx, requestID, action, entity, options, rowInI, options.CascadeUp, options.CascadeDown, options.Global.UseCache); err != nil {
+					errors.Append(requestID, err)
+				}
+				innerErrors.AppendErrors(localErrors)
+			} // создать строки во внешнем сервисе - поддерживается встраивание ошибок в исходный запрос
 		}
 
 		// сформируем ответ, возможно с уже встроенной ошибкой
 		if outObject != nil {
 			var errInner error
-			outBuf, errInner = s.marshal(requestID, outObject.Value, "Create", entityName, options.Global.OutFormat)
+			outBuf, errInner = s.MarshalEntity(requestID, outObject.Value, "Create", entityName, options.Global.OutFormat)
 			if errInner != nil {
-				_log.Debug("ERROR - marshal: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
+				_log.Debug("ERROR - MarshalEntity: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
 				errors.Append(requestID, errInner)
 				return nil, inFormat, errInner, errors
 			} else {
@@ -154,13 +140,12 @@ func (s *Service) CreateMarshal(ctx context.Context, action Action, entityName s
 	return nil, inFormat, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entityName != '' {}", []interface{}{s, entityName}).PrintfError(), errors
 }
 
-// createMultiUnsafe создать строки во внешнем сервисе
-func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, action Action, rowsIn *_meta.Object, cascadeUp int, cascadeDown int, useCache bool) (rowsOut *_meta.Object, err error, errors _err.Errors) {
-	if s != nil && rowsIn != nil {
+// PersistMultiUnsafe сохранить строки во внешнем сервисе
+func (s *Service) PersistMultiUnsafe(ctx context.Context, requestID uint64, action Action, entity *_meta.Entity, options *_meta.Options, rowsInI []interface{}, cascadeUp int, cascadeDown int, useCache bool) (rowsOut *_meta.Object, err error, errors _err.Errors) {
+	if s != nil && rowsInI != nil {
 
 		tic := time.Now()
 		innerErrors := _err.Errors{} // Ошибки вложенных методов
-		entity := rowsIn.Entity
 
 		_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
@@ -175,14 +160,9 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, actio
 		defer func() {
 			if r := recover(); r != nil {
 				rowsOut = nil
-				err = _recover.GetRecoverError(r, requestID, "createMultiUnsafe", entity.Name)
+				err = _recover.GetRecoverError(r, requestID, "createMultiUnsafeOld", entity.Name)
 			}
 		}()
-
-		// Обрабатываем только slice
-		if !rowsIn.IsSlice {
-			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if !rowIn.IsSlice {}", []interface{}{s, rowsIn}).PrintfError(), errors
-		}
 
 		// Разрешено ли запрашивать
 		if entity.Modify.CreateRestrict {
@@ -190,18 +170,10 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, actio
 		}
 
 		// Собственно slice, из которого будем считывать данные
-		rowsInValue := reflect.Indirect(rowsIn.RV)
-		rowsInValueLen := rowsInValue.Len()
+		rowsInIValueLen := len(rowsInI)
 
-		// Временный объект, в который будем копировать элементы slice для дальнейшей обработки
-		var rowInTmp *_meta.Object
-		rowInTmp, err = s.newRowRestrict(requestID, entity, rowsIn.Options)
-		if err != nil {
-			return nil, err, errors
-		}
-
-		// Сформировать выходную структуру - указатель на slice
-		if rowsOut, err = s.newSliceRestrict(requestID, entity, rowsIn.Options, 0, rowsInValueLen); err != nil {
+		// Сформировать выходную структуру - slice []interface{}, так как на вход могли прийти разные структуры
+		if rowsOut, err = s.newSliceAnyRestrict(requestID, entity, options, 0, rowsInIValueLen); err != nil {
 			return nil, err, errors
 		}
 
@@ -209,16 +181,15 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, actio
 		rowsOutRV := reflect.Indirect(rowsOut.RV)
 
 		{ // Обработаем все строки во входной структуре
-			for i := 0; i < rowsInValueLen; i++ {
-				rowInPtrValue := rowsInValue.Index(i) // указатель на текущую структуру
-				rowInTmp.SetFromRV(rowInPtrValue)     // Инициируем временный объект
+			for i := 0; i < rowsInIValueLen; i++ {
+				rowInI := rowsInI[i]
 
 				var rowOut *_meta.Object
 				{ // обработать строку во внешнем сервисе
 					localErrors := _err.Errors{} // локальные ошибки вложенного метода
-					if rowOut, err, localErrors = s.createSingleUnsafe(ctx, requestID, action, rowInTmp, cascadeUp, cascadeDown, false); err != nil {
+					if rowOut, err, localErrors = s.PersistSingleUnsafe(ctx, requestID, action, entity, options, rowInI, cascadeUp, cascadeDown, false); err != nil {
 						// Если ошибки встраиваем, то добавить структуру ответа в общий список
-						if rowsIn.Options.Global.EmbedError && rowOut != nil {
+						if options.Global.EmbedError && rowOut != nil {
 							rowsOutRV.Set(reflect.Append(rowsOutRV, rowOut.RV)) // добавляем в slice структуру из указателя - ошибки встроены
 						} else {
 							errors.Append(requestID, err) // Ошибки не встраиваем - накапливаем
@@ -241,16 +212,16 @@ func (s *Service) createMultiUnsafe(ctx context.Context, requestID uint64, actio
 			return rowsOut, nil, errors
 		}
 	}
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowsIn != nil {}", []interface{}{s, rowsIn}).PrintfError(), errors
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowsInI != nil {}", []interface{}{s, rowsInI}).PrintfError(), errors
 }
 
-// createSingleUnsafe создать строку во внешнем сервисе
-func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, action Action, rowIn *_meta.Object, cascadeUp int, cascadeDown int, useCache bool) (rowOut *_meta.Object, err error, errors _err.Errors) {
-	if s != nil && rowIn != nil {
+// PersistSingleUnsafe создать строку во внешнем сервисе
+func (s *Service) PersistSingleUnsafe(ctx context.Context, requestID uint64, action Action, entity *_meta.Entity, options *_meta.Options, rowInI interface{}, cascadeUp int, cascadeDown int, useCache bool) (rowOut *_meta.Object, err error, errors _err.Errors) {
+	if s != nil && rowInI != nil {
 
+		var rowIn *_meta.Object
 		tic := time.Now()
 		innerErrors := _err.Errors{} // Ошибки вложенных методов
-		entity := rowIn.Entity
 
 		_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
@@ -261,77 +232,104 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, acti
 			}
 		}()
 
+		restrictMarshalFields := false // Признак - ограничить поля теми, что пришли на вход в MarshalEntity
+		setPKFromUK := false           // Признак - устанавливать PK по заполненному UK
+		addCrossRef := false           // Признак - добавлять кросс ссылки composition-association
+		addRefFields := false          // Признак - добавлять ссылочные поля для соответствующих Reference
+		addUKFields := false           // Признак - добавлять поля всех UK
+		checkExists := false
+		checkNotExists := false
+
 		switch action {
-		//case PERSIST_ACTION_CREATE, PERSIST_ACTION_UPDATE:
 		case PERSIST_ACTION_CREATE:
+			if entity.Modify.CreateRestrict {
+				return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name)), errors
+			}
+			restrictMarshalFields = false // Для Create НЕ ограничивать список полей, тем, что пришло на вход - вставляем всю структуру
+			addCrossRef = true            // Для Create нужно включать кросс ссылки на родителя
+			setPKFromUK = false           // Для Create НЕ нужно искать и подменять PK по  UK
+			addRefFields = false          // Для Create НЕ нужно добавлять ссылочные поля, чтобы разбирались Association
+			addUKFields = false           // Для Create НЕ нужно добавлять поля UK
+			checkExists = true
+			checkNotExists = false
+
+		case PERSIST_ACTION_UPDATE:
+			if entity.Modify.UpdateRestrict {
+				return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to update", entity.Name)), errors
+			}
+			restrictMarshalFields = true // Для Update ограничивать список полей, тем, что пришло на вход
+			addCrossRef = false          // Для Update НЕ нужно включать кросс ссылки на родителя
+			setPKFromUK = true           // Для Update нужно искать и подменять PK по  UK
+			addRefFields = true          // Для Update нужно добавлять ссылочные поля, чтобы разбирались Association
+			addUKFields = true           // Для Update нужно добавлять поля UK TODO - добавить входной параметр [persist_by_uk]
+			checkExists = false
+			checkNotExists = true
+
 		default:
-			return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Keys [%s] - incorrect action '%s'", rowIn.Entity.Name, rowIn.KeysValueString(), action)), errors
+			return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - 'PersistSingleUnsafe' incorrect action '%s'", entity.Name, action)), errors
 		}
 
-		// Обрабатываем только структуры
-		if rowIn.IsSlice {
-			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowIn.IsSlice {}", []interface{}{s, rowIn}).PrintfError(), errors
-		}
-
-		// Разрешено ли создавать
-		if entity.Modify.CreateRestrict {
-			return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name)), errors
-		}
-
-		// Предобработка Marshal - каскадная обработка, вычисления - валидацию не делать
+		// Marshal - каскадная обработка, вычисления - валидацию не делать
 		if !errors.HasError() && !innerErrors.HasError() {
 
-			// Вычисляемые поля перед обработкой текущего объекта без рекурсии
-			if !rowIn.Options.Global.SkipCalculation {
-				if err = s.processExprs(ctx, requestID, nil, rowIn, _meta.EXPR_ACTION_PRE_MARSHAL); err != nil {
-					errors.Append(requestID, err)
-				}
+			// Сформировать struct из map[string]interface{} и скопировать только нужные поля
+			if rowIn, err = s.marshalMap(requestID, entity, options, rowInI, restrictMarshalFields, addRefFields, addUKFields); err != nil {
+				return nil, err, errors
 			}
 
-			{ // Разбираем сообщение, делаем вычисления PRE_MARSHAL, POST_MARSHAL
+			{ // Разбираем сообщение
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processPostMarshal(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, &processOptions{validate: false, calculate: true, addCrossRef: true, composition: true}); err != nil {
+				if err, localErrors = s.processMarshal(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, &processOptions{validate: false, calculate: true, addCrossRef: false, composition: true, restrictMarshalFields: restrictMarshalFields, addRefFields: addRefFields, addUKFields: addUKFields}); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
-			} // Разбираем сообщение, делаем вычисления PRE_MARSHAL, POST_MARSHAL
+			} // Разбираем сообщение
+
+			//return rowIn, err, errors
+
+			{ // Подготавливаем сообщение к persist
+				localErrors := _err.Errors{} // локальные ошибки вложенного метода
+				if err, localErrors = s.processPostMarshal(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, &processOptions{validate: false, calculate: true, addCrossRef: addCrossRef, composition: true, setPKFromUK: setPKFromUK}); err != nil {
+					errors.Append(requestID, err)
+				}
+				innerErrors.AppendErrors(localErrors)
+			} // Подготавливаем сообщение к persist
+
+			//return rowIn, err, errors
 		}
 
 		// Постобработка Marshal - каскадная обработка, вычисления, валидация, фильтрация
 		if !errors.HasError() && !innerErrors.HasError() {
-			checkExists := false
-			checkNotExists := false
-			setPKFromUK := false
+			//
+			//if action == PERSIST_ACTION_CREATE {
+			//	checkExists = true
+			//	checkNotExists = false
+			//} else if action == PERSIST_ACTION_UPDATE {
+			//	checkExists = false
+			//	checkNotExists = true
+			//}
 
-			if action == PERSIST_ACTION_CREATE {
-				checkExists = true
-				checkNotExists = false
-				setPKFromUK = false
-				//} else if action == PERSIST_ACTION_UPDATE {
-				//	checkExists = false
-				//	checkNotExists = true
-				//	findFromKey = true
-			}
+			//{ // Делаем вычисления POST_MARSHAL
+			//	localErrors := _err.Errors{} // локальные ошибки вложенного метода
+			//	if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_POST_MARSHAL, false, true, false, false, false, findFromKey); err != nil {
+			//		errors.Append(requestID, err)
+			//	}
+			//	innerErrors.AppendErrors(localErrors)
+			//} // Делаем делаем вычисления POST_MARSHAL
+			//
+			//{ // Делаем вычисления
+			//	localErrors := _err.Errors{} // локальные ошибки вложенного метода
+			//	if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_PRE_PUT, false, true, false, false, false, false); err != nil {
+			//		errors.Append(requestID, err)
+			//	}
+			//	innerErrors.AppendErrors(localErrors)
+			//} // Делаем вычисления
 
-			{ // Делаем вычисления POST_MARSHAL
-				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_POST_MARSHAL, false, true, false, false, false, setPKFromUK); err != nil {
-					errors.Append(requestID, err)
-				}
-				innerErrors.AppendErrors(localErrors)
-			} // Делаем делаем вычисления POST_MARSHAL
-
-			{ // Делаем вычисления
-				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_PRE_PUT, false, true, false, false, false, false); err != nil {
-					errors.Append(requestID, err)
-				}
-				innerErrors.AppendErrors(localErrors)
-			} // Делаем вычисления
-
+			// TODO - для update делать отдельный проход для поиска существующих ключей и подмены PK
 			{ // Делаем, валидацию, проверяем наличие записей
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, true, false, false, checkExists, checkNotExists, setPKFromUK); err != nil {
+				if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, true, false, false, checkExists, checkNotExists, false); err != nil {
+					//if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, false, false, false, checkExists, checkNotExists, false); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
@@ -339,11 +337,11 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, acti
 		}
 
 		// Если требуется сохранение
-		if rowIn.Options.Global.Persist {
+		if options.Global.Persist {
 			if !errors.HasError() && !innerErrors.HasError() {
 
 				localCtx := ctx // Контекст, в котором будем создавать
-				isGlobalTx := rowIn.Options.Global.TxExternal != 0
+				isGlobalTx := options.Global.TxExternal != 0
 				localTxId := uint64(0)
 				var storage _storage.Service
 
@@ -410,5 +408,5 @@ func (s *Service) createSingleUnsafe(ctx context.Context, requestID uint64, acti
 			return rowOut, nil, errors
 		}
 	}
-	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowIn != nil {}", []interface{}{s, rowIn}).PrintfError(), errors
+	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowInI != nil {}", []interface{}{s, rowInI}).PrintfError(), errors
 }

@@ -59,7 +59,7 @@ func (s *Service) newSliceAnyAll(requestID uint64, entity *_meta.Entity, options
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
 }
 
-func (s *Service) newSliceAll(requestID uint64, entity *_meta.Entity, options *_meta.Options, len, cap int) (slice *_meta.Object, err error) {
+func (s *Service) NewSliceAll(requestID uint64, entity *_meta.Entity, options *_meta.Options, len, cap int) (slice *_meta.Object, err error) {
 	if s != nil && entity != nil {
 		return s.newSlice(requestID, entity, options, nil, entity.DefTypeCacheKey(), len, cap)
 	}
@@ -130,7 +130,7 @@ func (s *Service) newRow(requestID uint64, entity *_meta.Entity, options *_meta.
 	return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && entity != nil {}", []interface{}{s, entity}).PrintfError()
 }
 
-func (s *Service) newRowAll(requestID uint64, entity *_meta.Entity, options *_meta.Options) (row *_meta.Object, err error) {
+func (s *Service) NewRowAll(requestID uint64, entity *_meta.Entity, options *_meta.Options) (row *_meta.Object, err error) {
 	if s != nil && entity != nil {
 		return s.newRow(requestID, entity, options, nil, entity.DefTypeCacheKey())
 	}

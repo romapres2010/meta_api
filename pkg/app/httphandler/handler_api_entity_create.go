@@ -35,7 +35,7 @@ func (s *Service) ApiCreateHandler(w http.ResponseWriter, r *http.Request) {
 		}
 
 		// вызываем сервис
-		responseBuf, outFormat, err, innerErrors := s.apiService.CreateMarshal(ctx, apiservice.PERSIST_ACTION_CREATE, entityName, requestBuf, inFormat, queryOptions)
+		responseBuf, outFormat, err, innerErrors := s.apiService.PersistMarshal(ctx, apiservice.PERSIST_ACTION_CREATE, entityName, requestBuf, inFormat, queryOptions)
 
 		// подготавливаем заголовок ответа
 		// TODO - вынести общий код

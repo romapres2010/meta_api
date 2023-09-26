@@ -214,7 +214,7 @@ func BenchmarkCreateMarshal(b *testing.B) {
 	b.SetBytes(200000)
 	b.SetParallelism(2)
 	//for i := 0; i < b.N; i++ {
-	//	_, _, _ = apiService.CreateMarshal(nil, CreateRowTestCase1.EntityName, []byte(CreateRowTestCase1.RowData), "json", CreateRowTestCase1.QueryOptionsParse)
+	//	_, _, _ = apiService.PersistMarshal(nil, CreateRowTestCase1.EntityName, []byte(CreateRowTestCase1.RowData), "json", CreateRowTestCase1.QueryOptionsParse)
 	//}
 	//b.StopTimer()
 
@@ -225,7 +225,7 @@ func BenchmarkCreateMarshal(b *testing.B) {
 			//par := tests.args[rand.Intn(deptsPKlen)].Deptno
 			//b.StartTimer()
 
-			_, _, _, _ = apiService.CreateMarshal(context.Background(), PERSIST_ACTION_CREATE, CreateRowTestCase1.EntityName, []byte(CreateRowTestCase1.RowData), "json", CreateRowTestCase1.QueryOptions)
+			_, _, _, _ = apiService.PersistMarshal(context.Background(), PERSIST_ACTION_CREATE, CreateRowTestCase1.EntityName, []byte(CreateRowTestCase1.RowData), "json", CreateRowTestCase1.QueryOptions)
 			//if err != nil {
 			//	b.Errorf("\n CreateMarshalt() - error apiService.CreateMarshalt(d.Deptno), param: %v/n %v", CreateRowTestCase1, fmt.Sprintf("%+v", err))
 			//	return

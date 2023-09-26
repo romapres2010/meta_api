@@ -2,6 +2,7 @@ package apiservice
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -64,7 +65,7 @@ func (s *Service) SetOptionToCache(ctx context.Context, key string, options *_me
 	}
 }
 
-func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, key string, entity *_meta.Entity, referenceField *_meta.Field, queryOptions _meta.QueryOptions, gopt *_meta.GlobalOptions) (opt *_meta.Options, err error) {
+func (s *Service) ParseQueryOptions(ctx context.Context, requestID uint64, key string, entity *_meta.Entity, referenceField *_meta.Field, queryOptions _meta.QueryOptions, gopt *_meta.GlobalOptions) (opt *_meta.Options, err error) {
 	if s != nil && entity != nil {
 
 		_log.Debug("START: requestID, key, entityName", requestID, key, entity.Name)
@@ -97,7 +98,7 @@ func (s *Service) parseQueryOptions(ctx context.Context, requestID uint64, key s
 				}
 
 				if fromEntityOption := queryOptions[s.cfg.QueryOption.FromEntityFull]; fromEntityOption != "" {
-					if opt.FromEntity = s.getEntityUnsafe(fromEntityOption); opt.Entity == nil {
+					if opt.FromEntity = s.GetEntityUnsafe(fromEntityOption); opt.Entity == nil {
 						return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - '%s'='%s' does not exists", entity.Name, s.cfg.QueryOption.FromEntity, fromEntityOption)).PrintfError()
 					}
 				}
@@ -485,13 +486,16 @@ func (s *Service) constructFieldsMap(requestID uint64, entity *_meta.Entity, fie
 
 			// Обработаем накопленные ошибки
 			if len(errDetail) > 0 {
-				myErr := _err.NewTyped(_err.ERR_ERROR, requestID, "Common error")
-				myErr.Details = errDetail
+				errMy := _err.NewTyped(_err.ERR_ERROR, requestID, "Error process Entity fields")
+				errMy.Details = errDetail
 				// вернем ожидаемый формат структуры
-				if rowExpected, err := s.newRowAll(requestID, entity, nil); err == nil {
-					myErr.Extra = rowExpected.Value
+				if rowExpected, err := s.NewRowAll(requestID, entity, nil); err == nil {
+					valJson, _ := json.MarshalIndent(rowExpected.Value, "", "    ")
+					outMes := fmt.Sprintf("{\"expected_fields\": " + string(valJson) + "}")
+					errMy.MessageJson = []byte(outMes)
+					//errMy.Extra = rowExpected.Value
 				}
-				return nil, myErr
+				return nil, errMy
 			}
 
 		} else {
