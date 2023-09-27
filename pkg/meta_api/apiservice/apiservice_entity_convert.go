@@ -281,7 +281,7 @@ func (s *Service) convertSingleUnsafe(ctx context.Context, requestID uint64, ent
 		//
 		//	for _, key := range entityIn.Keys {
 		//		if key != nil {
-		//			exists, _, keyArgs, err := s.getByKeyUnsafe(ctx, requestID, txId, entityIn, queryOptions, rowFrom, key.FieldsMap(), useCache, false, false, outTrace, keepRLock, key)
+		//			exists, _, keyArgs, err := s.GetSingleByKeyUnsafe(ctx, requestID, txId, entityIn, queryOptions, rowFrom, key.FieldsMap(), useCache, false, false, outTrace, keepRLock, key)
 		//			if err != nil {
 		//				errors.Append(requestID, err)
 		//			} else {

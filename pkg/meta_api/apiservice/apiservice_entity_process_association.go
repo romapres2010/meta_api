@@ -80,8 +80,8 @@ func (s *Service) processAssociations(ctx context.Context, requestID uint64, row
 
 			// Обработаем Association
 			localOpt := opt.Clone()
-			localOpt.composition = false
-			localOpt.association = true
+			localOpt.isComposition = false
+			localOpt.isAssociation = true
 			associationRow, keyArgs, err, localErrors := processFn(ctx, requestID, rowIn, rowOut, associationField, action, exprAction, cascadeUp, cascadeDown, localOpt)
 			innerErrors.AppendErrors(localErrors)
 			if err != nil {

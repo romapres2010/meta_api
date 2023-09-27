@@ -81,8 +81,8 @@ func (s *Service) processCompositions(ctx context.Context, requestID uint64, row
 
 			// Обработаем Composition
 			localOpt := opt.Clone()
-			localOpt.composition = true
-			localOpt.association = false
+			localOpt.isComposition = true
+			localOpt.isAssociation = false
 			compositionRows, keyArgs, err, localErrors := processFn(ctx, requestID, rowIn, rowOut, compositionField, action, exprAction, cascadeUp, cascadeDown, localOpt)
 			innerErrors.AppendErrors(localErrors)
 			if err != nil {

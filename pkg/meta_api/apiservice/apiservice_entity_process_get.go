@@ -34,12 +34,14 @@ func (s *Service) processGet(ctx context.Context, requestID uint64, rowIn *_meta
 
 		// Обработать FK M:1 - при отрицательном cascadeUp - обрабатываем все уровни без ограничений
 		if rowOut.Entity.HasAssociations() && cascadeUp != 0 {
+			//if !rowOut.Entity.Embed { // Для встроенных сущностей не выводим ассоциации
 			//  уровень уменьшаем на 1, 0 - означает только себя
 			localErrors := _err.Errors{} // локальные ошибки вложенного метода
 			if err, localErrors = s.processAssociations(ctx, requestID, rowIn, rowOut, action, exprAction, cascadeUp-1, 0, opt, s.getAssociation); err != nil {
 				errors.Append(requestID, err)
 			}
 			innerErrors.AppendErrors(localErrors)
+			//}
 		}
 
 		// Обработать FK 1:M - при отрицательном cascadeDown - обрабатываем все уровни без ограничений
@@ -123,7 +125,7 @@ func (s *Service) getAssociation(ctx context.Context, requestID uint64, rowIn *_
 
 		{ // Найти в globalCache или считать из внешнего сервиса
 			localErrors := _err.Errors{} // локальные ошибки вложенного метода
-			_, associationRow, err, localErrors = s.getUnsafe(ctx, requestID, optionsRef.Entity, optionsRef, cascadeUp, cascadeDown, toKey, keyArgs...)
+			_, associationRow, err, localErrors = s.GetSingleUnsafe(ctx, requestID, optionsRef.Entity, optionsRef, cascadeUp, cascadeDown, toKey, keyArgs...)
 			if err != nil {
 				errors.Append(requestID, err)
 			}
@@ -190,7 +192,7 @@ func (s *Service) getComposition(ctx context.Context, requestID uint64, rowIn *_
 			if reference.Cardinality == _meta.REFERENCE_CARDINALITY_M {
 				_, compositionRows, err, localErrors = s.selectUnsafe(ctx, requestID, optionsRef.Entity, optionsRef, cascadeUp, cascadeDown, toKey, keyArgs...)
 			} else {
-				_, compositionRows, err, localErrors = s.getUnsafe(ctx, requestID, optionsRef.Entity, optionsRef, cascadeUp, cascadeDown, toKey, keyArgs...)
+				_, compositionRows, err, localErrors = s.GetSingleUnsafe(ctx, requestID, optionsRef.Entity, optionsRef, cascadeUp, cascadeDown, toKey, keyArgs...)
 			}
 			if err != nil {
 				errors.Append(requestID, err)

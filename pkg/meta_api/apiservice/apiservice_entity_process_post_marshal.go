@@ -30,7 +30,7 @@ func (s *Service) processPostMarshal(ctx context.Context, requestID uint64, row 
 		switch action {
 		case PERSIST_ACTION_CREATE, PERSIST_ACTION_UPDATE:
 		default:
-			return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - 'processPostMarshal' incorrect action '%s'", row.Entity.Name, action)), errors
+			return _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - 'processPrePersist' incorrect action '%s'", row.Entity.Name, action)), errors
 		}
 
 		// Обрабатываем только структуры
@@ -40,7 +40,7 @@ func (s *Service) processPostMarshal(ctx context.Context, requestID uint64, row 
 
 			// Вычисляемые поля
 			if opt.calculate {
-				if !opt.association { // для association не выполняем операций create, update - вычисления не требуются
+				if !opt.isAssociation { // для association не выполняем операций create, update - вычисления не требуются
 					if !row.Options.Global.SkipCalculation {
 						if action == PERSIST_ACTION_CREATE {
 							err = s.processExprs(ctx, requestID, nil, row, _meta.EXPR_ACTION_PRE_CREATE)
@@ -79,10 +79,10 @@ func (s *Service) processPostMarshal(ctx context.Context, requestID uint64, row 
 			// TODO - для update делать отдельный проход для поиска существующих ключей и подмены PK
 			{ // В режиме UPDATE, если row существует по UK - взять его PK
 				if opt.setPKFromUK {
-					if !opt.association { // для association не выполняем операций create, update
+					if !opt.isAssociation { // для association не выполняем операций create, update
 						if !(errors.HasError() || innerErrors.HasError()) {
 							localErrors := _err.Errors{} // локальные ошибки вложенного метода
-							if err, localErrors = s.findFromKey(ctx, requestID, row, nil); err != nil {
+							if err, localErrors = s.setFromKey(ctx, requestID, row, nil); err != nil {
 								errors.Append(requestID, err)
 							}
 							innerErrors.AppendErrors(localErrors)
@@ -115,10 +115,10 @@ func (s *Service) processPostMarshal(ctx context.Context, requestID uint64, row 
 			// TODO - для update делать отдельный проход для поиска существующих ключей и подмены PK
 			{ // В режиме UPDATE, если row существует по UK - взять его PK
 				if opt.setPKFromUK {
-					if !opt.association { // для association не выполняем операций create, update
+					if !opt.isAssociation { // для association не выполняем операций create, update
 						if !(errors.HasError() || innerErrors.HasError()) {
 							localErrors := _err.Errors{} // локальные ошибки вложенного метода
-							if err, localErrors = s.findFromKey(ctx, requestID, row, nil); err != nil {
+							if err, localErrors = s.setFromKey(ctx, requestID, row, nil); err != nil {
 								errors.Append(requestID, err)
 							}
 							innerErrors.AppendErrors(localErrors)
@@ -137,7 +137,7 @@ func (s *Service) processPostMarshal(ctx context.Context, requestID uint64, row 
 			}
 
 			_log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, row.Entity.Name, time.Now().Sub(tic), len(errors))
-			err = s.processErrors(requestID, row, errors, row.Options.Global.EmbedError, "Marshal")
+			err = s.processErrors(requestID, row, errors, row.Options.Global.EmbedError, "Post Marshal")
 			return err, errors
 		}
 	}
@@ -197,7 +197,7 @@ func (s *Service) postMarshalAssociation(ctx context.Context, requestID uint64, 
 						LocalOptionsGlobal.Validate = false // Валидацию данных не выполнять
 						localOptions.Global = LocalOptionsGlobal
 
-						exists, rowUK, ukKeyArgs, err, localErrors := s.getByKeyUnsafe(ctx, requestID, associationRow.Entity, localOptions, associationRow, key)
+						exists, rowUK, ukKeyArgs, err, localErrors := s.GetSingleByKeyUnsafe(ctx, requestID, associationRow.Entity, localOptions, associationRow, key)
 						innerErrors.AppendErrors(localErrors)
 						if err != nil {
 							errors.Append(requestID, err)
@@ -333,8 +333,8 @@ func (s *Service) postMarshalComposition(ctx context.Context, requestID uint64, 
 	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowOut != nil && compositionField != nil {}", []interface{}{s, rowOut, compositionField}).PrintfError(), errors
 }
 
-// findFromKey - Если row существует по UK - взять его PK
-func (s *Service) findFromKey(ctx context.Context, requestID uint64, row *_meta.Object, key *_meta.Key) (err error, errors _err.Errors) {
+// setFromKey - Если row существует то взять его поля для полного Update
+func (s *Service) setFromKey(ctx context.Context, requestID uint64, row *_meta.Object, key *_meta.Key) (err error, errors _err.Errors) {
 	if s != nil && row != nil {
 
 		innerErrors := _err.Errors{} // Ошибки вложенных методов
@@ -362,57 +362,53 @@ func (s *Service) findFromKey(ctx context.Context, requestID uint64, row *_meta.
 				// Работаем только по указанному ключу
 				keys = append(keys, key)
 			} else {
-				// Работаем только по всем ключам
-				keys = append(keys, row.Entity.Keys()...)
+				// Работаем по всем PK, UK ключам
+				// TODO - Добавить отдельно Entity.UKKeys()
+				for _, keyUK := range row.Entity.Keys() {
+					if keyUK.Type == _meta.KEY_TYPE_PK || keyUK.Type == _meta.KEY_TYPE_UK {
+						keys = append(keys, keyUK)
+					}
+				}
 			}
 
+			// Ищем по всем ключам PK - идет первым
 			for _, key1 := range keys {
-				if key1 != nil && key1.Type == _meta.KEY_TYPE_UK {
-					keyCnt++
-					localErrors := _err.Errors{} // локальные ошибки вложенного метода
-					exists, rowUK, _, err, localErrors = s.getByKeyUnsafe(ctx, requestID, row.Entity, localOptions, row, key1)
-					innerErrors.AppendErrors(localErrors)
-					if err != nil {
-						errors.Append(requestID, err)
-					} else {
-						if exists {
-							// Из найденной строки возьмем PK объекта и все остальные, незаполненные UK, кроме себя
-							for _, key2 := range row.Entity.Keys() {
-								if key2 != key1 {
-									// Проверим, что ключ не заполнен
-									if key2Val, err := row.KeyFieldsValue(key2); err != nil {
-										errors.Append(requestID, err)
-									} else {
-										if _meta.ArgsAllEmpty(key2Val) {
-											// Пустой ключ переписываем
-											if rowUKKeyRV, err := rowUK.KeyFieldsRV(key2); err != nil {
+				keyCnt++
+				localErrors := _err.Errors{} // локальные ошибки вложенного метода
+				exists, rowUK, _, err, localErrors = s.GetSingleByKeyUnsafe(ctx, requestID, row.Entity, localOptions, row, key1)
+				innerErrors.AppendErrors(localErrors)
+				if err != nil {
+					errors.Append(requestID, err)
+				} else {
+					if exists {
+						// Из найденной строки возьмем PK объекта и все остальные, незаполненные UK, кроме себя
+						for _, key2 := range row.Entity.Keys() {
+							if key2 != key1 {
+								// Проверим, что ключ не заполнен
+								if key2Val, err := row.KeyFieldsValue(key2); err != nil {
+									errors.Append(requestID, err)
+								} else {
+									if _meta.ArgsAllEmpty(key2Val) {
+										// Пустой ключ переписываем
+										if rowUKKeyRV, err := rowUK.KeyFieldsRV(key2); err != nil {
+											errors.Append(requestID, err)
+										} else {
+											// Скопируем к себе
+											if err = row.SetKeyFieldsRV(key2, rowUKKeyRV); err != nil {
 												errors.Append(requestID, err)
-											} else {
-												// Скопируем к себе
-												if err = row.SetKeyFieldsRV(key2, rowUKKeyRV); err != nil {
-													errors.Append(requestID, err)
-												}
-												break
 											}
 										}
 									}
 								}
 							}
-							//// TODO - нужно переписывать все уникальные ключи
-							//if pkRV, err := rowUK.KeyFieldsRV(pkKey); err != nil {
-							//	errors.Append(requestID, err)
-							//} else {
-							//	// Скопируем PK к себе
-							//	if err = row.SetKeyFieldsRV(pkKey, pkRV); err != nil {
-							//		errors.Append(requestID, err)
-							//	}
-							//}
-							//break
 						}
+
+						break // достаточно, если нашли объект по одному ключу
 					}
 				}
 			}
 
+			// TODO - не нужно проверять, ошибки, так как UK может появиться позже
 			//if keyCnt > 0 && !exists {
 			//	//if err = row.ZeroFieldsRV(pkKey.Fields()); err != nil {
 			//	//	errors.Append(requestID, err)
@@ -421,7 +417,7 @@ func (s *Service) findFromKey(ctx context.Context, requestID uint64, row *_meta.
 			//}
 		}
 
-		err = s.processErrors(requestID, row, errors, row.Options.Global.EmbedError, "findFromKey")
+		err = s.processErrors(requestID, row, errors, row.Options.Global.EmbedError, "setFromKey")
 		return err, errors
 	}
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil {}", []interface{}{s, row}).PrintfError(), errors
