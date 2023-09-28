@@ -85,6 +85,31 @@ func (o *Object) SetFromRV(rv reflect.Value) {
 	_err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil {}", []interface{}{o}).PrintfError()
 }
 
+func (o *Object) SetFrom(in *Object, copyAssociation bool, copyComposition bool) {
+	if o != nil && in != nil && o.Entity == in.Entity {
+
+		o.StructType = in.StructType
+		o.StructPtrType = in.StructPtrType
+		o.Fields = in.Fields
+		o.OrgObject = in.OrgObject
+		o.Value = in.Value
+		o.RV = in.RV
+		o.cacheInvalid = false
+		o.IsSlice = in.IsSlice
+
+		if copyAssociation && len(o.Entity.associationMap) > 0 {
+			o.CopyAssociationFrom(in)
+		}
+
+		if copyComposition && len(o.Entity.compositionMap) > 0 {
+			o.CopyCompositionFrom(in)
+		}
+
+		return
+	}
+	_err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil && in != nil && o.Entity == in.Entity{}", []interface{}{o, in}).PrintfError()
+}
+
 func (o *Object) PKKey() *Key {
 	if o != nil && o.Entity != nil {
 		if o.Entity.PKKey() != nil {

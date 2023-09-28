@@ -233,11 +233,12 @@ func (s *Service) PersistSingleUnsafe(ctx context.Context, requestID uint64, act
 			}
 		}()
 
-		restrictMarshalFields := false // Признак - ограничить поля теми, что пришли на вход в MarshalEntity
-		setPKFromUK := false           // Признак - устанавливать PK по заполненному UK
-		addCrossRef := false           // Признак - добавлять кросс ссылки composition-association
-		addRefFields := false          // Признак - добавлять ссылочные поля для соответствующих Reference
-		addUKFields := false           // Признак - добавлять поля всех UK
+		persistRestrictFields := false  // Признак - ограничить поля теми, что пришли на вход в MarshalEntity
+		persistUseUK := false           // Признак - устанавливать PK по заполненному UK
+		persistUpdateAllFields := false // Признак - обновлять все поля объекта
+		addCrossRef := false            // Признак - добавлять кросс ссылки composition-association
+		addRefFields := false           // Признак - добавлять ссылочные поля для соответствующих Reference
+		addUKFields := false            // Признак - добавлять поля всех UK
 		checkExists := false
 		checkNotExists := false
 
@@ -246,11 +247,12 @@ func (s *Service) PersistSingleUnsafe(ctx context.Context, requestID uint64, act
 			if entity.Modify.CreateRestrict {
 				return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name)), errors
 			}
-			restrictMarshalFields = false // Для Create НЕ ограничивать список полей, тем, что пришло на вход - вставляем всю структуру
-			addCrossRef = true            // Для Create нужно включать кросс ссылки на родителя
-			setPKFromUK = false           // Для Create НЕ нужно искать и подменять PK по  UK
-			addRefFields = false          // Для Create НЕ нужно добавлять ссылочные поля, чтобы разбирались Association
-			addUKFields = false           // Для Create НЕ нужно добавлять поля UK
+			persistRestrictFields = false  // Для Create НЕ ограничивать список полей, тем, что пришло на вход - вставляем всю структуру
+			persistUpdateAllFields = false // Для Create НЕ применим
+			persistUseUK = false           // Для Create НЕ нужно искать и подменять PK по UK
+			addCrossRef = true             // Для Create нужно включать кросс ссылки на родителя
+			addRefFields = false           // Для Create НЕ нужно добавлять ссылочные поля, чтобы разбирались Association
+			addUKFields = false            // Для Create НЕ нужно добавлять поля UK
 			checkExists = true
 			checkNotExists = false
 
@@ -258,11 +260,12 @@ func (s *Service) PersistSingleUnsafe(ctx context.Context, requestID uint64, act
 			if entity.Modify.UpdateRestrict {
 				return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to update", entity.Name)), errors
 			}
-			restrictMarshalFields = true // Для Update ограничивать список полей, тем, что пришло на вход
-			addCrossRef = false          // Для Update НЕ нужно включать кросс ссылки на родителя
-			setPKFromUK = true           // Для Update нужно искать и подменять PK по  UK
-			addRefFields = true          // Для Update нужно добавлять ссылочные поля, чтобы разбирались Association
-			addUKFields = true           // Для Update нужно добавлять поля UK TODO - добавить входной параметр [persist_by_uk]
+			persistRestrictFields = options.Global.PersistRestrictFields   // Для Update ограничивать список полей, тем, что пришло на вход
+			persistUpdateAllFields = options.Global.PersistUpdateAllFields // Для Update обновлять все поля объекта
+			persistUseUK = options.Global.PersistUseUK                     // Для Update нужно искать и подменять PK по UK
+			addCrossRef = false                                            // Для Update НЕ нужно включать кросс ссылки на родителя
+			addRefFields = true                                            // Для Update нужно добавлять ссылочные поля, чтобы разбирались Association
+			addUKFields = true                                             // Для Update нужно добавлять поля UK TODO - добавить входной параметр [persist_by_uk]
 			checkExists = false
 			checkNotExists = true
 
@@ -274,13 +277,13 @@ func (s *Service) PersistSingleUnsafe(ctx context.Context, requestID uint64, act
 		if !errors.HasError() && !innerErrors.HasError() {
 
 			// Сформировать struct из map[string]interface{} и скопировать только нужные поля
-			if rowIn, err = s.marshalMap(requestID, entity, options, rowInI, restrictMarshalFields, addRefFields, addUKFields); err != nil {
+			if rowIn, err = s.marshalMap(requestID, entity, options, rowInI, persistRestrictFields, addRefFields, addUKFields); err != nil {
 				return nil, err, errors
 			}
 
 			{ // Разбираем сообщение
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processMarshal(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, &processOptions{validate: false, calculate: true, addCrossRef: false, isComposition: true, restrictMarshalFields: restrictMarshalFields, addRefFields: addRefFields, addUKFields: addUKFields}); err != nil {
+				if err, localErrors = s.processMarshal(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, &processOptions{validate: false, calculate: true, addCrossRef: false, isComposition: true, persistRestrictFields: persistRestrictFields, addRefFields: addRefFields, addUKFields: addUKFields}); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
@@ -290,7 +293,7 @@ func (s *Service) PersistSingleUnsafe(ctx context.Context, requestID uint64, act
 
 			{ // Первый проход, проверяем ассоциации, выстраиваем ключи по иерархии
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processPostMarshal(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, &processOptions{validate: false, calculate: true, addCrossRef: addCrossRef, isComposition: true, setPKFromUK: setPKFromUK}); err != nil {
+				if err, localErrors = s.processPostMarshal(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, &processOptions{validate: false, calculate: true, addCrossRef: addCrossRef, isComposition: true, persistUseUK: persistUseUK, persistUpdateAllFields: persistUpdateAllFields}); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)

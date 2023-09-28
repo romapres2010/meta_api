@@ -336,19 +336,22 @@ func (s *Service) parseGlobalOptions(requestID uint64, entity *_meta.Entity, que
 	if s != nil && queryOptions != nil && gopt != nil && entity != nil {
 
 		var (
-			skipCacheOption       = queryOptions[s.cfg.QueryOption.SkipCacheFull]        // принудительно считать из внешнего источника
-			useCacheOption        = queryOptions[s.cfg.QueryOption.UseCacheFull]         // принудительно использовать кеширование - имеет приоритет над skip_cache
-			embedErrorOption      = queryOptions[s.cfg.QueryOption.EmbedErrorFull]       // встраивать отдельные типы некритичных ошибок в текст ответа
-			validateOption        = queryOptions[s.cfg.QueryOption.ValidateFull]         // выполнять валидация данных
-			txExternalOption      = queryOptions[s.cfg.QueryOption.TxExternalFull]       // идентификатор внешней транзакции
-			ignoreExtraField      = queryOptions[s.cfg.QueryOption.IgnoreExtraFieldFull] // игнорировать лишние поля в параметрах запроса
-			nameFormatOption      = queryOptions[s.cfg.QueryOption.NameFormatFull]       // формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
-			outFormatOption       = queryOptions[s.cfg.QueryOption.OutFormatFull]        // формат вывода результата 'json', 'yaml', 'xml', 'xsl'
-			outTraceOption        = queryOptions[s.cfg.QueryOption.OutTraceFull]         // вывод трассировки
-			multiRowOption        = queryOptions[s.cfg.QueryOption.MultiRowFull]         // признак многострочной обработки
-			staticFilteringOption = queryOptions[s.cfg.QueryOption.StaticFilteringFull]  // признак статической фильтрации
-			persistOption         = queryOptions[s.cfg.QueryOption.PersistFull]          // признак, что отправлять данные в хранилище
-			skipCalculationOption = queryOptions[s.cfg.QueryOption.SkipCalculationFull]  // принудительно отключить все вычисления
+			skipCacheOption              = queryOptions[s.cfg.QueryOption.SkipCacheFull]              // принудительно считать из внешнего источника
+			useCacheOption               = queryOptions[s.cfg.QueryOption.UseCacheFull]               // принудительно использовать кеширование - имеет приоритет над skip_cache
+			embedErrorOption             = queryOptions[s.cfg.QueryOption.EmbedErrorFull]             // встраивать отдельные типы некритичных ошибок в текст ответа
+			validateOption               = queryOptions[s.cfg.QueryOption.ValidateFull]               // выполнять валидация данных
+			txExternalOption             = queryOptions[s.cfg.QueryOption.TxExternalFull]             // идентификатор внешней транзакции
+			ignoreExtraField             = queryOptions[s.cfg.QueryOption.IgnoreExtraFieldFull]       // игнорировать лишние поля в параметрах запроса
+			nameFormatOption             = queryOptions[s.cfg.QueryOption.NameFormatFull]             // формат именования полей в параметрах запроса 'json', 'yaml', 'xml', 'xsl', 'name'
+			outFormatOption              = queryOptions[s.cfg.QueryOption.OutFormatFull]              // формат вывода результата 'json', 'yaml', 'xml', 'xsl'
+			outTraceOption               = queryOptions[s.cfg.QueryOption.OutTraceFull]               // вывод трассировки
+			multiRowOption               = queryOptions[s.cfg.QueryOption.MultiRowFull]               // признак многострочной обработки
+			staticFilteringOption        = queryOptions[s.cfg.QueryOption.StaticFilteringFull]        // признак статической фильтрации
+			persistOption                = queryOptions[s.cfg.QueryOption.PersistFull]                // признак, что отправлять данные в хранилище
+			skipCalculationOption        = queryOptions[s.cfg.QueryOption.SkipCalculationFull]        // принудительно отключить все вычисления
+			persistRestrictFieldsOption  = queryOptions[s.cfg.QueryOption.PersistRestrictFieldsFull]  // ограничить поля сохранения, теми, что пришли на вход в Marshal
+			persistUseUKOption           = queryOptions[s.cfg.QueryOption.PersistUseUKFull]           // для сохранения использовать UK, если не заполнен PK
+			persistUpdateAllFieldsOption = queryOptions[s.cfg.QueryOption.PersistUpdateAllFieldsFull] // обновлять все поля объекта
 		)
 
 		_log.Debug("START: requestID", requestID)
@@ -388,6 +391,12 @@ func (s *Service) parseGlobalOptions(requestID uint64, entity *_meta.Entity, que
 		gopt.StaticFiltering = staticFilteringOption == "true"
 
 		gopt.Persist = persistOption == "true"
+
+		gopt.PersistRestrictFields = persistRestrictFieldsOption == "true"
+
+		gopt.PersistUseUK = persistUseUKOption == "true"
+
+		gopt.PersistUpdateAllFields = persistUpdateAllFieldsOption == "true"
 
 		gopt.SkipCalculation = skipCalculationOption == "true"
 

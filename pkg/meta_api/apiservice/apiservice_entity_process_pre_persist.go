@@ -51,11 +51,11 @@ func (s *Service) processPrePersist(ctx context.Context, requestID uint64, row *
 			//}
 
 			{ // В режиме UPDATE, если row существует по UK - взять его PK
-				if opt.setPKFromUK {
+				if opt.persistUseUK {
 					if !opt.isAssociation { // для association не выполняем операций create, update
 						if !(errors.HasError() || innerErrors.HasError()) {
 							localErrors := _err.Errors{} // локальные ошибки вложенного метода
-							if err, localErrors = s.setFromKey(ctx, requestID, row, nil); err != nil {
+							if err, localErrors = s.setFromKey(ctx, requestID, row, opt); err != nil {
 								errors.Append(requestID, err)
 							}
 							innerErrors.AppendErrors(localErrors)
@@ -86,7 +86,7 @@ func (s *Service) processPrePersist(ctx context.Context, requestID uint64, row *
 			}
 
 			//{ // В режиме UPDATE, если row существует по UK - взять его PK
-			//	if opt.setPKFromUK {
+			//	if opt.persistUseUK {
 			//		if !opt.association { // для association не выполняем операций create, update
 			//			if !(errors.HasError() || innerErrors.HasError()) {
 			//				localErrors := _err.Errors{} // локальные ошибки вложенного метода

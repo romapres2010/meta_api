@@ -122,7 +122,7 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 			}
 
 			// Сформировать struct из map[string]interface{} и скопировать только нужные поля
-			if associationRow, err = s.marshalMap(requestID, toEntity, optionsRef, associationFieldRV.Interface(), opt.restrictMarshalFields, opt.addRefFields, opt.addUKFields); err != nil {
+			if associationRow, err = s.marshalMap(requestID, toEntity, optionsRef, associationFieldRV.Interface(), opt.persistRestrictFields, opt.addRefFields, opt.addUKFields); err != nil {
 				errors.Append(requestID, err) // накапливаем ошибки
 			}
 
@@ -228,7 +228,7 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowI
 				}
 
 				// Сформировать struct из map[string]interface{} и скопировать только нужные поля
-				compositionDestRow, err := s.marshalMap(requestID, toEntity, optionsRef, compositionSourceRowRV.Interface(), opt.restrictMarshalFields, opt.addRefFields, opt.addUKFields)
+				compositionDestRow, err := s.marshalMap(requestID, toEntity, optionsRef, compositionSourceRowRV.Interface(), opt.persistRestrictFields, opt.addRefFields, opt.addUKFields)
 				if err != nil {
 					errors.Append(requestID, err) // накапливаем ошибки
 				}
