@@ -135,7 +135,7 @@ func (s *Service) persistComposition(ctx context.Context, requestID uint64, rowI
 					}
 
 					// Рекурсивно создадим объект и получим указатель на структуру - при сохранении композиции не кешировать
-					compositionOutRow, err, localErrors := s.persistSingleUnsafe(ctx, requestID, localAction, compositionInRow, cascadeUp, cascadeDown, false)
+					compositionOutRow, err, localErrors := s.persistSingleUnsafe(ctx, requestID, localAction, compositionInRow, cascadeUp, cascadeDown, false, rowIn.Options)
 					if err != nil {
 						errors.Append(requestID, err)
 					}

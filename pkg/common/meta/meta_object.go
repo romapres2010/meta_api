@@ -79,7 +79,7 @@ func (o *Object) NewFromRV(rv reflect.Value, isSlice bool) *Object {
 func (o *Object) SetFromRV(rv reflect.Value) {
 	if o != nil && o.Entity != nil {
 		o.Value = rv.Interface()
-		o.RV = rv
+		o.RV = rv // TODO Заменить на o.RV.Set(in.RV)?
 		return
 	}
 	_err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if o != nil {}", []interface{}{o}).PrintfError()
@@ -94,6 +94,7 @@ func (o *Object) SetFrom(in *Object, copyAssociation bool, copyComposition bool)
 		o.OrgObject = in.OrgObject
 		o.Value = in.Value
 		o.RV = in.RV
+		//o.RV.Elem().Set(in.RV.Elem())
 		o.cacheInvalid = false
 		o.IsSlice = in.IsSlice
 

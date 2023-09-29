@@ -348,10 +348,14 @@ func (s *Service) setFromKey(ctx context.Context, requestID uint64, row *_meta.O
 		var keys _meta.Keys
 
 		localOptions := row.Options.Clone()
-		localOptions.Fields = nil
 		LocalOptionsGlobal := row.Options.Global.Clone()
 		LocalOptionsGlobal.Validate = false // Валидацию данных не выполнять
 		localOptions.Global = LocalOptionsGlobal
+
+		if opt.persistUpdateAllFields {
+			localOptions.Fields = nil  // Нужны все поля
+			localOptions.CascadeUp = 1 // Запросить со всеми ассоциациями
+		}
 
 		if !opt.persistUseUK {
 			if pkKey := row.PKKey(); pkKey != nil {
@@ -368,7 +372,6 @@ func (s *Service) setFromKey(ctx context.Context, requestID uint64, row *_meta.O
 		// Ищем по всем ключам PK - идет первым
 		for _, key1 := range keys {
 			keyCnt++
-			localErrors := _err.Errors{} // локальные ошибки вложенного метода
 			exists, rowUK, _, err, localErrors := s.GetSingleByKeyUnsafe(ctx, requestID, row.Entity, localOptions, row, key1)
 			innerErrors.AppendErrors(localErrors)
 			if err != nil {

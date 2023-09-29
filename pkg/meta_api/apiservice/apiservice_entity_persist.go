@@ -260,7 +260,9 @@ func (s *Service) PersistSingleUnsafe(ctx context.Context, requestID uint64, act
 			if entity.Modify.UpdateRestrict {
 				return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to update", entity.Name)), errors
 			}
-			persistRestrictFields = options.Global.PersistRestrictFields   // Для Update ограничивать список полей, тем, что пришло на вход
+			//persistRestrictFields = options.Global.PersistRestrictFields   // Для Update ограничивать список полей, тем, что пришло на вход
+			persistRestrictFields = true
+			// Для Update ограничивать список полей, тем, что пришло на вход
 			persistUpdateAllFields = options.Global.PersistUpdateAllFields // Для Update обновлять все поля объекта
 			persistUseUK = options.Global.PersistUseUK                     // Для Update нужно искать и подменять PK по UK
 			addCrossRef = false                                            // Для Update НЕ нужно включать кросс ссылки на родителя
@@ -342,8 +344,16 @@ func (s *Service) PersistSingleUnsafe(ctx context.Context, requestID uint64, act
 
 				// Поместить данные в globalCache или внешнего источника
 				if !errors.HasError() && !innerErrors.HasError() {
+
+					// Возвращаем другой состав полей чем обновляем
+					optionsOut := rowIn.Options.Clone()
+					if persistUpdateAllFields {
+						optionsOut.Fields = nil  // Нужны все поля
+						optionsOut.CascadeUp = 1 // Запросить со всеми ассоциациями
+					}
+
 					localErrors := _err.Errors{} // локальные ошибки вложенного метода
-					if rowOut, err, localErrors = s.persistSingleUnsafe(localCtx, requestID, action, rowIn, cascadeUp, cascadeDown, useCache); err != nil {
+					if rowOut, err, localErrors = s.persistSingleUnsafe(localCtx, requestID, action, rowIn, cascadeUp, cascadeDown, useCache, optionsOut); err != nil {
 						errors.Append(requestID, err)
 					}
 					innerErrors.AppendErrors(localErrors)
@@ -390,7 +400,7 @@ func (s *Service) PersistSingleUnsafe(ctx context.Context, requestID uint64, act
 }
 
 // persistSingleUnsafe сохранить строку во внешнем сервисе
-func (s *Service) persistSingleUnsafe(ctx context.Context, requestID uint64, action Action, rowIn *_meta.Object, cascadeUp int, cascadeDown int, useCache bool) (rowOut *_meta.Object, err error, errors _err.Errors) {
+func (s *Service) persistSingleUnsafe(ctx context.Context, requestID uint64, action Action, rowIn *_meta.Object, cascadeUp int, cascadeDown int, useCache bool, optionsOut *_meta.Options) (rowOut *_meta.Object, err error, errors _err.Errors) {
 	if s != nil && rowIn != nil {
 
 		entity := rowIn.Entity
@@ -420,7 +430,7 @@ func (s *Service) persistSingleUnsafe(ctx context.Context, requestID uint64, act
 
 			if useCache {
 				// При использовании кэша будут созданы и возвращены все поля
-				if rowResult, err = s.persistCacheSingle(ctx, requestID, action, rowIn); err != nil {
+				if rowResult, err = s.persistCacheSingle(ctx, requestID, action, rowIn, optionsOut); err != nil {
 					errors.Append(requestID, err)
 				} else {
 					if rowResult != nil {
@@ -441,7 +451,7 @@ func (s *Service) persistSingleUnsafe(ctx context.Context, requestID uint64, act
 				}
 			} else {
 				// При прямом создании возвращаются только запрошенные поля копировать не нужно
-				if rowResult, err = s.persistExternalSingle(ctx, requestID, action, rowIn); err != nil {
+				if rowResult, err = s.persistExternalSingle(ctx, requestID, action, rowIn, optionsOut); err != nil {
 					errors.Append(requestID, err)
 				} else {
 					rowOut = rowResult // копировать структуры не нужно, так как возвращаются только нужные поля
@@ -480,7 +490,7 @@ func (s *Service) persistSingleUnsafe(ctx context.Context, requestID uint64, act
 }
 
 // persistCacheSingle создать строку во внешнем сервисе
-func (s *Service) persistCacheSingle(ctx context.Context, requestID uint64, action Action, rowIn *_meta.Object) (rowOut *_meta.Object, err error) {
+func (s *Service) persistCacheSingle(ctx context.Context, requestID uint64, action Action, rowIn *_meta.Object, optionsOut *_meta.Options) (rowOut *_meta.Object, err error) {
 	if s != nil && rowIn != nil {
 
 		tic := time.Now()
@@ -489,7 +499,7 @@ func (s *Service) persistCacheSingle(ctx context.Context, requestID uint64, acti
 		_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
 		// Создадим во внешнем сервисе и вернем ВСЕ поля
-		if rowOut, err = s.persistExternalSingle(ctx, requestID, action, rowIn); err != nil {
+		if rowOut, err = s.persistExternalSingle(ctx, requestID, action, rowIn, optionsOut); err != nil {
 			return nil, err
 		}
 
@@ -509,7 +519,7 @@ func (s *Service) persistCacheSingle(ctx context.Context, requestID uint64, acti
 }
 
 // persistExternalSingle создать строку во внешнем сервисе
-func (s *Service) persistExternalSingle(ctx context.Context, requestID uint64, action Action, rowIn *_meta.Object) (rowOut *_meta.Object, err error) {
+func (s *Service) persistExternalSingle(ctx context.Context, requestID uint64, action Action, rowIn *_meta.Object, optionsOut *_meta.Options) (rowOut *_meta.Object, err error) {
 	if s != nil && rowIn != nil {
 
 		tic := time.Now()
@@ -528,7 +538,7 @@ func (s *Service) persistExternalSingle(ctx context.Context, requestID uint64, a
 			txId = fromContextTxId(ctx)
 		}
 
-		if rowOut, err = s.newRowRestrict(requestID, entity, rowIn.Options); err != nil {
+		if rowOut, err = s.newRowRestrict(requestID, entity, optionsOut); err != nil {
 			return nil, err
 		}
 
