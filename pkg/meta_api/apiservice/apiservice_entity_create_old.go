@@ -228,7 +228,7 @@ func (s *Service) createSingleUnsafeOld(ctx context.Context, requestID uint64, a
 				// Поместить данные в globalCache или внешнего источника
 				if !errors.HasError() && !innerErrors.HasError() {
 					localErrors := _err.Errors{} // локальные ошибки вложенного метода
-					if rowOut, err, localErrors = s.persistSingleUnsafe(localCtx, requestID, action, rowIn, cascadeUp, cascadeDown, useCache, rowIn.Options); err != nil {
+					if rowOut, err, localErrors = s.persistSingleUnsafe(localCtx, requestID, action, rowIn, cascadeUp, cascadeDown, useCache); err != nil {
 						errors.Append(requestID, err)
 					}
 					innerErrors.AppendErrors(localErrors)

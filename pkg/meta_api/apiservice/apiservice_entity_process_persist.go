@@ -103,14 +103,14 @@ func (s *Service) persistComposition(ctx context.Context, requestID uint64, rowI
 					if !compositionInRows.IsSlice {
 						return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Keys [%s], Composition '%s' - must be an array for cardinality='%s'", rowOut.Entity.Name, rowOut.KeysValueString(), compositionField.Name, reference.Cardinality)), errors
 					} else {
-						// Создадим выходной slice composition под список полей
+						// Создадим выходной slice composition
 						//if compositionOutRows, err = s.newSliceRestrict(requestID, toEntity, optionsRef, 0, compositionInRowsLen); err != nil {
 						if compositionOutRows, err = s.newSliceAnyRestrict(requestID, toEntity, optionsRef, 0, compositionInRowsLen); err != nil {
 							return nil, nil, err, errors
 						}
 					}
 				} else {
-					// На вход НЕ получаем только указатели на slice
+					// На вход НЕ получаем slice
 					if compositionInRows.IsSlice {
 						return nil, nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s', Keys [%s], Composition '%s' - must NOT be an array for cardinality='%s'", rowOut.Entity.Name, rowOut.KeysValueString(), compositionField.Name, reference.Cardinality)), errors
 					}
@@ -135,7 +135,7 @@ func (s *Service) persistComposition(ctx context.Context, requestID uint64, rowI
 					}
 
 					// Рекурсивно создадим объект и получим указатель на структуру - при сохранении композиции не кешировать
-					compositionOutRow, err, localErrors := s.persistSingleUnsafe(ctx, requestID, localAction, compositionInRow, cascadeUp, cascadeDown, false, rowIn.Options)
+					compositionOutRow, err, localErrors := s.persistSingleUnsafe(ctx, requestID, localAction, compositionInRow, cascadeUp, cascadeDown, false)
 					if err != nil {
 						errors.Append(requestID, err)
 					}

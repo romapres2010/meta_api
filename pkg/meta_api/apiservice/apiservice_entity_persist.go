@@ -291,8 +291,6 @@ func (s *Service) PersistSingleUnsafe(ctx context.Context, requestID uint64, act
 				innerErrors.AppendErrors(localErrors)
 			} // Разбираем сообщение
 
-			//return rowIn, err, errors
-
 			{ // Первый проход, проверяем ассоциации, выстраиваем ключи по иерархии
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
 				if err, localErrors = s.processPostMarshal(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, &processOptions{validate: false, calculate: true, addCrossRef: addCrossRef, isComposition: true, persistUseUK: persistUseUK, persistUpdateAllFields: persistUpdateAllFields}); err != nil {
@@ -301,14 +299,9 @@ func (s *Service) PersistSingleUnsafe(ctx context.Context, requestID uint64, act
 				innerErrors.AppendErrors(localErrors)
 			} // Первый проход, проверяем ассоциации, выстраиваем ключи по иерархии
 
-			//return rowIn, err, errors
-		}
-
-		// Постобработка Marshal - каскадная обработка, вычисления, валидация, фильтрация
-		if !errors.HasError() && !innerErrors.HasError() {
-			// TODO - перейти на общие опции
 			{ // Делаем, валидацию, проверяем наличие записей
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
+				// TODO - перейти на общие опции
 				if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, true, false, false, checkExists, checkNotExists, false); err != nil {
 					errors.Append(requestID, err)
 				}
@@ -345,15 +338,8 @@ func (s *Service) PersistSingleUnsafe(ctx context.Context, requestID uint64, act
 				// Поместить данные в globalCache или внешнего источника
 				if !errors.HasError() && !innerErrors.HasError() {
 
-					// Возвращаем другой состав полей чем обновляем
-					optionsOut := rowIn.Options.Clone()
-					if persistUpdateAllFields {
-						optionsOut.Fields = nil  // Нужны все поля
-						optionsOut.CascadeUp = 1 // Запросить со всеми ассоциациями
-					}
-
 					localErrors := _err.Errors{} // локальные ошибки вложенного метода
-					if rowOut, err, localErrors = s.persistSingleUnsafe(localCtx, requestID, action, rowIn, cascadeUp, cascadeDown, useCache, optionsOut); err != nil {
+					if rowOut, err, localErrors = s.persistSingleUnsafe(localCtx, requestID, action, rowIn, cascadeUp, cascadeDown, useCache); err != nil {
 						errors.Append(requestID, err)
 					}
 					innerErrors.AppendErrors(localErrors)
@@ -400,7 +386,7 @@ func (s *Service) PersistSingleUnsafe(ctx context.Context, requestID uint64, act
 }
 
 // persistSingleUnsafe сохранить строку во внешнем сервисе
-func (s *Service) persistSingleUnsafe(ctx context.Context, requestID uint64, action Action, rowIn *_meta.Object, cascadeUp int, cascadeDown int, useCache bool, optionsOut *_meta.Options) (rowOut *_meta.Object, err error, errors _err.Errors) {
+func (s *Service) persistSingleUnsafe(ctx context.Context, requestID uint64, action Action, rowIn *_meta.Object, cascadeUp int, cascadeDown int, useCache bool) (rowOut *_meta.Object, err error, errors _err.Errors) {
 	if s != nil && rowIn != nil {
 
 		entity := rowIn.Entity
@@ -427,6 +413,13 @@ func (s *Service) persistSingleUnsafe(ctx context.Context, requestID uint64, act
 
 		{ // Поместить данные в globalCache или внешнего источника
 			var rowResult *_meta.Object
+
+			// Возвращаем другой состав полей чем сохраняем
+			optionsOut := rowIn.Options.Clone()
+			if rowIn.Options.Global.PersistUpdateAllFields {
+				optionsOut.Fields = nil  // Нужны все поля
+				optionsOut.CascadeUp = 1 // Запросить со всеми ассоциациями
+			}
 
 			if useCache {
 				// При использовании кэша будут созданы и возвращены все поля
