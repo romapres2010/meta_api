@@ -486,10 +486,10 @@ func (s *Service) constructFieldsMap(requestID uint64, entity *_meta.Entity, fie
 				if fieldsMap == nil {
 					fieldsMap = make(_meta.FieldsMap, len(entity.StructFields())) // максимальное количество равно всем полям структуры
 				}
-				for _, key := range entity.Keys() {
-					if key.Type == _meta.KEY_TYPE_UK {
-						key.AddFieldsToMap(&fieldsMap)
-					}
+				for _, key := range entity.KeysUK() {
+					//if key.Type == _meta.KEY_TYPE_UK {
+					key.AddFieldsToMap(&fieldsMap)
+					//}
 				}
 			}
 

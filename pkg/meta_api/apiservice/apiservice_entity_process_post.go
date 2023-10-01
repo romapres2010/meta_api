@@ -153,33 +153,29 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, object *_me
 
 			{ // Проверка ключей PK, UK - дубль по ключу
 				if checkExists || checkNotExists {
-					//if !(errors.HasError() || innerErrors.HasError()) {
-					for _, key := range row.Entity.Keys() {
-						if key != nil && (key.Type == _meta.KEY_TYPE_PK || key.Type == _meta.KEY_TYPE_UK) {
-							exists, _, _, err, localErrors := s.GetSingleByKeyUnsafe(ctx, requestID, row.Entity, row.Options, row, key)
-							innerErrors.AppendErrors(localErrors)
-							if err != nil {
-								errors.Append(requestID, err)
-							} else {
-								if exists {
-									if checkNotExists {
-										// Если нашли по одному ключу, дальше не проверяем
-										// В списке ключей PK идет первым, если он будет найден, то до проверки UK дело не дойдет
-										break
-									}
-									if checkExists && !row.Entity.Embed {
-										// Найден дубль по ключу, кроме встраиваемых сущностей
-										errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_DUPLICATE_VALUE_ON_KEY, requestID, row.Entity.Name, row.KeyValueString(key)))
-									}
-								} else {
+					for _, key := range row.Entity.KeysUK() {
+						exists, _, _, err, localErrors := s.GetSingleByKeyUnsafe(ctx, requestID, row.Entity, row.Options, row, key)
+						innerErrors.AppendErrors(localErrors)
+						if err != nil {
+							errors.Append(requestID, err)
+						} else {
+							if exists {
+								if checkNotExists {
+									// Если нашли по одному ключу, дальше не проверяем
 									// В списке ключей PK идет первым, если он будет найден, то до проверки UK дело не дойдет
-									if checkNotExists {
-										errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_NO_DATA_FOUND_ON_KEY, requestID, row.Entity.Name, row.KeyValueString(key)))
-									}
+									break
+								}
+								if checkExists && !row.Entity.Embed {
+									// Найден дубль по ключу, кроме встраиваемых сущностей
+									errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_DUPLICATE_VALUE_ON_KEY, requestID, row.Entity.Name, row.KeyValueString(key)))
+								}
+							} else {
+								// В списке ключей PK идет первым, если он будет найден, то до проверки UK дело не дойдет
+								if checkNotExists {
+									errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_NO_DATA_FOUND_ON_KEY, requestID, row.Entity.Name, row.KeyValueString(key)))
 								}
 							}
 						}
-						//}
 					}
 				}
 			} // Проверка ключей PK, UK - дубль по ключу

@@ -160,11 +160,11 @@ func (o *Object) KeysValueString() string {
 
 		var keysValues []string
 
-		for _, key := range o.Entity.Keys() {
-			if key != nil && (key.Type == KEY_TYPE_PK || key.Type == KEY_TYPE_UK) {
-				keyValues := o.KeyValueString(key)
-				keysValues = append(keysValues, keyValues)
-			}
+		for _, key := range o.Entity.KeysUK() {
+			//if key != nil && (key.Type == KEY_TYPE_PK || key.Type == KEY_TYPE_UK) {
+			keyValues := o.KeyValueString(key)
+			keysValues = append(keysValues, keyValues)
+			//}
 		}
 
 		return strings.Join(keysValues, ",")

@@ -293,7 +293,7 @@ func (s *Service) PersistSingleUnsafe(ctx context.Context, requestID uint64, act
 
 			{ // Первый проход, проверяем ассоциации, выстраиваем ключи по иерархии
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-				if err, localErrors = s.processPostMarshal(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, &processOptions{validate: false, calculate: true, addCrossRef: addCrossRef, isComposition: true, persistUseUK: persistUseUK, persistUpdateAllFields: persistUpdateAllFields}); err != nil {
+				if err, localErrors = s.processPrePersist(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, &processOptions{validate: false, calculate: true, addCrossRef: addCrossRef, isComposition: true, persistUseUK: persistUseUK, persistUpdateAllFields: persistUpdateAllFields}); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)

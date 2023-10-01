@@ -12,7 +12,7 @@ import (
 	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
-// processPostMarshal - в ходе разбора сообщения marshaling
+// processPrePersist - в ходе разбора сообщения marshaling
 func (s *Service) processMarshal(ctx context.Context, requestID uint64, row *_meta.Object, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, opt *processOptions) (err error, errors _err.Errors) {
 	if s != nil && row != nil {
 
@@ -103,7 +103,7 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 			if r != nil {
 				associationRow = nil
 				keyArgs = nil
-				err = _recover.GetRecoverError(r, requestID, "postMarshalAssociation", rowOut.Entity.Name)
+				err = _recover.GetRecoverError(r, requestID, "prePersistAssociation", rowOut.Entity.Name)
 			}
 		}()
 
@@ -171,7 +171,7 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowI
 			if r != nil {
 				compositionRows = nil
 				keyArgs = nil
-				err = _recover.GetRecoverError(r, requestID, "postMarshalComposition", rowOut.Entity.Name)
+				err = _recover.GetRecoverError(r, requestID, "prePersistComposition", rowOut.Entity.Name)
 			}
 		}()
 

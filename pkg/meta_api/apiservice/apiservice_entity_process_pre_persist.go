@@ -3,6 +3,7 @@ package apiservice
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"time"
 
 	_err "github.com/romapres2010/meta_api/pkg/common/error"
@@ -11,7 +12,7 @@ import (
 	_recover "github.com/romapres2010/meta_api/pkg/common/recover"
 )
 
-// processPrePersist - перед
+// processPrePersist - в ходе разбора сообщения marshaling
 func (s *Service) processPrePersist(ctx context.Context, requestID uint64, row *_meta.Object, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, opt *processOptions) (err error, errors _err.Errors) {
 	if s != nil && row != nil {
 
@@ -37,21 +38,46 @@ func (s *Service) processPrePersist(ctx context.Context, requestID uint64, row *
 			return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if row.IsSlice {}", []interface{}{s, row}).PrintfError(), errors
 		} else {
 
-			//// Обработать FK M:1 - при отрицательном cascadeUp - обрабатываем все уровни без ограничений
-			//if row.Entity.HasAssociations() {
-			//	if cascadeUp != 0 {
-			//		//  уровень уменьшаем на 1, 0 - означает только себя
-			//		localErrors := _err.Errors{} // локальные ошибки вложенного метода
-			//		// У Association не должно быть своих Composition
-			//		if err, localErrors = s.processAssociations(ctx, requestID, nil, row, action, exprAction, cascadeUp-1, 0, opt, s.prePersistAssociation); err != nil {
-			//			errors.Append(requestID, err)
-			//		}
-			//		innerErrors.AppendErrors(localErrors)
-			//	}
-			//}
+			// Вычисляемые поля
+			if opt.calculate {
+				if !opt.isAssociation { // для association не выполняем операций create, update - вычисления не требуются
+					if !row.Options.Global.SkipCalculation {
+						if action == PERSIST_ACTION_CREATE {
+							err = s.processExprs(ctx, requestID, nil, row, _meta.EXPR_ACTION_PRE_CREATE)
+						} else if action == PERSIST_ACTION_UPDATE {
+							err = s.processExprs(ctx, requestID, nil, row, _meta.EXPR_ACTION_PRE_UPDATE)
+						}
+						if err != nil {
+							errors.Append(requestID, err)
+						}
+					}
+				}
+			}
+
+			// Обработать FK M:1 - при отрицательном cascadeUp - обрабатываем все уровни без ограничений
+			if row.Entity.HasAssociations() {
+				if cascadeUp != 0 {
+					//  уровень уменьшаем на 1, 0 - означает только себя
+					localErrors := _err.Errors{} // локальные ошибки вложенного метода
+					// У Association не должно быть своих Composition
+					if err, localErrors = s.processAssociations(ctx, requestID, nil, row, action, exprAction, cascadeUp-1, 0, opt, s.prePersistAssociation); err != nil {
+						errors.Append(requestID, err)
+					}
+					innerErrors.AppendErrors(localErrors)
+				}
+			}
+
+			// Вычисляемые поля, которые зависят от ранее вычисленных Association
+			if opt.calculate {
+				if !row.Options.Global.SkipCalculation {
+					if err = s.processExprs(ctx, requestID, nil, row, _meta.EXPR_ACTION_INSIDE_MARSHAL); err != nil {
+						errors.Append(requestID, err)
+					}
+				}
+			}
 
 			{ // В режиме UPDATE, если row существует по UK - взять его PK
-				if opt.persistUseUK {
+				if opt.persistUseUK || opt.persistUpdateAllFields {
 					if !opt.isAssociation { // для association не выполняем операций create, update
 						if !(errors.HasError() || innerErrors.HasError()) {
 							localErrors := _err.Errors{} // локальные ошибки вложенного метода
@@ -79,25 +105,25 @@ func (s *Service) processPrePersist(ctx context.Context, requestID uint64, row *
 			// Вычисляемые поля
 			if opt.calculate {
 				if !row.Options.Global.SkipCalculation {
-					if err = s.processExprs(ctx, requestID, nil, row, exprAction); err != nil {
+					if err = s.processExprs(ctx, requestID, nil, row, _meta.EXPR_ACTION_POST_MARSHAL); err != nil {
 						errors.Append(requestID, err)
 					}
 				}
 			}
 
-			//{ // В режиме UPDATE, если row существует по UK - взять его PK
-			//	if opt.persistUseUK {
-			//		if !opt.association { // для association не выполняем операций create, update
-			//			if !(errors.HasError() || innerErrors.HasError()) {
-			//				localErrors := _err.Errors{} // локальные ошибки вложенного метода
-			//				if err, localErrors = s.setFromKey(ctx, requestID, row, nil); err != nil {
-			//					errors.Append(requestID, err)
-			//				}
-			//				innerErrors.AppendErrors(localErrors)
-			//			}
-			//		}
-			//	}
-			//} // В режиме UPDATE, если row существует по UK - взять его PK
+			{ // В режиме UPDATE, если row существует по UK - взять его PK
+				if opt.persistUseUK || opt.persistUpdateAllFields {
+					if !opt.isAssociation { // для association не выполняем операций create, update
+						if !(errors.HasError() || innerErrors.HasError()) {
+							localErrors := _err.Errors{} // локальные ошибки вложенного метода
+							if err, localErrors = s.setFromKey(ctx, requestID, row, opt); err != nil {
+								errors.Append(requestID, err)
+							}
+							innerErrors.AppendErrors(localErrors)
+						}
+					}
+				}
+			} // В режиме UPDATE, если row существует по UK - взять его PK
 
 			// Валидация данных
 			if opt.validate {
@@ -109,7 +135,7 @@ func (s *Service) processPrePersist(ctx context.Context, requestID uint64, row *
 			}
 
 			_log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, row.Entity.Name, time.Now().Sub(tic), len(errors))
-			err = s.processErrors(requestID, row, errors, row.Options.Global.EmbedError, "Pre Persist")
+			err = s.processErrors(requestID, row, errors, row.Options.Global.EmbedError, "Post Marshal")
 			return err, errors
 		}
 	}
@@ -140,7 +166,7 @@ func (s *Service) prePersistAssociation(ctx context.Context, requestID uint64, r
 			if r != nil {
 				associationRow = nil
 				keyArgs = nil
-				err = _recover.GetRecoverError(r, requestID, "postMarshalAssociation", rowOut.Entity.Name)
+				err = _recover.GetRecoverError(r, requestID, "prePersistAssociation", rowOut.Entity.Name)
 			}
 		}()
 
@@ -155,6 +181,45 @@ func (s *Service) prePersistAssociation(ctx context.Context, requestID uint64, r
 				}
 				innerErrors.AppendErrors(localErrors)
 			} // Рекурсивная обработка каскадно
+
+			{ // Если association существует по PK UK - взять ее, иначе ошибка
+				existsOnAnyKey := false // Найдено хоть по одному ключу
+				allKeysEmpty := true    // Все ключи были пустыми
+
+				for _, key := range associationRow.Entity.KeysUK() {
+
+					localOptions := associationRow.Options.Clone()
+					localOptions.Fields = nil // Извлекать все поля - они нужны для формул
+					LocalOptionsGlobal := associationRow.Options.Global.Clone()
+					LocalOptionsGlobal.Validate = false // Валидацию данных не выполнять
+					localOptions.Global = LocalOptionsGlobal
+
+					exists, rowUK, ukKeyArgs, err, localErrors := s.GetSingleByKeyUnsafe(ctx, requestID, associationRow.Entity, localOptions, associationRow, key)
+					innerErrors.AppendErrors(localErrors)
+					if err != nil {
+						errors.Append(requestID, err)
+					} else {
+						if exists {
+							associationRow.Options = localOptions
+							associationRow.SetFromRV(rowUK.RV) // возьмем найденную строку
+							existsOnAnyKey = true              // Найдено хоть по одному ключу
+							break                              // Не проверяем, что по разным PK UK, получены разные строки
+						} else {
+							// Данных не найдено при заполненном ключе
+							if !_meta.ArgsAllEmpty(ukKeyArgs) {
+								allKeysEmpty = false
+								errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_NO_DATA_FOUND, requestID, associationRow.Entity.Name, key.Name, key.FieldsString(), _meta.ArgsToString("','", ukKeyArgs...)))
+							}
+						}
+					}
+				}
+
+				// Не найдено association и все ключи пустые - удаляем
+				if !existsOnAnyKey && allKeysEmpty {
+					return nil, nil, nil, errors
+				}
+
+			} // Если association существует по PK UK - взять ее, иначе ошибка
 
 			_log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), len(errors))
 			err = s.processErrors(requestID, associationRow, errors, rowOut.Options.Global.EmbedError, "Association Post Marshal")
@@ -191,7 +256,7 @@ func (s *Service) prePersistComposition(ctx context.Context, requestID uint64, r
 			if r != nil {
 				compositionRows = nil
 				keyArgs = nil
-				err = _recover.GetRecoverError(r, requestID, "postMarshalComposition", rowOut.Entity.Name)
+				err = _recover.GetRecoverError(r, requestID, "prePersistComposition", rowOut.Entity.Name)
 			}
 		}()
 
@@ -205,6 +270,34 @@ func (s *Service) prePersistComposition(ctx context.Context, requestID uint64, r
 				}
 
 				rowErrors := _err.Errors{}
+
+				// Вычисляемые поля перед рекурсивной обработкой, чтобы они попали в подчиненные объекты
+				if opt.calculate {
+					if !compositionRow.Options.Global.SkipCalculation {
+						if toReference := reference.ToReference(); toReference != nil {
+							// Реверсивная reference должна быть типа Association
+							if toReference.Type == _meta.REFERENCE_TYPE_ASSOCIATION {
+								// toReference.field - поле зеркального данному Composition-Association
+								if associationField := toReference.Field(); associationField != nil {
+									// найдем значение поля, в которое поместить структуру
+									associationFieldRV, err := compositionRow.FieldRV(associationField)
+									if err != nil {
+										// Целевого поля может не быть - это нормальная ситуация
+									} else {
+										// Поместим в себя реверсивную ссылку на родителя, для отработки всех вычислений, позже удалим ее
+										associationFieldRV.Set(rowOut.RV) // Встроим ссылку на родителя
+
+										if err = s.processExprs(ctx, requestID, nil, compositionRow, _meta.EXPR_ACTION_INSIDE_MARSHAL); err != nil {
+											rowErrors.Append(requestID, err)
+										}
+
+										associationFieldRV.Set(reflect.Zero(associationFieldRV.Type())) // Очищаем поле
+									}
+								}
+							}
+						}
+					}
+				} // Вычисляемые поля перед рекурсивной обработкой, чтобы они попали в подчиненные объекты
 
 				{ // Рекурсивная обработка каскадно
 					localErrors := _err.Errors{} // локальные ошибки вложенного метода
@@ -234,4 +327,105 @@ func (s *Service) prePersistComposition(ctx context.Context, requestID uint64, r
 		}
 	}
 	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowOut != nil && compositionField != nil {}", []interface{}{s, rowOut, compositionField}).PrintfError(), errors
+}
+
+// setFromKey - Если row существует то взять его поля для полного Update
+func (s *Service) setFromKey(ctx context.Context, requestID uint64, row *_meta.Object, opt *processOptions) (err error, errors _err.Errors) {
+	if s != nil && row != nil {
+
+		innerErrors := _err.Errors{} // Ошибки вложенных методов
+
+		// Консолидируем все ошибки
+		defer func() {
+			if innerErrors.HasError() {
+				errors.AppendErrors(innerErrors)
+			}
+		}()
+
+		var keyCnt int
+		var keys _meta.Keys
+
+		localOptions := row.Options.Clone()
+		LocalOptionsGlobal := row.Options.Global.Clone()
+		LocalOptionsGlobal.Validate = false // Валидацию данных не выполнять
+		localOptions.Global = LocalOptionsGlobal
+
+		if opt.persistUpdateAllFields {
+			localOptions.Fields = nil  // Нужны все поля
+			localOptions.CascadeUp = 1 // Запросить со всеми ассоциациями
+		}
+
+		if !opt.persistUseUK {
+			if pkKey := row.PKKey(); pkKey != nil {
+				// Работаем только по PK
+				keys = append(keys, pkKey)
+			} else {
+				errors.Append(requestID, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - has not have PK", row.Entity.Name)))
+			}
+		} else {
+			// Работаем по всем PK, UK ключам
+			keys = append(keys, row.Entity.KeysUK()...)
+		}
+
+		// Ищем по всем ключам PK - идет первым
+		for _, key1 := range keys {
+			keyCnt++
+			exists, rowUK, _, err, localErrors := s.GetSingleByKeyUnsafe(ctx, requestID, row.Entity, localOptions, row, key1)
+			innerErrors.AppendErrors(localErrors)
+			if err != nil {
+				errors.Append(requestID, err)
+			} else {
+				if exists {
+
+					// Из найденной строки возьмем только PK объекта и все остальные, незаполненные UK, кроме себя
+					for _, key2 := range row.Entity.KeysUK() {
+						if key2 != key1 {
+							// Проверим, что ключ не заполнен
+							if key2Val, err := row.KeyFieldsValue(key2); err != nil {
+								errors.Append(requestID, err)
+							} else {
+								if _meta.ArgsAllEmpty(key2Val) {
+									// Пустой ключ переписываем
+									if rowUKKeyRV, err := rowUK.KeyFieldsRV(key2); err != nil {
+										errors.Append(requestID, err)
+									} else {
+										// Скопируем к себе
+										if err = row.SetKeyFieldsRV(key2, rowUKKeyRV); err != nil {
+											errors.Append(requestID, err)
+										}
+									}
+								}
+							}
+						}
+					}
+
+					// TODO - в итоговый объект она не встроилась
+					if opt.persistUpdateAllFields {
+						// Из найденной строки возьмем все и поверх запишем свои данные - только те поля, что обновляем
+						err = row.Entity.CopyObjectStruct(row, rowUK, row.Fields)
+						if err != nil {
+							errors.Append(requestID, err)
+						}
+						// TODO - Копировать ли Association?
+						//row.SetFrom(rowUK, false, false) // возьмем найденную строку
+						row.SetFrom(rowUK, true, false) // возьмем найденную строку
+					}
+
+					break // достаточно, если нашли объект по одному ключу
+				}
+			}
+		}
+
+		// TODO - не нужно проверять, ошибки, так как UK может появиться позже
+		//if keyCnt > 0 && !exists {
+		//	//if err = row.ZeroFieldsRV(pkKey.Fields()); err != nil {
+		//	//	errors.Append(requestID, err)
+		//	//}
+		//	errors.Append(requestID, _err.NewTypedTraceEmpty(_err.ERR_API_NO_DATA_FOUND_ON_KEY, requestID, row.Entity.Name, row.KeysValueString()))
+		//}
+
+		err = s.processErrors(requestID, row, errors, row.Options.Global.EmbedError, "setFromKey")
+		return err, errors
+	}
+	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && row != nil {}", []interface{}{s, row}).PrintfError(), errors
 }
