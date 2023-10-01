@@ -261,13 +261,12 @@ func (s *Service) PersistSingleUnsafe(ctx context.Context, requestID uint64, act
 				return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to update", entity.Name)), errors
 			}
 			//persistRestrictFields = options.Global.PersistRestrictFields   // Для Update ограничивать список полей, тем, что пришло на вход
-			persistRestrictFields = true
-			// Для Update ограничивать список полей, тем, что пришло на вход
+			persistRestrictFields = true                                   // Для Update ограничивать список полей, тем, что пришло на вход
 			persistUpdateAllFields = options.Global.PersistUpdateAllFields // Для Update обновлять все поля объекта
 			persistUseUK = options.Global.PersistUseUK                     // Для Update нужно искать и подменять PK по UK
 			addCrossRef = false                                            // Для Update НЕ нужно включать кросс ссылки на родителя
 			addRefFields = true                                            // Для Update нужно добавлять ссылочные поля, чтобы разбирались Association
-			addUKFields = true                                             // Для Update нужно добавлять поля UK TODO - добавить входной параметр [persist_by_uk]
+			addUKFields = options.Global.PersistUseUK                      // Для Update нужно добавлять поля UK
 			checkExists = false
 			checkNotExists = true
 
@@ -275,8 +274,7 @@ func (s *Service) PersistSingleUnsafe(ctx context.Context, requestID uint64, act
 			return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - 'PersistSingleUnsafe' incorrect action '%s'", entity.Name, action)), errors
 		}
 
-		// Marshal - каскадная обработка, вычисления - валидацию не делать
-		if !errors.HasError() && !innerErrors.HasError() {
+		{ // Парсим сообщение и готовим к persist
 
 			// Сформировать struct из map[string]interface{} и скопировать только нужные поля
 			if rowIn, err = s.marshalMap(requestID, entity, options, rowInI, persistRestrictFields, addRefFields, addUKFields); err != nil {
@@ -291,23 +289,24 @@ func (s *Service) PersistSingleUnsafe(ctx context.Context, requestID uint64, act
 				innerErrors.AppendErrors(localErrors)
 			} // Разбираем сообщение
 
-			{ // Первый проход, проверяем ассоциации, выстраиваем ключи по иерархии
+			{ // Второй проход, проверяем ассоциации, выстраиваем ключи по иерархии
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
 				if err, localErrors = s.processPrePersist(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, cascadeUp, cascadeDown, &processOptions{validate: false, calculate: true, addCrossRef: addCrossRef, isComposition: true, persistUseUK: persistUseUK, persistUpdateAllFields: persistUpdateAllFields}); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
-			} // Первый проход, проверяем ассоциации, выстраиваем ключи по иерархии
+			} // Второй проход, проверяем ассоциации, выстраиваем ключи по иерархии
 
 			{ // Делаем, валидацию, проверяем наличие записей
 				localErrors := _err.Errors{} // локальные ошибки вложенного метода
 				// TODO - перейти на общие опции
-				if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, true, false, false, checkExists, checkNotExists, false); err != nil {
+				if err, localErrors = s.processPost(ctx, requestID, rowIn, action, _meta.EXPR_ACTION_NONE, true, false, false, checkExists, checkNotExists); err != nil {
 					errors.Append(requestID, err)
 				}
 				innerErrors.AppendErrors(localErrors)
 			} // Делаем, валидацию, проверяем наличие записей
-		}
+
+		} // Парсим сообщение и готовим к persist
 
 		// Если требуется сохранение
 		if options.Global.Persist {
