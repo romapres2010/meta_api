@@ -256,10 +256,10 @@ func floatToReflectValue(entityName string, fieldName string, floatValue float64
 			switch (value.Interface()).(type) {
 
 			case null.Int:
-				fromValueFloatround := math.Round(floatValue)
+				fromValueFloatRound := math.Round(floatValue)
 				// Если число целое, то можно преобразовать
-				if floatValue > 0 && floatValue == fromValueFloatround {
-					value.Set(reflect.ValueOf(null.IntFrom(int64(fromValueFloatround))))
+				if floatValue > 0 && floatValue == fromValueFloatRound {
+					value.Set(reflect.ValueOf(null.IntFrom(int64(fromValueFloatRound))))
 				} else {
 					// Дробное число
 					return _err.NewTypedTraceEmpty(_err.ERR_ERROR, _err.ERR_UNDEFINED_ID, fmt.Sprintf("Entity '%s', Field '%s' - unsupported type for deep struct copy fromFieldType='%s', toFieldType='%s', fromFieldValue='%v'", entityName, fieldName, reflect.TypeOf(floatValue).String(), reflect.TypeOf(value.Interface()).String(), floatValue)).PrintfError()
