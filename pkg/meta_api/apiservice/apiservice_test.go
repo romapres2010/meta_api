@@ -2,6 +2,7 @@ package apiservice
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"testing"
 	"time"
@@ -206,6 +207,7 @@ func BenchmarkCreateMarshal(b *testing.B) {
 	// Инициализируем БД для теста
 	if apiService == nil {
 		if err := initApiService(configFile); err != nil {
+			b.Errorf("\n CreateMarshalt() - error apiService.initApiService(), param: %v/n %v", CreateRowTestCase1, fmt.Sprintf("%+v", err))
 			return
 		}
 	}
