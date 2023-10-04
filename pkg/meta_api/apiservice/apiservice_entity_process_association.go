@@ -20,7 +20,7 @@ func (s *Service) processAssociations(ctx context.Context, requestID uint64, row
 		innerErrors := _err.Errors{} // Ошибки вложенных методов
 		entity := rowOut.Entity
 
-		_log.Debug("START: requestID, entityName", requestID, entity.Name)
+		//_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
 		// Консолидируем все ошибки
 		defer func() {
@@ -134,7 +134,7 @@ func (s *Service) processAssociations(ctx context.Context, requestID uint64, row
 			_log.Debug("ERROR - Reference Association: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
 			return errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Associations - error", entity.Name, rowOut.KeysValueString())), errors
 		} else {
-			_log.Debug("SUCCESS - Reference Association: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
+			//_log.Debug("SUCCESS - Reference Association: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
 			return nil, errors
 		}
 	}
@@ -154,7 +154,7 @@ func (s *Service) clearAssociations(ctx context.Context, requestID uint64, row *
 			}
 		}()
 
-		_log.Debug("START: requestID, entityName", requestID, entity.Name)
+		//_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
 		tic := time.Now()
 		errors := _err.Errors{}
@@ -197,7 +197,7 @@ func (s *Service) clearAssociations(ctx context.Context, requestID uint64, row *
 			_log.Debug("ERROR - Reference: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
 			return errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Associations clear - error", entity.Name, row.KeysValueString()))
 		} else {
-			_log.Debug("SUCCESS - Reference: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
+			//_log.Debug("SUCCESS - Reference: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
 			return nil
 		}
 	}

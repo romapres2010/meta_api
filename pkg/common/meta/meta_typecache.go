@@ -243,7 +243,7 @@ func (entity *Entity) NewStruct(fields FieldsMap, typeCacheKey string) (cacheHit
 			// Использовать те типы, которые вернулись из кэша, могла возникнуть коллизия две горутины одновременно запросили новый тип
 			typeCacheEntry = entity.SetTypeCache(typeCacheKey, newRowType)
 		} else {
-			_log.Debug("Found Entity Object Type in Cache: entityName, typeCacheKey", entity.Name, typeCacheKey)
+			//_log.Debug("Found Entity Object Type in Cache: entityName, typeCacheKey", entity.Name, typeCacheKey)
 		}
 
 		rowPtrRV := reflect.New(typeCacheEntry.structType)
@@ -275,7 +275,7 @@ func (entity *Entity) NewSliceAny(fields FieldsMap, typeCacheKey string, len, ca
 			// Использовать те типы, которые вернулись из кэша, могла возникнуть коллизия две горутины одновременно запросили новый тип
 			typeCacheEntry = entity.SetTypeCache(typeCacheKey, newRowType)
 		} else {
-			_log.Debug("Found Entity Object Type in Cache: entityName, typeCacheKey", entity.Name, typeCacheKey)
+			//_log.Debug("Found Entity Object Type in Cache: entityName, typeCacheKey", entity.Name, typeCacheKey)
 		}
 
 		sliceRV := reflect.MakeSlice(typeCacheEntry.sliceAnyType, len, cap)
@@ -310,7 +310,7 @@ func (entity *Entity) NewSlice(fields FieldsMap, typeCacheKey string, len, cap i
 			// Использовать те типы, которые вернулись из кэша, могла возникнуть коллизия две горутины одновременно запросили новый тип
 			typeCacheEntry = entity.SetTypeCache(typeCacheKey, newRowType)
 		} else {
-			_log.Debug("Found Entity Object Type in Cache: entityName, typeCacheKey", entity.Name, typeCacheKey)
+			//_log.Debug("Found Entity Object Type in Cache: entityName, typeCacheKey", entity.Name, typeCacheKey)
 		}
 
 		sliceRV := reflect.MakeSlice(typeCacheEntry.sliceType, len, cap)

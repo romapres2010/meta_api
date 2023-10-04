@@ -100,7 +100,7 @@ type RowTestCase struct {
 var CreateRowTestCase1 = RowTestCase{
 	EntityName: "Asset",
 	QueryOptions: _meta.QueryOptions{
-		"[fields]":             "ExternalId",
+		//"[fields]":             "ExternalId",
 		"[from_entity]":        "Asset",
 		"[skip_cache]":         "false",
 		"[use_cache]":          "true",
@@ -119,25 +119,40 @@ var CreateRowTestCase1 = RowTestCase{
 	},
 	RowData: `
 	{
-        "asset_class_id": "7f24a723-10d1-6412-ca41-e26801c9af53",
         "division_owner_id": null,
         "division_service_id": null,
         "asset_criticality_id": null,
-        "asset_type_id": "a9da86ad-1c92-a9bb-2a69-2da6d7a4b10b",
         "asset_status_id": null,
-        "parent_id": "6b1c4ac0-e489-54ee-e775-ad5e5ff1bc4e",
         "parent_full_code": null,
-        "full_code": "ЮДГ.ФП.ИТД.СГЭ",
-        "id": "cb1b859f-2e73-73ba-8753-016c723077cc",
+        "full_code": "ЮДГ.ФП.ИТД.СГЭ1",
         "code": "СГЭ",
         "name": "Служба главного энергетика",
         "description": null,
         "version": 9,
         "created_by": "admin",
-        "created_date": "2023-01-23T15:50:14.51Z",
-        "last_modified_by": "admin",
-        "last_modified_date": "2023-01-31T22:09:06.194Z"
+        "last_modified_by": "admin"
     }`,
+	//RowData: `
+	//{
+	//    "asset_class_id": "7f24a723-10d1-6412-ca41-e26801c9af53",
+	//    "division_owner_id": null,
+	//    "division_service_id": null,
+	//    "asset_criticality_id": null,
+	//    "asset_type_id": "a9da86ad-1c92-a9bb-2a69-2da6d7a4b10b",
+	//    "asset_status_id": null,
+	//    "parent_id": "6b1c4ac0-e489-54ee-e775-ad5e5ff1bc4e",
+	//    "parent_full_code": null,
+	//    "full_code": "ЮДГ.ФП.ИТД.СГЭ",
+	//    "id": "cb1b859f-2e73-73ba-8753-016c723077cc",
+	//    "code": "СГЭ",
+	//    "name": "Служба главного энергетика",
+	//    "description": null,
+	//    "version": 9,
+	//    "created_by": "admin",
+	//    "created_date": "2023-01-23T15:50:14.51Z",
+	//    "last_modified_by": "admin",
+	//    "last_modified_date": "2023-01-31T22:09:06.194Z"
+	//}`,
 }
 
 var configFile = "./../../../cmd/app/cfg/app.global.yaml"

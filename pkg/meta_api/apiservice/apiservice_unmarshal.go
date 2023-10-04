@@ -20,9 +20,8 @@ import (
 )
 
 // UnmarshalEntity разобрать произвольную структуру из 'json', 'yaml', 'xml'
-func (s *Service) UnmarshalEntity(requestID uint64, entity *_meta.Entity, buf []byte, val any, operation, name string, format string, multyRow bool) (err error) {
-	_log.Debug("START: requestID, operation, name", requestID, operation, name)
-
+func (s *Service) UnmarshalEntity(requestID uint64, entity *_meta.Entity, buf []byte, val any, operation, name string, format string, multiRow bool) (err error) {
+	//_log.Debug("START: requestID, operation, name", requestID, operation, name)
 	tic := time.Now()
 
 	switch format {
@@ -39,7 +38,7 @@ func (s *Service) UnmarshalEntity(requestID uint64, entity *_meta.Entity, buf []
 					rowExpected, errInner := s.NewRowAll(requestID, entity, nil)
 					if errInner == nil {
 						valJson, _ := json.MarshalIndent(rowExpected.Value, "", "    ")
-						if multyRow {
+						if multiRow {
 							outMes = fmt.Sprintf("{\"expected_json\": \n[\n" + string(valJson) + "\n]\n, \n\"received_json\":" + string(buf) + "}")
 						} else {
 							outMes = fmt.Sprintf("{\"expected_json\": " + string(valJson) + ", \n\"received_json\":" + string(buf) + "}")
@@ -59,7 +58,7 @@ func (s *Service) UnmarshalEntity(requestID uint64, entity *_meta.Entity, buf []
 					rowExpected, errInner := s.NewRowAll(requestID, entity, nil)
 					if errInner == nil {
 						valJson, _ := json.MarshalIndent(rowExpected.Value, "", "    ")
-						if multyRow {
+						if multiRow {
 							outMes = fmt.Sprintf("{\"expected_json\": \n[\n" + string(valJson) + "\n]\n}")
 						} else {
 							outMes = fmt.Sprintf("{\"expected_json\": " + string(valJson) + "}")
@@ -86,7 +85,7 @@ func (s *Service) UnmarshalEntity(requestID uint64, entity *_meta.Entity, buf []
 	}
 	_metrics.IncUnMarshalingDurationVec(format, operation, name, time.Now().Sub(tic))
 
-	_log.Debug("SUCCESS: requestID, operation, name, duration", requestID, operation, name, time.Now().Sub(tic))
+	//_log.Debug("SUCCESS: requestID, operation, name, duration", requestID, operation, name, time.Now().Sub(tic))
 	return nil
 }
 
@@ -220,16 +219,15 @@ func (s *Service) UnmarshalMultiObject(requestID uint64, entity *_meta.Entity, o
 func (s *Service) UnmarshalMultiInterface(requestID uint64, entity *_meta.Entity, inBuf []byte, inFormat string) (rowsI []interface{}, err error) {
 	if s != nil && entity != nil && inBuf != nil {
 
-		tic := time.Now()
-
-		_log.Debug("START: requestID, entity.Name", requestID, entity.Name)
+		//tic := time.Now()
+		//_log.Debug("START: requestID, entity.Name", requestID, entity.Name)
 
 		err = s.UnmarshalEntity(requestID, entity, inBuf, &rowsI, "UnmarshalMultiInterface", entity.Name, inFormat, true)
 		if err != nil {
 			return nil, err
 		}
 
-		_log.Debug("SUCCESS: requestID, entity.Name, duration", requestID, entity.Name, time.Now().Sub(tic))
+		//_log.Debug("SUCCESS: requestID, entity.Name, duration", requestID, entity.Name, time.Now().Sub(tic))
 		return rowsI, nil
 	}
 
@@ -240,16 +238,15 @@ func (s *Service) UnmarshalMultiInterface(requestID uint64, entity *_meta.Entity
 func (s *Service) UnmarshalSingleInterface(requestID uint64, entity *_meta.Entity, inBuf []byte, inFormat string) (rowI interface{}, err error) {
 	if s != nil && entity != nil && inBuf != nil {
 
-		tic := time.Now()
-
-		_log.Debug("START: requestID, entity.Name", requestID, entity.Name)
+		//tic := time.Now()
+		//_log.Debug("START: requestID, entity.Name", requestID, entity.Name)
 
 		err = s.UnmarshalEntity(requestID, entity, inBuf, &rowI, "UnmarshalSingleInterface", entity.Name, inFormat, false)
 		if err != nil {
 			return nil, err
 		}
 
-		_log.Debug("SUCCESS: requestID, entity.Name, duration", requestID, entity.Name, time.Now().Sub(tic))
+		//_log.Debug("SUCCESS: requestID, entity.Name, duration", requestID, entity.Name, time.Now().Sub(tic))
 		return rowI, nil
 	}
 

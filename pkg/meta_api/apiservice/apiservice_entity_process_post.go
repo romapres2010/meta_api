@@ -26,7 +26,7 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, object *_me
 			}
 		}()
 
-		_log.Debug("START: requestID, entityName, object.IsSlice", requestID, entity.Name, object.IsSlice)
+		//_log.Debug("START: requestID, entityName, object.IsSlice", requestID, entity.Name, object.IsSlice)
 
 		if object.IsSlice {
 
@@ -49,7 +49,7 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, object *_me
 					return errors.Error(requestID, fmt.Sprintf("Entity '%s', Referense '%s', Referense Entity '%s' - error 'Post process'", entity.Name, rows.Reference.Name, rows.Reference.ToEntity().Name)), errors
 				}
 			} else {
-				_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
+				//_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
 				return nil, errors
 			}
 
@@ -152,6 +152,7 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, object *_me
 			}
 
 			{ // Проверка ключей PK, UK - дубль по ключу
+				//if false {
 				if checkExists || checkNotExists {
 					for _, key := range row.Entity.KeysUK() {
 						exists, _, _, err, localErrors := s.GetSingleByKeyUnsafe(ctx, requestID, row.Entity, row.Options, row, key)
@@ -189,7 +190,7 @@ func (s *Service) processPost(ctx context.Context, requestID uint64, object *_me
 				}
 			}
 
-			_log.Debug("END: requestID, row.EntityName, duration, errors", requestID, row.Entity.Name, time.Now().Sub(tic), len(errors))
+			//_log.Debug("END: requestID, row.EntityName, duration, errors", requestID, row.Entity.Name, time.Now().Sub(tic), len(errors))
 			err = s.processErrors(requestID, row, errors, row.Options.Global.EmbedError, "Post process")
 			return err, errors
 		}

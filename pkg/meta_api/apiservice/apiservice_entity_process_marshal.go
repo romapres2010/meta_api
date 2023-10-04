@@ -122,7 +122,7 @@ func (s *Service) marshalAssociation(ctx context.Context, requestID uint64, rowI
 			}
 
 			// Сформировать struct из map[string]interface{} и скопировать только нужные поля
-			if associationRow, err = s.marshalMap(requestID, toEntity, optionsRef, associationFieldRV.Interface(), opt.persistRestrictFields, opt.addRefFields, opt.addUKFields); err != nil {
+			if associationRow, err = s.MarshalMap(requestID, toEntity, optionsRef, associationFieldRV.Interface(), opt.persistRestrictFields, opt.addRefFields, opt.addUKFields); err != nil {
 				errors.Append(requestID, err) // накапливаем ошибки
 			}
 
@@ -228,7 +228,7 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowI
 				}
 
 				// Сформировать struct из map[string]interface{} и скопировать только нужные поля
-				compositionDestRow, err := s.marshalMap(requestID, toEntity, optionsRef, compositionSourceRowRV.Interface(), opt.persistRestrictFields, opt.addRefFields, opt.addUKFields)
+				compositionDestRow, err := s.MarshalMap(requestID, toEntity, optionsRef, compositionSourceRowRV.Interface(), opt.persistRestrictFields, opt.addRefFields, opt.addUKFields)
 				if err != nil {
 					errors.Append(requestID, err) // накапливаем ошибки
 				}
@@ -278,14 +278,14 @@ func (s *Service) marshalComposition(ctx context.Context, requestID uint64, rowI
 	return nil, nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if s != nil && rowOut != nil && compositionField != nil {}", []interface{}{s, rowOut, compositionField}).PrintfError(), errors
 }
 
-// marshalMap - сформировать Object из map[string]interface{}
-func (s *Service) marshalMap(requestID uint64, entity *_meta.Entity, options *_meta.Options, rowInI interface{}, restrictOutFields bool, addRefFields bool, addUKFields bool) (rowOut *_meta.Object, err error) {
+// MarshalMap - сформировать Object из map[string]interface{}
+func (s *Service) MarshalMap(requestID uint64, entity *_meta.Entity, options *_meta.Options, rowInI interface{}, restrictOutFields bool, addRefFields bool, addUKFields bool) (rowOut *_meta.Object, err error) {
 	if s != nil && entity != nil && options != nil && rowInI != nil {
 
 		var mapIn map[string]interface{}
 		var ok bool
 		var inFieldsName []string
-		var inFields _meta.FieldsMap
+		var outFields _meta.FieldsMap
 
 		// На вход получаем map[string]interface{} или *map[string]interface{}
 		if reflect.TypeOf(rowInI).Kind() != reflect.Ptr {
@@ -309,7 +309,7 @@ func (s *Service) marshalMap(requestID uint64, entity *_meta.Entity, options *_m
 
 			if len(inFieldsName) > 0 {
 				// Подготовим map с полями, которые нужны
-				inFields, err = s.constructFieldsMap(requestID, entity, inFieldsName, options.Global.InFormat, options.Global.IgnoreExtraField, addRefFields, addUKFields)
+				outFields, err = s.constructFieldsMap(requestID, entity, inFieldsName, options.Global.InFormat, options.Global.IgnoreExtraField, addRefFields, addUKFields)
 				if err != nil {
 					return nil, err
 				}
@@ -320,7 +320,7 @@ func (s *Service) marshalMap(requestID uint64, entity *_meta.Entity, options *_m
 
 			// Ограничить поля выходной структуры, тем, что в map - используется для update
 			localOptions := options.Clone()
-			localOptions.Fields = inFields
+			localOptions.Fields = outFields
 
 			// Создадим структуру под пришедший на вход список полей
 			rowOut, err = s.newRowRestrict(requestID, entity, localOptions)
@@ -336,8 +336,11 @@ func (s *Service) marshalMap(requestID uint64, entity *_meta.Entity, options *_m
 		}
 
 		// Скопировать только нужные поля
-		if _, err = entity.CopyMapToStruct(mapIn, rowOut, inFields); err != nil {
+		if _, err = entity.CopyMapToStruct(mapIn, rowOut, outFields); err != nil {
 			return nil, err
+		} else {
+			// Очистим map - больше она не нужна
+			clear(mapIn)
 		}
 
 		return rowOut, nil

@@ -16,10 +16,10 @@ import (
 func (s *Service) processPrePersist(ctx context.Context, requestID uint64, row *_meta.Object, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, opt *processOptions) (err error, errors _err.Errors) {
 	if s != nil && row != nil {
 
-		tic := time.Now()
+		//tic := time.Now()
 		innerErrors := _err.Errors{} // Ошибки вложенных методов
 
-		_log.Debug("START: requestID, row.EntityName", requestID, row.Entity.Name)
+		//_log.Debug("START: requestID, row.EntityName", requestID, row.Entity.Name)
 
 		defer func() {
 			if innerErrors.HasError() {
@@ -134,7 +134,7 @@ func (s *Service) processPrePersist(ctx context.Context, requestID uint64, row *
 				}
 			}
 
-			_log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, row.Entity.Name, time.Now().Sub(tic), len(errors))
+			//_log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, row.Entity.Name, time.Now().Sub(tic), len(errors))
 			err = s.processErrors(requestID, row, errors, row.Options.Global.EmbedError, "Post Marshal")
 			return err, errors
 		}
@@ -146,13 +146,13 @@ func (s *Service) processPrePersist(ctx context.Context, requestID uint64, row *
 func (s *Service) prePersistAssociation(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, associationField *_meta.Field, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, opt *processOptions) (associationRow *_meta.Object, keyArgs []interface{}, err error, errors _err.Errors) {
 	if s != nil && rowOut != nil && associationField != nil {
 
-		tic := time.Now()
+		//tic := time.Now()
 		innerErrors := _err.Errors{} // Ошибки вложенных методов
-		reference := associationField.Reference()
-		toEntity := reference.ToEntity()
-		toKey := reference.ToKey()
+		//reference := associationField.Reference()
+		//toEntity := reference.ToEntity()
+		//toKey := reference.ToKey()
 
-		_log.Debug("START: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, rowOut.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
+		//_log.Debug("START: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, rowOut.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
 		defer func() {
 			if innerErrors.HasError() {
@@ -221,7 +221,7 @@ func (s *Service) prePersistAssociation(ctx context.Context, requestID uint64, r
 
 			} // Если association существует по PK UK - взять ее, иначе ошибка
 
-			_log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), len(errors))
+			//_log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), len(errors))
 			err = s.processErrors(requestID, associationRow, errors, rowOut.Options.Global.EmbedError, "Association Post Marshal")
 			return associationRow, keyArgs, err, errors
 
@@ -239,10 +239,10 @@ func (s *Service) prePersistComposition(ctx context.Context, requestID uint64, r
 		tic := time.Now()
 		innerErrors := _err.Errors{} // Ошибки вложенных методов
 		reference := compositionField.Reference()
-		toEntity := reference.ToEntity()
-		toKey := reference.ToKey()
+		//toEntity := reference.ToEntity()
+		//toKey := reference.ToKey()
 
-		_log.Debug("START: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, rowOut.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
+		//_log.Debug("START: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, rowOut.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
 		defer func() {
 			if innerErrors.HasError() {
@@ -307,7 +307,7 @@ func (s *Service) prePersistComposition(ctx context.Context, requestID uint64, r
 					rowErrors.AppendErrors(localErrors)
 				} // Рекурсивная обработка каскадно
 
-				_log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), len(errors))
+				//_log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), len(errors))
 				err = s.processErrors(requestID, compositionRow, rowErrors, rowOut.Options.Global.EmbedError, "Composition Post Marshal")
 				errors.Append(requestID, err)
 				innerErrors.AppendErrors(rowErrors)
@@ -317,7 +317,7 @@ func (s *Service) prePersistComposition(ctx context.Context, requestID uint64, r
 				_log.Debug("ERROR: requestID, entityName, duration", requestID, rowOut.Entity.Name, time.Now().Sub(tic))
 				return nil, nil, errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Composition '%s' - MarshalEntity error", rowOut.Entity.Name, rowOut.KeysValueString(), compositionField.Name)), errors
 			} else {
-				_log.Debug("SUCCESS: requestID, entityName, duration", requestID, rowOut.Entity.Name, time.Now().Sub(tic))
+				//_log.Debug("SUCCESS: requestID, entityName, duration", requestID, rowOut.Entity.Name, time.Now().Sub(tic))
 				return compositionRows, keyArgs, nil, errors
 			}
 

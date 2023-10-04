@@ -68,7 +68,7 @@ func (s *Service) SetOptionToCache(ctx context.Context, key string, options *_me
 func (s *Service) ParseQueryOptions(ctx context.Context, requestID uint64, key string, entity *_meta.Entity, referenceField *_meta.Field, queryOptions _meta.QueryOptions, gopt *_meta.GlobalOptions) (opt *_meta.Options, err error) {
 	if s != nil && entity != nil {
 
-		_log.Debug("START: requestID, key, entityName", requestID, key, entity.Name)
+		//_log.Debug("START: requestID, key, entityName", requestID, key, entity.Name)
 
 		// Ищем в globalCache, переданном через context
 		if opt = s.GetOptionFromCache(ctx, key); opt == nil {

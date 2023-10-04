@@ -224,7 +224,7 @@ func (s *Service) PersistSingleUnsafe(ctx context.Context, requestID uint64, act
 		tic := time.Now()
 		innerErrors := _err.Errors{} // Ошибки вложенных методов
 
-		_log.Debug("START: requestID, entityName", requestID, entity.Name)
+		//_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
 		// Консолидируем все ошибки
 		defer func() {
@@ -277,7 +277,7 @@ func (s *Service) PersistSingleUnsafe(ctx context.Context, requestID uint64, act
 		{ // Парсим сообщение и готовим к persist
 
 			// Сформировать struct из map[string]interface{} и скопировать только нужные поля
-			if rowIn, err = s.marshalMap(requestID, entity, options, rowInI, persistRestrictFields, addRefFields, addUKFields); err != nil {
+			if rowIn, err = s.MarshalMap(requestID, entity, options, rowInI, persistRestrictFields, addRefFields, addUKFields); err != nil {
 				return nil, err, errors
 			}
 
@@ -391,7 +391,7 @@ func (s *Service) persistSingleUnsafe(ctx context.Context, requestID uint64, act
 		entity := rowIn.Entity
 		innerErrors := _err.Errors{} // Ошибки вложенных методов
 
-		_log.Debug("START: requestID, entityName", requestID, entity.Name)
+		//_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
 		// Консолидируем все ошибки
 		defer func() {
@@ -485,10 +485,9 @@ func (s *Service) persistSingleUnsafe(ctx context.Context, requestID uint64, act
 func (s *Service) persistCacheSingle(ctx context.Context, requestID uint64, action Action, rowIn *_meta.Object, optionsOut *_meta.Options) (rowOut *_meta.Object, err error) {
 	if s != nil && rowIn != nil {
 
-		tic := time.Now()
-		entity := rowIn.Entity
-
-		_log.Debug("START: requestID, entityName", requestID, entity.Name)
+		//tic := time.Now()
+		//entity := rowIn.Entity
+		//_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
 		// Создадим во внешнем сервисе и вернем ВСЕ поля
 		if rowOut, err = s.persistExternalSingle(ctx, requestID, action, rowIn, optionsOut); err != nil {
@@ -503,7 +502,7 @@ func (s *Service) persistCacheSingle(ctx context.Context, requestID uint64, acti
 			}
 		}
 
-		_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
+		//_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
 
 		return rowOut, nil
 	}
@@ -514,11 +513,11 @@ func (s *Service) persistCacheSingle(ctx context.Context, requestID uint64, acti
 func (s *Service) persistExternalSingle(ctx context.Context, requestID uint64, action Action, rowIn *_meta.Object, optionsOut *_meta.Options) (rowOut *_meta.Object, err error) {
 	if s != nil && rowIn != nil {
 
-		tic := time.Now()
+		//tic := time.Now()
 		entity := rowIn.Entity
 		txId := rowIn.Options.Global.TxExternal // по умолчанию работаем в глобальной транзакции
 
-		_log.Debug("START: requestID, entityName", requestID, entity.Name)
+		//_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
 		storage, err := s.getStorageByEntity(entity)
 		if err != nil {
@@ -566,7 +565,7 @@ func (s *Service) persistExternalSingle(ctx context.Context, requestID uint64, a
 			return nil, err
 		}
 
-		_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
+		//_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entity.Name, time.Now().Sub(tic))
 
 		return rowOut, nil
 	}
