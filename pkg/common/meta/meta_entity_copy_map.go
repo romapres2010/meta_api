@@ -3,6 +3,7 @@ package meta
 import (
 	"encoding"
 	"fmt"
+	_log "github.com/romapres2010/meta_api/pkg/common/logger"
 	"math"
 	"reflect"
 
@@ -165,7 +166,7 @@ func (entity *Entity) CopyMapToStruct(fromMap map[string]interface{}, toRow *Obj
 				}
 			} else {
 				// TODO - Если поле обязательно - давать ошибку?
-				//_log.Debug("Entity field have not value in map: entityName, fieldName", entity.Name, field.Name)
+				_log.Debug("Entity field have not value in map: entityName, fieldName", entity.Name, field.Name)
 			}
 		}
 

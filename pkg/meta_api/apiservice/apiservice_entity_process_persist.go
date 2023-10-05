@@ -16,10 +16,10 @@ import (
 func (s *Service) processPersist(ctx context.Context, requestID uint64, action Action, exprAction _meta.ExprAction, rowIn *_meta.Object, rowOut *_meta.Object, cascadeUp int, cascadeDown int, opt *processOptions) (err error, errors _err.Errors) {
 	if s != nil && rowIn != nil && rowOut != nil && rowIn.Options != nil {
 
-		tic := time.Now()
+		//tic := time.Now()
 		innerErrors := _err.Errors{} // Ошибки вложенных методов
 
-		_log.Debug("START: requestID, EntityName", requestID, rowOut.Entity.Name)
+		//_log.Debug("START: requestID, EntityName", requestID, rowOut.Entity.Name)
 
 		// Консолидируем все ошибки
 		defer func() {
@@ -53,7 +53,7 @@ func (s *Service) processPersist(ctx context.Context, requestID uint64, action A
 			innerErrors.AppendErrors(localErrors)
 		}
 
-		_log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), len(errors))
+		//_log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), len(errors))
 		err = s.processErrors(requestID, rowOut, errors, rowOut.Options.Global.EmbedError, "Create - process Composition")
 		return err, errors
 	}
@@ -67,9 +67,9 @@ func (s *Service) persistComposition(ctx context.Context, requestID uint64, rowI
 		innerErrors := _err.Errors{} // Ошибки вложенных методов
 		reference := compositionField.Reference()
 		toEntity := reference.ToEntity()
-		toKey := reference.ToKey()
+		//toKey := reference.ToKey()
 
-		_log.Debug("START: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, rowIn.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString()) // Консолидируем все ошибки
+		//_log.Debug("START: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, rowIn.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString()) // Консолидируем все ошибки
 
 		defer func() {
 			if innerErrors.HasError() {
@@ -157,7 +157,7 @@ func (s *Service) persistComposition(ctx context.Context, requestID uint64, rowI
 					_log.Debug("ERROR: requestID, entityName, duration", requestID, rowIn.Entity.Name, time.Now().Sub(tic))
 					return nil, nil, errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Composition '%s' - error 'Create'", rowIn.Entity.Name, rowIn.KeysValueString(), compositionField.Name)), errors
 				} else {
-					_log.Debug("SUCCESS: requestID, entityName, duration", requestID, rowIn.Entity.Name, time.Now().Sub(tic))
+					//_log.Debug("SUCCESS: requestID, entityName, duration", requestID, rowIn.Entity.Name, time.Now().Sub(tic))
 					return compositionOutRows, keyArgs, nil, errors
 				}
 			}

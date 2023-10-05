@@ -15,10 +15,10 @@ import (
 func (s *Service) processGet(ctx context.Context, requestID uint64, rowIn *_meta.Object, rowOut *_meta.Object, action Action, exprAction _meta.ExprAction, cascadeUp int, cascadeDown int, opt *processOptions) (err error, errors _err.Errors) {
 	if s != nil && rowOut != nil && rowOut.Entity != nil {
 
-		tic := time.Now()
+		//tic := time.Now()
 		innerErrors := _err.Errors{} // Ошибки вложенных методов
 
-		_log.Debug("START: requestID, EntityName", requestID, rowOut.Entity.Name)
+		//_log.Debug("START: requestID, EntityName", requestID, rowOut.Entity.Name)
 
 		// Консолидируем все ошибки
 		defer func() {
@@ -72,7 +72,7 @@ func (s *Service) processGet(ctx context.Context, requestID uint64, rowIn *_meta
 			}
 		}
 
-		_log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), len(errors))
+		//_log.Debug("END: requestID, rowOut.EntityName, duration, errors", requestID, rowOut.Entity.Name, time.Now().Sub(tic), len(errors))
 		err = s.processErrors(requestID, rowOut, errors, rowOut.Options.Global.EmbedError, "Get")
 		return err, errors
 	}
@@ -89,7 +89,7 @@ func (s *Service) getAssociation(ctx context.Context, requestID uint64, rowIn *_
 		toEntity := reference.ToEntity()
 		toKey := reference.ToKey()
 
-		_log.Debug("START: requestID, rowOut.EntityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, rowOut.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
+		//_log.Debug("START: requestID, rowOut.EntityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, rowOut.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
 		defer func() {
 			if innerErrors.HasError() {
@@ -136,7 +136,7 @@ func (s *Service) getAssociation(ctx context.Context, requestID uint64, rowIn *_
 			_log.Debug("ERROR: requestID, entityName, duration", requestID, rowOut.Entity.Name, time.Now().Sub(tic))
 			return nil, nil, errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Association '%s' - error 'Get'", rowOut.Entity.Name, rowOut.KeysValueString(), associationField.Name)), errors
 		} else {
-			_log.Debug("SUCCESS: requestID, entityName, duration", requestID, rowOut.Entity.Name, time.Now().Sub(tic))
+			//_log.Debug("SUCCESS: requestID, entityName, duration", requestID, rowOut.Entity.Name, time.Now().Sub(tic))
 			return associationRow, keyArgs, nil, errors
 		}
 	}
@@ -153,7 +153,7 @@ func (s *Service) getComposition(ctx context.Context, requestID uint64, rowIn *_
 		toEntity := reference.ToEntity()
 		toKey := reference.ToKey()
 
-		_log.Debug("START: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, rowOut.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
+		//_log.Debug("START: requestID, entityName, reference.Name, toEntity.Name, toEntity.Name, toKey.Name, toKey.fields", requestID, rowOut.Entity.Name, reference.Name, toEntity.Name, toKey.Name, toKey.FieldsString())
 
 		defer func() {
 			if innerErrors.HasError() {
@@ -204,7 +204,7 @@ func (s *Service) getComposition(ctx context.Context, requestID uint64, rowIn *_
 			_log.Debug("ERROR: requestID, entityName, duration", requestID, rowOut.Entity.Name, time.Now().Sub(tic))
 			return nil, nil, errors.Error(requestID, fmt.Sprintf("Entity '%s', Keys [%s], Composition '%s' - error 'Select'", rowOut.Entity.Name, rowOut.KeysValueString(), compositionField.Name)), errors
 		} else {
-			_log.Debug("SUCCESS: requestID, entityName, duration", requestID, rowOut.Entity.Name, time.Now().Sub(tic))
+			//_log.Debug("SUCCESS: requestID, entityName, duration", requestID, rowOut.Entity.Name, time.Now().Sub(tic))
 			return compositionRows, keyArgs, nil, errors
 		}
 	}
