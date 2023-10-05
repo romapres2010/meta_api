@@ -32,7 +32,7 @@ func (s *Service) PersistMarshal(ctx context.Context, action Action, entityName 
 		tic := time.Now()
 		innerErrors := _err.Errors{} // Ошибки вложенных методов
 
-		_log.Debug("START: requestID, entityName", requestID, entityName)
+		//_log.Debug("START: requestID, entityName", requestID, entityName)
 
 		// Консолидируем все ошибки
 		defer func() {
@@ -130,7 +130,7 @@ func (s *Service) PersistMarshal(ctx context.Context, action Action, entityName 
 				errors.Append(requestID, errInner)
 				return nil, inFormat, errInner, errors
 			} else {
-				_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
+				//_log.Debug("SUCCESS: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
 				return outBuf, options.Global.OutFormat, err, errors
 			}
 		} else {
@@ -148,7 +148,7 @@ func (s *Service) PersistMultiUnsafe(ctx context.Context, requestID uint64, acti
 		tic := time.Now()
 		innerErrors := _err.Errors{} // Ошибки вложенных методов
 
-		_log.Debug("START: requestID, entityName", requestID, entity.Name)
+		//_log.Debug("START: requestID, entityName", requestID, entity.Name)
 
 		// Консолидируем все ошибки
 		defer func() {

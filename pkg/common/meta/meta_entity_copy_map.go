@@ -3,7 +3,6 @@ package meta
 import (
 	"encoding"
 	"fmt"
-	_log "github.com/romapres2010/meta_api/pkg/common/logger"
 	"math"
 	"reflect"
 
@@ -161,12 +160,10 @@ func (entity *Entity) CopyMapToStruct(fromMap map[string]interface{}, toRow *Obj
 						}
 					}
 				} else {
-					// TODO - Если поле обязательно - давать ошибку?
 					//_log.Debug("Entity field empty value in map: entityName, fieldName", entity.Name, field.Name)
 				}
 			} else {
-				// TODO - Если поле обязательно - давать ошибку?
-				_log.Debug("Entity field have not value in map: entityName, fieldName", entity.Name, field.Name)
+				//_log.Debug("Entity field have not value in map: entityName, fieldName", entity.Name, field.Name)
 			}
 		}
 
@@ -209,21 +206,21 @@ func floatToRV(entityName string, fieldName string, floatValue float64, rv refle
 			break
 
 		case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
-			fromValueFloatround := math.Round(floatValue)
+			fromValueFloatRound := math.Round(floatValue)
 
 			// Если число целое, то можно преобразовать
-			if floatValue > 0 && floatValue == fromValueFloatround {
+			if floatValue > 0 && floatValue == fromValueFloatRound {
 				switch rv.Kind() {
 				case reflect.Uint:
-					rv.Set(reflect.ValueOf(uint(fromValueFloatround)))
+					rv.Set(reflect.ValueOf(uint(fromValueFloatRound)))
 				case reflect.Uint8:
-					rv.Set(reflect.ValueOf(uint8(fromValueFloatround)))
+					rv.Set(reflect.ValueOf(uint8(fromValueFloatRound)))
 				case reflect.Uint16:
-					rv.Set(reflect.ValueOf(uint16(fromValueFloatround)))
+					rv.Set(reflect.ValueOf(uint16(fromValueFloatRound)))
 				case reflect.Uint32:
-					rv.Set(reflect.ValueOf(uint32(fromValueFloatround)))
+					rv.Set(reflect.ValueOf(uint32(fromValueFloatRound)))
 				case reflect.Uint64:
-					rv.Set(reflect.ValueOf(uint64(fromValueFloatround)))
+					rv.Set(reflect.ValueOf(uint64(fromValueFloatRound)))
 				}
 			} else {
 				// Дробное число
