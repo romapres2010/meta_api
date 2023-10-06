@@ -63,9 +63,17 @@ func (s *Service) PersistMarshal(ctx context.Context, action Action, entityName 
 		}
 		options.Global.InFormat = inFormat
 
-		// Разрешено ли вставлять
-		if entity.Modify.CreateRestrict {
-			return nil, inFormat, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name)), errors
+		switch action {
+		case PERSIST_ACTION_CREATE:
+			if entity.Modify.CreateRestrict {
+				return nil, inFormat, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name)), errors
+			}
+		case PERSIST_ACTION_UPDATE:
+			if entity.Modify.UpdateRestrict {
+				return nil, inFormat, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to update", entity.Name)), errors
+			}
+		default:
+			return nil, inFormat, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - 'PersistMarshal' incorrect action '%s'", entity.Name, action)), errors
 		}
 
 		{ // TODO - переделать - для ссылочных полей добавим ограничение - считывать только ключи
@@ -124,7 +132,7 @@ func (s *Service) PersistMarshal(ctx context.Context, action Action, entityName 
 		// сформируем ответ, возможно с уже встроенной ошибкой
 		if outObject != nil {
 			var errInner error
-			outBuf, errInner = s.MarshalEntity(requestID, outObject.Value, "Create", entityName, options.Global.OutFormat)
+			outBuf, errInner = s.MarshalEntity(requestID, outObject.Value, "Persist", entityName, options.Global.OutFormat)
 			if errInner != nil {
 				_log.Debug("ERROR - MarshalEntity: requestID, entityName, duration", requestID, entityName, time.Now().Sub(tic))
 				errors.Append(requestID, errInner)
@@ -161,13 +169,21 @@ func (s *Service) PersistMultiUnsafe(ctx context.Context, requestID uint64, acti
 		defer func() {
 			if r := recover(); r != nil {
 				rowsOut = nil
-				err = _recover.GetRecoverError(r, requestID, "createMultiUnsafeOld", entity.Name)
+				err = _recover.GetRecoverError(r, requestID, "PersistMultiUnsafe", entity.Name)
 			}
 		}()
 
-		// Разрешено ли запрашивать
-		if entity.Modify.CreateRestrict {
-			return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name)), errors
+		switch action {
+		case PERSIST_ACTION_CREATE:
+			if entity.Modify.CreateRestrict {
+				return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name)), errors
+			}
+		case PERSIST_ACTION_UPDATE:
+			if entity.Modify.UpdateRestrict {
+				return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to update", entity.Name)), errors
+			}
+		default:
+			return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - 'PersistMultiUnsafe' incorrect action '%s'", entity.Name, action)), errors
 		}
 
 		// Собственно slice, из которого будем считывать данные
@@ -203,8 +219,8 @@ func (s *Service) PersistMultiUnsafe(ctx context.Context, requestID uint64, acti
 			}
 		} // Обработаем все строки во входной структуре
 
-		_metrics.IncMetaCountVec("CreateMulti", entity.Name)
-		_metrics.AddMetaDurationVec("CreateMulti", entity.Name, time.Now().Sub(tic))
+		_metrics.IncMetaCountVec("PersistMultiUnsafe", entity.Name)
+		_metrics.AddMetaDurationVec("PersistMultiUnsafe", entity.Name, time.Now().Sub(tic))
 		_metrics.AddMetaDuration(time.Now().Sub(tic))
 
 		if errors.HasError() {
@@ -370,12 +386,12 @@ func (s *Service) PersistSingleUnsafe(ctx context.Context, requestID uint64, act
 			rowOut = rowIn // Сохранение не требуется - транслируем назад подготовленные и валидированные данные
 		}
 
-		_metrics.IncMetaCountVec("CreateSingle", entity.Name)
-		_metrics.AddMetaDurationVec("CreateSingle", entity.Name, time.Now().Sub(tic))
+		_metrics.IncMetaCountVec("PersistSingleUnsafe", entity.Name)
+		_metrics.AddMetaDurationVec("PersistSingleUnsafe", entity.Name, time.Now().Sub(tic))
 		_metrics.AddMetaDuration(time.Now().Sub(tic))
 
 		if errors.HasError() {
-			err = s.processErrors(requestID, rowIn, errors, rowIn.Options.Global.EmbedError, "Create Single")
+			err = s.processErrors(requestID, rowIn, errors, rowIn.Options.Global.EmbedError, "Persist Single")
 			return rowIn, err, errors
 		} else {
 			return rowOut, nil, errors
@@ -405,9 +421,17 @@ func (s *Service) persistSingleUnsafe(ctx context.Context, requestID uint64, act
 			return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, requestID, "if rowIn.IsSlice {}", []interface{}{s, rowIn}).PrintfError(), errors
 		}
 
-		// Разрешено ли создавать
-		if entity.Modify.CreateRestrict {
-			return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name)), errors
+		switch action {
+		case PERSIST_ACTION_CREATE:
+			if entity.Modify.CreateRestrict {
+				return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to create", entity.Name)), errors
+			}
+		case PERSIST_ACTION_UPDATE:
+			if entity.Modify.UpdateRestrict {
+				return nil, _err.NewTyped(_err.ERR_ERROR, requestID, fmt.Sprintf("Entity '%s' - forbiden to update", entity.Name)), errors
+			}
+		default:
+			return nil, _err.WithCauseTyped(_err.ERR_ERROR, requestID, err, fmt.Sprintf("Entity '%s' - 'persistSingleUnsafe' incorrect action '%s'", entity.Name, action)), errors
 		}
 
 		{ // Поместить данные в globalCache или внешнего источника
@@ -465,7 +489,7 @@ func (s *Service) persistSingleUnsafe(ctx context.Context, requestID uint64, act
 			// Каскадно вниз не делать, иначе потеряем накопленные ошибки в несозданных записях
 			localErrors := _err.Errors{} // локальные ошибки вложенного метода
 			// TODO - не выводить для вложенных композиций родительские ассоциации
-			if err, localErrors = s.processGet(ctx, requestID, rowIn, rowOut, PERSIST_ACTION_CREATE, _meta.EXPR_ACTION_POST_GET, 1, 0, &processOptions{validate: rowOut.Options.Global.Validate, calculate: true, addCrossRef: false}); err != nil {
+			if err, localErrors = s.processGet(ctx, requestID, rowIn, rowOut, PERSIST_ACTION_NONE, _meta.EXPR_ACTION_POST_GET, 1, 0, &processOptions{validate: rowOut.Options.Global.Validate, calculate: true, addCrossRef: false}); err != nil {
 				errors.Append(requestID, err)
 			}
 			innerErrors.AppendErrors(localErrors)
