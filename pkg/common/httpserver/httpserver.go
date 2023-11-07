@@ -29,15 +29,15 @@ type Server struct {
     stopCh chan struct{}      // канал подтверждения об успешном закрытии HTTP сервера
 
     // вложенные сервисы
-    listener    net.Listener   // листинер HTTP сервера
-    router      *mux.Router    // роутер HTTP сервера
-    httpServer  *http.Server   // собственно HTTP сервер
-    httpService *_http.Service // сервис HTTP запросов
+    Listener    net.Listener   // листинер HTTP сервера
+    Router      *mux.Router    // роутер HTTP сервера
+    HttpServer  *http.Server   // собственно HTTP сервер
+    HttpService *_http.Service // сервис HTTP запросов
 }
 
 // Config represent HTTP server options
 type Config struct {
-    ListenSpec      string        `yaml:"listen_spec" json:"listen_spec"`           // HTTP listener address string
+    ListenSpec      string        `yaml:"listen_spec" json:"listen_spec"`           // HTTP Listener address string
     ReadTimeout     time.Duration `yaml:"read_timeout" json:"read_timeout"`         // HTTP read timeout duration in sec - default 60 sec
     WriteTimeout    time.Duration `yaml:"write_timeout" json:"write_timeout"`       // HTTP write timeout duration in sec - default 60 sec
     IdleTimeout     time.Duration `yaml:"idle_timeout" json:"idle_timeout"`         // HTTP idle timeout duration in sec - default 60 sec
@@ -64,7 +64,7 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config, httpService *_htt
             return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "cfg.ArgsHTTPListenSpec == nil").PrintfError()
         }
         if httpService == nil {
-            return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "httpService == nil").PrintfError()
+            return nil, _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "HttpService == nil").PrintfError()
         }
     } // входные проверки
 
@@ -72,7 +72,7 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config, httpService *_htt
     server := &Server{
         cfg:         cfg,
         errCh:       errCh,
-        httpService: httpService,
+        HttpService: httpService,
         stopCh:      make(chan struct{}, 1), // канал подтверждения об успешном закрытии HTTP сервера
     }
 
@@ -84,7 +84,7 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config, httpService *_htt
     }
 
     { // Конфигурация HTTP сервера
-        server.httpServer = &http.Server{
+        server.HttpServer = &http.Server{
             ReadTimeout:  cfg.ReadTimeout,
             WriteTimeout: cfg.WriteTimeout,
             IdleTimeout:  cfg.IdleTimeout,
@@ -92,7 +92,7 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config, httpService *_htt
 
         // Если задано ограничение на header
         if cfg.MaxHeaderBytes > 0 {
-            server.httpServer.MaxHeaderBytes = cfg.MaxHeaderBytes
+            server.HttpServer.MaxHeaderBytes = cfg.MaxHeaderBytes
         }
 
         // настраиваем параметры TLS
@@ -128,7 +128,7 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config, httpService *_htt
             //            PrivateKey:  serverPrv,
             //        }},
             //    }
-            //    server.httpServer.TLSConfig = tlsCfg
+            //    server.HttpServer.TLSConfig = tlsCfg
             //} // ГОСТ сертификат
 
             {
@@ -148,32 +148,32 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config, httpService *_htt
                            },
                     */
                 }
-                server.httpServer.TLSConfig = tlsCfg
+                server.HttpServer.TLSConfig = tlsCfg
                 /*
                 	//Отключение HTTP/2, чтобы исключить поддержку ключа с 128 битами TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256
-                	server.httpServer.TLSNextProto = make(map[string]func(*http.Server, *tls.Conn, http.Handler), 0)
+                	server.HttpServer.TLSNextProto = make(map[string]func(*http.Server, *tls.Conn, http.Handler), 0)
                 */
             }
         }
     } // Конфигурация HTTP сервера
 
     { // Определяем листенер
-        server.listener, err = net.Listen("tcp", cfg.ListenSpec)
+        server.Listener, err = net.Listen("tcp", cfg.ListenSpec)
         if err != nil {
             return nil, _err.WithCauseTyped(_err.ERR_HTTP_LISTENER_CREATE_ERROR, _err.ERR_UNDEFINED_ID, err, cfg.ListenSpec).PrintfError()
         }
-        _log.Info("Created new TCP listener: network = 'tcp', address", cfg.ListenSpec)
+        _log.Info("Created new TCP Listener: network = 'tcp', address", cfg.ListenSpec)
     } // Определяем листенер
 
     { // Настраиваем роутер
         // создаем новый роутер
-        server.router = mux.NewRouter()
+        server.Router = mux.NewRouter()
 
         // Устанавливаем роутер в качестве корневого обработчика
-        http.Handle("/", server.router)
+        http.Handle("/", server.Router)
 
         // Expose the registered _metrics via HTTP.
-        server.router.Handle("/metrics", promhttp.HandlerFor(
+        server.Router.Handle("/metrics", promhttp.HandlerFor(
             _metrics.GlobalMetrics().Registry,
             promhttp.HandlerOpts{
                 // Opt into OpenMetrics to support exemplars.
@@ -182,9 +182,9 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config, httpService *_htt
         ))
 
         // Зарегистрируем HTTP обработчиков
-        if server.httpService.Handlers != nil {
-            for _, h := range server.httpService.Handlers {
-                server.router.HandleFunc(h.Path, h.HandlerFunc).Methods(h.Method)
+        if server.HttpService.Handlers != nil {
+            for _, h := range server.HttpService.Handlers {
+                server.Router.HandleFunc(h.Path, h.HandlerFunc).Methods(h.Method)
                 _log.Info("Handler is registered: Path, Method", h.Path, h.Method)
             }
         }
@@ -193,7 +193,7 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config, httpService *_htt
         if server.cfg.UseProfile {
             _log.Info("'/debug/pprof' is registered")
 
-            pprofrouter := server.router.PathPrefix("/debug/pprof").Subrouter()
+            pprofrouter := server.Router.PathPrefix("/debug/pprof").Subrouter()
             pprofrouter.HandleFunc("/", pprof.Index)
             pprofrouter.HandleFunc("/cmdline", pprof.Cmdline)
             pprofrouter.HandleFunc("/symbol", pprof.Symbol)
@@ -229,10 +229,10 @@ func (s *Server) Run() (myerr error) {
     // Запускаем HTTP сервер
     if s.cfg.UseTLS {
         _log.Info("Starting HTTPS server: TLSSertFile, TLSKeyFile", s.cfg.TLSCertFile, s.cfg.TLSKeyFile)
-        return s.httpServer.ServeTLS(s.listener, s.cfg.TLSCertFile, s.cfg.TLSKeyFile)
+        return s.HttpServer.ServeTLS(s.Listener, s.cfg.TLSCertFile, s.cfg.TLSKeyFile)
     } else {
         _log.Info("Starting HTTP server")
-        return s.httpServer.Serve(s.listener)
+        return s.HttpServer.Serve(s.Listener)
     }
 }
 
@@ -251,7 +251,7 @@ func (s *Server) Shutdown() (myerr error) {
     defer cancel()
 
     // ожидаем закрытия активных подключений в течении ShutdownTimeout
-    if err := s.httpServer.Shutdown(cancelCtx); err != nil {
+    if err := s.HttpServer.Shutdown(cancelCtx); err != nil {
         myerr = _err.WithCauseTyped(_err.ERR_HTTP_SERVER_SHUTDOWN_ERROR, _err.ERR_UNDEFINED_ID, err, s.cfg.ShutdownTimeout).PrintfError()
 
         return
