@@ -99,7 +99,7 @@ func (definition *Definition) check() error {
 	return _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if definition != nil {}", []interface{}{definition}).PrintfError()
 }
 
-func (meta *Meta) newFromDefinition(definition *Definition) (*Entity, error) {
+func (meta *Meta) newEntityFromDefinition(definition *Definition) (*Entity, error) {
 	if meta != nil && definition != nil {
 
 		entity := meta.newEntity(definition.Name)

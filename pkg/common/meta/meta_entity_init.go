@@ -543,11 +543,13 @@ func (entity *Entity) initReferencesSetEntity() error {
 }
 
 func (entity *Entity) initReferencesComplete() error {
-	for _, ref := range entity.references {
-		// Только включенные ключи
-		if ref.Status == STATUS_ENABLED {
-			if err := ref.init(); err != nil {
-				return err
+	if entity != nil {
+		for _, ref := range entity.references {
+			// Только включенные ключи
+			if ref.Status == STATUS_ENABLED {
+				if err := ref.init(); err != nil {
+					return err
+				}
 			}
 		}
 	}
@@ -571,6 +573,7 @@ func (entity *Entity) initKeyFieldsMap() FieldsMap {
 
 func (entity *Entity) initTypeCache() error {
 	if entity != nil {
+
 		entity.typeCache = NewTypeCache()
 
 		{ // Все поля включаем в ключ

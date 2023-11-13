@@ -2,6 +2,8 @@ package meta
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 
 	_err "github.com/romapres2010/meta_api/pkg/common/error"
 	_log "github.com/romapres2010/meta_api/pkg/common/logger"
@@ -21,15 +23,14 @@ func (meta *Meta) Backup() *Meta {
 	if meta != nil {
 
 		copyMeta := &Meta{
-			Status:    meta.Status,
-			Name:      meta.Name,
-			Entities:  make(Entities, len(meta.Entities)),
-			entityMap: newEntityMap(),
+			Status: meta.Status,
+			Name:   meta.Name,
+			//entityMap: newEntityMap(),
+			//Entities:  make(Entities, len(meta.Entities)),
+			Entities:  slices.Clone(meta.Entities),
+			entityMap: maps.Clone(meta.entityMap),
 			isInit:    meta.isInit,
 		}
-
-		copy(copyMeta.Entities, meta.Entities)
-
 		return copyMeta
 	}
 	return nil
@@ -38,18 +39,20 @@ func (meta *Meta) Backup() *Meta {
 func (meta *Meta) Restore(copyMeta *Meta) {
 	if meta != nil && copyMeta != nil && meta.Name == copyMeta.Name {
 		meta.Status = copyMeta.Status
+		meta.Name = copyMeta.Name
 		meta.Entities = copyMeta.Entities
 		meta.entityMap = copyMeta.entityMap
 		meta.isInit = copyMeta.isInit
 	}
 }
 
-func (meta *Meta) InitUnsafe() error {
+func (meta *Meta) InitUnsafe() (err error) {
 	if meta != nil {
 
 		// Сохраним предыдущее состояние
-		copyEntities := make(Entities, len(meta.Entities))
-		copy(copyEntities, meta.Entities)
+		//copyEntities := make(Entities, len(meta.Entities))
+		//copy(copyEntities, meta.Entities)
+		copyEntities := slices.Clone(meta.Entities)
 
 		// Создаем новые структуры для хранения
 		meta.Entities = make(Entities, 0, len(meta.Entities))
@@ -57,10 +60,17 @@ func (meta *Meta) InitUnsafe() error {
 
 		// Пересоздаем сущность из definition и наполняем entityMap
 		for _, oldEntity := range copyEntities {
-			// Создаем новую сущность из определения старой
-			entity, err := meta.newFromDefinition(oldEntity.Definition)
-			if err != nil {
-				return err
+			var entity *Entity
+
+			if oldEntity.Definition != nil {
+				// Создаем новую сущность из определения старой
+				entity, err = meta.newEntityFromDefinition(oldEntity.Definition)
+				if err != nil {
+					return err
+				}
+			} else {
+				// копируем сущность из старой
+				entity = oldEntity
 			}
 
 			if err = entity.init(meta); err != nil {
@@ -69,14 +79,6 @@ func (meta *Meta) InitUnsafe() error {
 
 			meta.Entities = append(meta.Entities, entity)
 			meta.entityMap.Set(entity.Name, entity)
-
-			//if err = entity.initReferencesComplete(); err != nil {
-			//	return err
-			//}
-
-			//if err = entity.initTypeCache(); err != nil {
-			//	return err
-			//}
 		}
 
 		// Пересоздаем ReferencesDef
@@ -115,7 +117,7 @@ func (meta *Meta) SetEntityFromDefinitionUnsafe(definition *Definition, doReplac
 		}
 
 		// Создаем новую сущность из определения
-		entity, err := meta.newFromDefinition(definition)
+		entity, err := meta.newEntityFromDefinition(definition)
 		if err != nil {
 			return nil, err
 		}
