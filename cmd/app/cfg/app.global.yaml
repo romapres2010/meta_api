@@ -244,7 +244,7 @@ api_db_storage:
         Utce:
             name: Utce                  # имя подключения
             host: srvk01.borlas.ru      # host БД
-            port: "5432"                # порт листенера БД
+            port: "11912"                # порт листенера БД
             dbname: postgres 	        # имя БД
             ssl_mode: disable           # режим SSL
             user: msutoir               # пользователь для подключения к БД
@@ -281,7 +281,7 @@ api_db_storage:
         Msutoir:
             name: Msutoir               # имя подключения
             host: srvk01.borlas.ru      # host БД
-            port: "5432"                # порт листенера БД
+            port: "11912"                # порт листенера БД
             dbname: msutoir 	        # имя БД
             ssl_mode: disable           # режим SSL
             user: msutoir               # пользователь для подключения к БД
@@ -331,7 +331,7 @@ api_service:
         db:
             name: meta                  # имя подключения
             host: srvk01.borlas.ru      # host БД
-            port: "5432"                # порт листенера БД
+            port: "11912"                # порт листенера БД
             dbname: meta     	        # имя БД
             ssl_mode: disable           # режим SSL
             user: meta                  # пользователь для подключения к БД

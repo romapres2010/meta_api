@@ -6,256 +6,47 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strings"
 	"time"
 
 	"github.com/sijms/go-ora/v2/converters"
 )
-
-//func (par *ParameterInfo) setForNull() {
-//	par.DataType = NCHAR
-//	par.BValue = nil
-//	par.ContFlag = 0
-//	par.MaxCharLen = 0
-//	par.MaxLen = 1
-//	par.CharsetForm = 1
-//}
-//
-//func (par *ParameterInfo) setForNumber() {
-//	par.DataType = NUMBER
-//	par.ContFlag = 0
-//	par.MaxCharLen = 0
-//	par.MaxLen = converters.MAX_LEN_NUMBER
-//	par.CharsetForm = 0
-//	par.CharsetID = 0
-//}
-//func (par *ParameterInfo) setForTime() {
-//	par.DataType = DATE
-//	par.ContFlag = 0
-//	par.MaxLen = converters.MAX_LEN_DATE
-//	par.CharsetID = 0
-//	par.CharsetForm = 0
-//}
-//func (par *ParameterInfo) setForRefCursor() {
-//	par.BValue = nil
-//	par.MaxCharLen = 0
-//	par.MaxLen = 1
-//	par.DataType = REFCURSOR
-//	par.ContFlag = 0
-//	par.CharsetForm = 0
-//}
-//func (par *ParameterInfo) setForUDT() {
-//	par.Flag = 3
-//	par.Version = 1
-//	par.DataType = XMLType
-//	par.CharsetID = 0
-//	par.CharsetForm = 0
-//	par.MaxLen = 2000
-//}
-//func (par *ParameterInfo) encodeInt(value int64) {
-//	par.setForNumber()
-//	par.BValue = converters.EncodeInt64(value)
-//}
-
-//func (par *ParameterInfo) encodeFloat(value float64) error {
-//	par.setForNumber()
-//	var err error
-//	par.BValue, err = converters.EncodeDouble(value)
-//	return err
-//}
-
-//func (par *ParameterInfo) encodeString(value string, converter converters.IStringConverter, size int) {
-//	par.DataType = NCHAR
-//	par.ContFlag = 16
-//	par.MaxCharLen = len([]rune(value))
-//	if len(value) == 0 {
-//		par.BValue = nil
-//	} else {
-//		par.BValue = converter.Encode(value)
-//	}
-//	if size > len(value) {
-//		par.MaxCharLen = size
-//	}
-//	if par.Direction == Input {
-//		if par.BValue == nil {
-//			par.MaxLen = 1
-//		} else {
-//			par.MaxLen = len(par.BValue)
-//			par.MaxCharLen = par.MaxLen
-//		}
-//	} else {
-//		par.MaxLen = par.MaxCharLen * converters.MaxBytePerChar(par.CharsetID)
-//	}
-//}
-//
-//func (par *ParameterInfo) encodeTime(value time.Time) {
-//	par.setForTime()
-//	par.BValue = converters.EncodeDate(value)
-//}
-
-//	func (par *ParameterInfo) encodeTimeStampTZ(value TimeStampTZ, conn *Connection) {
-//		par.setForTime()
-//		par.DataType = TimeStampTZ_DTY
-//		par.MaxLen = converters.MAX_LEN_TIMESTAMP
-//		temp := converters.EncodeTimeStamp(time.Time(value), true)
-//		if conn.dataNego.clientTZVersion != conn.dataNego.serverTZVersion {
-//			if temp[11]&0x80 != 0 {
-//				temp[12] |= 1
-//				if time.Time(value).IsDST() {
-//					temp[12] |= 2
-//				}
-//			} else {
-//				temp[11] |= 0x40
-//			}
-//		}
-//		par.BValue = temp
-//	}
-//
-//	func (par *ParameterInfo) encodeTimeStamp(value TimeStamp) {
-//		par.setForTime()
-//		par.DataType = TIMESTAMP
-//		par.BValue = converters.EncodeTimeStamp(time.Time(value), false)
-//	}
-//
-//	func (par *ParameterInfo) encodeRaw(value []byte, size int) {
-//		par.BValue = value
-//		par.DataType = RAW
-//		par.MaxLen = len(value)
-//		if size > par.MaxLen {
-//			par.MaxLen = size
-//		}
-//		if par.MaxLen == 0 {
-//			par.MaxLen = 1
-//		}
-//		par.ContFlag = 0
-//		par.MaxCharLen = 0
-//		par.CharsetForm = 0
-//		par.CharsetID = 0
-//	}
-
-func (par *ParameterInfo) encodePrimValue(conn *Connection) error {
-	var err error
-	if par.iPrimValue == nil {
-		par.BValue = nil
-		return nil
-	}
-	switch value := par.iPrimValue.(type) {
-	case float64:
-		par.BValue, err = converters.EncodeDouble(value)
-		if err != nil {
-			return err
-		}
-	case int64:
-		par.BValue = converters.EncodeInt64(value)
-	case uint64:
-		par.BValue = converters.EncodeUint64(value)
-	case bool:
-		par.BValue = converters.EncodeBool(value)
-	case string:
-		conv, err := conn.getStrConv(par.CharsetID)
-		if err != nil {
-			return err
-		}
-		par.BValue = conv.Encode(value)
-		par.MaxLen = len(par.BValue)
-		if par.MaxLen == 0 {
-			par.MaxLen = 1
-		}
-	case time.Time:
-		switch par.DataType {
-		case DATE:
-			par.BValue = converters.EncodeDate(value)
-		case TIMESTAMP:
-			par.BValue = converters.EncodeTimeStamp(value, false)
-		case TimeStampTZ_DTY:
-
-			temp := converters.EncodeTimeStamp(value, true)
-			if conn.dataNego.clientTZVersion != conn.dataNego.serverTZVersion {
-				if temp[11]&0x80 != 0 {
-					temp[12] |= 1
-					if time.Time(value).IsDST() {
-						temp[12] |= 2
-					}
-				} else {
-					temp[11] |= 0x40
-				}
-			}
-			par.BValue = temp
-		}
-	case *Lob:
-		par.BValue = value.sourceLocator
-	case *BFile:
-		par.BValue = value.lob.sourceLocator
-	case []byte:
-		par.BValue = value
-	case []ParameterInfo:
-		if par.MaxNoOfArrayElements > 0 {
-			if len(value) > 0 {
-				arrayBuffer := bytes.Buffer{}
-				session := conn.session
-				//arrayBuffer.Write([]byte{1})
-				if par.DataType == XMLType {
-					// number of fields
-					arrayBuffer.Write([]byte{1, 3})
-					//session.WriteUint(&arrayBuffer, len(par.cusType.attribs), 2, true, true)
-					// number of elements
-					session.WriteUint(&arrayBuffer, par.MaxNoOfArrayElements, 2, true, false)
-					//arrayBuffer.Write([]byte{uint8(par.MaxNoOfArrayElements)})
-				} else {
-					session.WriteUint(&arrayBuffer, par.MaxNoOfArrayElements, 4, true, true)
-				}
-				for _, tempPar := range value {
-					// get the binary representation of the item
-					err = tempPar.encodePrimValue(conn)
-					//if par.DataType == XMLType {
-					//	arrayBuffer.Write([]byte{0, 0, 0, 0xfe})
-					//}
-					if err != nil {
-						return err
-					}
-					if par.MaxCharLen < tempPar.MaxCharLen {
-						par.MaxCharLen = tempPar.MaxCharLen
-					}
-					if par.MaxLen < tempPar.MaxLen {
-						par.MaxLen = tempPar.MaxLen
-					}
-					// save binary representation to the buffer
-					session.WriteClr(&arrayBuffer, tempPar.BValue)
-				}
-				//if par.DataType == XMLType {
-				//	arrayBuffer.Write([]byte{0})
-				//}
-				par.BValue = arrayBuffer.Bytes()
-			}
-			// for array set maxsize of nchar and raw
-			if par.DataType == NCHAR {
-				par.MaxLen = conn.maxLen.nvarchar
-				par.MaxCharLen = par.MaxLen // / converters.MaxBytePerChar(par.CharsetID)
-			}
-			if par.DataType == RAW {
-				par.MaxLen = conn.maxLen.raw
-			}
-			if par.DataType == XMLType {
-				par.ToID = par.cusType.arrayTOID
-				par.BValue = encodeObject(conn.session, par.BValue, true)
-				par.Flag = 3
-				par.MaxNoOfArrayElements = 0
-			}
-		} else {
-			par.BValue = encodeObject(conn.session, par.BValue, false)
-		}
-	default:
-		return fmt.Errorf("unsupported primitive type: %v", reflect.TypeOf(par.iPrimValue).Name())
-	}
-	return nil
-}
 
 func (par *ParameterInfo) setDataType(goType reflect.Type, value driver.Value, conn *Connection) error {
 	if goType == nil {
 		par.DataType = NCHAR
 		return nil
 	}
-	if goType.Kind() == reflect.Ptr {
+	for goType.Kind() == reflect.Ptr {
 		goType = goType.Elem()
+	}
+	if goType == tyObject {
+		val, err := getValue(value)
+		if err != nil {
+			return err
+		}
+		if obj, ok := val.(Object); ok {
+			par.DataType = XMLType
+			par.Value = obj.Value
+			// set custom type
+			for name, cusTyp := range conn.cusTyp {
+				if strings.EqualFold(name, obj.Name) {
+					par.cusType = new(customType)
+					*par.cusType = cusTyp
+					par.ToID = cusTyp.toid
+					if cusTyp.isArray {
+						par.MaxNoOfArrayElements = 1
+					} else {
+						par.Version = 1
+					}
+					break
+				}
+			}
+			if par.cusType == nil {
+				return fmt.Errorf("type %s is not created or not registered", obj.Name)
+			}
+			return nil
+		}
 	}
 	if goType != tyBytes && (goType.Kind() == reflect.Array || goType.Kind() == reflect.Slice) {
 		val, err := getValue(value)
@@ -270,10 +61,32 @@ func (par *ParameterInfo) setDataType(goType reflect.Type, value driver.Value, c
 				inVal = rValue.Index(0).Interface()
 			}
 		}
-		err = par.setDataType(goType.Elem(), inVal, conn)
 		par.Flag = 0x43
+		err = par.setDataType(goType.Elem(), inVal, conn)
+		if err != nil {
+			return err
+		}
+		if par.DataType == XMLType {
+			// par.cusType is for item I should get that of array
+			found := false
+			for _, cust := range conn.cusTyp {
+				if cust.isArray && len(cust.attribs) > 0 {
+					if par.cusType.name == cust.attribs[0].cusType.name {
+						found = true
+						//par.TypeName = name
+						par.ToID = cust.toid
+						*par.cusType = cust
+						par.Flag = 0x3
+						break
+					}
+				}
+			}
+			if !found {
+				return fmt.Errorf("can't get the collection of type %s", par.cusType.name)
+			}
+		}
 		par.MaxNoOfArrayElements = 1
-		return err
+		return nil
 	}
 	if tNumber(goType) || tNullNumber(goType) {
 		par.DataType = NUMBER
@@ -296,14 +109,43 @@ func (par *ParameterInfo) setDataType(goType reflect.Type, value driver.Value, c
 		par.ContFlag = 16
 		par.CharsetID = conn.tcpNego.ServernCharset
 	case tyTime, tyNullTime:
-		par.DataType = DATE
-		par.MaxLen = converters.MAX_LEN_DATE
+		if par.Flag&0x40 > 0 {
+			par.DataType = DATE
+			par.MaxLen = converters.MAX_LEN_DATE
+		} else {
+			par.DataType = TimeStampTZ_DTY
+			par.MaxLen = converters.MAX_LEN_TIMESTAMP
+		}
 	case tyTimeStamp, tyNullTimeStamp:
+		//if par.Flag&0x43 > 0 {
 		par.DataType = TIMESTAMP
 		par.MaxLen = converters.MAX_LEN_DATE
+		//} else {
+		//	par.DataType = TimeStampTZ_DTY
+		//	par.MaxLen = converters.MAX_LEN_TIMESTAMP
+		//}
 	case tyTimeStampTZ, tyNullTimeStampTZ:
 		par.DataType = TimeStampTZ_DTY
 		par.MaxLen = converters.MAX_LEN_TIMESTAMP
+	//case tyTime, tyNullTime:
+	//	if par.Direction == Input {
+	//		par.DataType = TIMESTAMP
+	//		par.MaxLen = converters.MAX_LEN_TIMESTAMP
+	//	} else {
+	//		par.DataType = DATE
+	//		par.MaxLen = converters.MAX_LEN_DATE
+	//	}
+	//case tyTimeStamp, tyNullTimeStamp:
+	//	if par.Direction == Input {
+	//		par.DataType = TIMESTAMP
+	//		par.MaxLen = converters.MAX_LEN_TIMESTAMP
+	//	} else {
+	//		par.DataType = TIMESTAMP
+	//		par.MaxLen = converters.MAX_LEN_DATE
+	//	}
+	//case tyTimeStampTZ, tyNullTimeStampTZ:
+	//	par.DataType = TimeStampTZ_DTY
+	//	par.MaxLen = converters.MAX_LEN_TIMESTAMP
 	case tyBytes:
 		par.DataType = RAW
 	case tyClob:
@@ -333,6 +175,9 @@ func (par *ParameterInfo) setDataType(goType reflect.Type, value driver.Value, c
 					par.DataType = NCHAR
 					return nil
 				}
+				if val != value {
+					return par.setDataType(reflect.TypeOf(val), val, conn)
+				}
 			}
 		}
 
@@ -344,9 +189,7 @@ func (par *ParameterInfo) setDataType(goType reflect.Type, value driver.Value, c
 		//	par.DataType = NCHAR
 		//	return nil
 		//}
-		//if val != value {
-		//	return par.setDataType(reflect.TypeOf(val), val, conn)
-		//}
+
 		if goType.Kind() == reflect.Struct {
 			// see if the struct is support valuer interface
 
@@ -355,6 +198,7 @@ func (par *ParameterInfo) setDataType(goType reflect.Type, value driver.Value, c
 					par.cusType = new(customType)
 					*par.cusType = cusTyp
 					par.ToID = cusTyp.toid
+					//par.TypeName = cusTyp.name
 				}
 			}
 			if par.cusType == nil {
@@ -378,20 +222,37 @@ func (par *ParameterInfo) encodeWithType(connection *Connection) error {
 		return err
 	}
 	if val == nil {
+		par.IsNull = true
 		par.iPrimValue = nil
 		return nil
 	}
 	// check if array
+	//if par.MaxNoOfArrayElements > 0 && par.cusType == nil {
 	if par.MaxNoOfArrayElements > 0 {
+		if !isArrayValue(val) {
+			return fmt.Errorf("parameter %s require array value", par.Name)
+		}
+		var size int
 		rValue := reflect.ValueOf(val)
-		size := rValue.Len()
+		if isArrayValue(val) {
+			size = rValue.Len()
+		}
+		if size == 0 {
+			par.IsNull = true
+			par.iPrimValue = nil
+			return nil
+		}
 		if size > par.MaxNoOfArrayElements {
 			par.MaxNoOfArrayElements = size
 		}
-
 		pars := make([]ParameterInfo, 0, size)
+		var tempPar ParameterInfo
 		for x := 0; x < size; x++ {
-			var tempPar = par.clone()
+			if par.cusType != nil && par.cusType.isArray {
+				tempPar = par.cusType.attribs[0].clone()
+			} else {
+				tempPar = par.clone()
+			}
 			if rValue.Index(x).CanInterface() {
 				tempPar.Value = rValue.Index(x).Interface()
 			}
@@ -402,7 +263,6 @@ func (par *ParameterInfo) encodeWithType(connection *Connection) error {
 			pars = append(pars, tempPar)
 		}
 		par.iPrimValue = pars
-
 		return nil
 	}
 	switch par.DataType {
@@ -423,10 +283,7 @@ func (par *ParameterInfo) encodeWithType(connection *Connection) error {
 	case DATE:
 		fallthrough
 	case TIMESTAMP:
-		par.iPrimValue, err = getDate(val)
-		if err != nil {
-			return err
-		}
+		fallthrough
 	case TimeStampTZ_DTY:
 		par.iPrimValue, err = getDate(val)
 		if err != nil {
@@ -451,55 +308,190 @@ func (par *ParameterInfo) encodeWithType(connection *Connection) error {
 		if err != nil {
 			return err
 		}
+		par.iPrimValue = temp
 		if temp == nil {
-			if par.Direction == Input {
-				par.DataType = NCHAR
-			}
+			//if par.Direction == Input {
+			//	par.DataType = NCHAR
+			//}
 			par.MaxLen = 1
 			par.iPrimValue = nil
-		} else {
-			par.iPrimValue = temp
+			par.IsNull = true
 		}
 	case OCIFileLocator:
 		if value, ok := val.(BFile); ok {
-			if par.Direction == Input && !value.isInit() {
-				return errors.New("BFile should be initialized first")
+			if value.Valid {
+				if par.Direction == Input && !value.isInit() {
+
+					return errors.New("BFile should be initialized first")
+				}
+				par.iPrimValue = &value
+			} else {
+				par.iPrimValue = nil
+				par.IsNull = true
 			}
-			par.iPrimValue = &value
 		}
 	case REFCURSOR:
 		par.iPrimValue = nil
+		par.IsNull = true
 	case XMLType:
 		rValue := reflect.ValueOf(val)
-		var objectBuffer bytes.Buffer
 		pars := make([]ParameterInfo, 0, 10)
+		// if value is null or value is not struct ==> pass null for the object
+		if !rValue.IsValid() || rValue.Kind() != reflect.Struct || (rValue.Kind() == reflect.Ptr && rValue.IsNil()) {
+			par.IsNull = true
+			par.iPrimValue = nil
+			return nil
+		}
 		for _, attrib := range par.cusType.attribs {
+			attrib.Direction = par.Direction
+			attrib.parent = par
 			if fieldIndex, ok := par.cusType.fieldMap[attrib.Name]; ok {
-				//tempPar := ParameterInfo{Direction: par.Direction, DataType: attrib.DataType}
-				tempPar := attrib.clone()
-				tempPar.Direction = par.Direction
-				tempPar.Value = rValue.Field(fieldIndex).Interface()
-				err = tempPar.encodeWithType(connection)
+				if rValue.Field(fieldIndex).CanInterface() {
+					attrib.Value = rValue.Field(fieldIndex).Interface()
+				}
+				if attrib.cusType != nil && attrib.cusType.isArray {
+					attrib.MaxNoOfArrayElements = 1
+				}
+				err = attrib.encodeWithType(connection)
 				if err != nil {
 					return err
 				}
-				err = tempPar.encodePrimValue(connection)
-				if err != nil {
-					return err
-
-				}
-				if tempPar.DataType == OCIFileLocator && tempPar.MaxLen == 0 {
-					tempPar.MaxLen = 4000
-				}
-				if tempPar.Direction == Output {
-					tempPar.BValue = nil
-				}
-				pars = append(pars, tempPar)
-				connection.session.WriteClr(&objectBuffer, tempPar.BValue)
+				pars = append(pars, attrib)
 			}
 		}
 		par.iPrimValue = pars
-		par.BValue = objectBuffer.Bytes()
+	}
+	return nil
+}
+
+func (par *ParameterInfo) encodePrimValue(conn *Connection) error {
+	var err error
+	switch value := par.iPrimValue.(type) {
+	case nil:
+		if par.DataType == XMLType && par.IsNull {
+			if par.cusType.isArray {
+				par.BValue = []byte{0xFF}
+			} else {
+				par.BValue = []byte{0xFD}
+			}
+			par.MaxNoOfArrayElements = 0
+			par.Flag = 0x3
+		} else {
+			par.BValue = nil
+		}
+	case float64:
+		par.BValue, err = converters.EncodeDouble(value)
+		if err != nil {
+			return err
+		}
+	case int64:
+		par.BValue = converters.EncodeInt64(value)
+	case uint64:
+		par.BValue = converters.EncodeUint64(value)
+	case bool:
+		par.BValue = converters.EncodeBool(value)
+	case string:
+		conv, err := conn.getStrConv(par.CharsetID)
+		if err != nil {
+			return err
+		}
+		par.BValue = conv.Encode(value)
+		par.MaxLen = len(par.BValue)
+		if par.MaxLen == 0 {
+			par.MaxLen = 1
+		}
+	case time.Time:
+		switch par.DataType {
+		case DATE:
+			par.BValue = converters.EncodeDate(value)
+		case TIMESTAMP:
+			par.BValue = converters.EncodeTimeStamp(value, false, true)
+		case TimeStampTZ_DTY:
+			par.BValue = converters.EncodeTimeStamp(value, true, conn.dataNego.serverTZVersion > 0 && conn.dataNego.clientTZVersion != conn.dataNego.serverTZVersion)
+		}
+	case *Lob:
+		par.BValue = value.sourceLocator
+	case *BFile:
+		par.BValue = value.lob.sourceLocator
+	case []byte:
+		par.BValue = value
+	case []ParameterInfo:
+		session := conn.session
+		if par.MaxNoOfArrayElements > 0 {
+
+			if len(value) > 0 {
+				arrayBuffer := bytes.Buffer{}
+				if par.DataType == XMLType {
+					arrayBuffer.Write([]byte{1, 3})
+					session.WriteUint(&arrayBuffer, par.MaxNoOfArrayElements, 2, true, false)
+				} else {
+					session.WriteUint(&arrayBuffer, par.MaxNoOfArrayElements, 4, true, true)
+				}
+				for _, attrib := range value {
+					attrib.parent = nil
+					err = attrib.encodePrimValue(conn)
+					if err != nil {
+						return err
+					}
+					if attrib.DataType == XMLType {
+						session.WriteFixedClr(&arrayBuffer, attrib.BValue)
+					} else {
+						if attrib.IsNull && par.DataType == XMLType {
+							arrayBuffer.WriteByte(0xff)
+						} else {
+							session.WriteClr(&arrayBuffer, attrib.BValue)
+						}
+
+					}
+					if par.MaxCharLen < attrib.MaxCharLen {
+						par.MaxCharLen = attrib.MaxCharLen
+					}
+					if par.MaxLen < attrib.MaxLen {
+						par.MaxLen = attrib.MaxLen
+					}
+				}
+				par.BValue = arrayBuffer.Bytes()
+			}
+			if par.DataType == NCHAR {
+				par.MaxLen = conn.maxLen.nvarchar
+				par.MaxCharLen = par.MaxLen // / converters.MaxBytePerChar(par.CharsetID)
+			}
+			if par.DataType == RAW {
+				par.MaxLen = conn.maxLen.raw
+			}
+			if par.DataType == XMLType {
+				par.BValue = encodeObject(session, par.BValue, true)
+				par.MaxNoOfArrayElements = 0
+				par.Flag = 3
+			}
+		} else {
+			var objectBuffer bytes.Buffer
+			for _, attrib := range value {
+				err = attrib.encodePrimValue(conn)
+				if err != nil {
+					return err
+				}
+				if attrib.DataType == OCIFileLocator && attrib.MaxLen == 0 {
+					attrib.MaxLen = 4000
+				}
+				if attrib.DataType == XMLType {
+					if attrib.cusType.isArray {
+						session.WriteFixedClr(&objectBuffer, attrib.BValue)
+					} else {
+						objectBuffer.Write(attrib.BValue)
+					}
+				} else {
+					session.WriteClr(&objectBuffer, attrib.BValue)
+				}
+			}
+			if par.parent == nil {
+				par.BValue = encodeObject(session, objectBuffer.Bytes(), false)
+			} else {
+				par.BValue = objectBuffer.Bytes()
+			}
+		}
+	default:
+		return fmt.Errorf("unsupported primitive type: %v", reflect.TypeOf(par.iPrimValue).Name())
 	}
 	return nil
 }
@@ -521,7 +513,6 @@ func (par *ParameterInfo) init() {
 func (par *ParameterInfo) encodeValue(val driver.Value, size int, connection *Connection) error {
 	par.init()
 	par.Value = val
-
 	err := par.setDataType(reflect.TypeOf(val), val, connection)
 	if err != nil {
 		return err

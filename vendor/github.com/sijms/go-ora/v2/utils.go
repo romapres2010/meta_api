@@ -6,15 +6,17 @@ import (
 	"database/sql/driver"
 	"errors"
 	"fmt"
-	"github.com/sijms/go-ora/v2/converters"
-	"github.com/sijms/go-ora/v2/network"
 	"io"
+	"net"
 	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/sijms/go-ora/v2/converters"
+	"github.com/sijms/go-ora/v2/network"
 )
 
 var (
@@ -42,9 +44,10 @@ var (
 	tyNullTimeStampTZ = reflect.TypeOf((*NullTimeStampTZ)(nil)).Elem()
 	tyRefCursor       = reflect.TypeOf((*RefCursor)(nil)).Elem()
 	tyPLBool          = reflect.TypeOf((*PLBool)(nil)).Elem()
+	tyObject          = reflect.TypeOf((*Object)(nil)).Elem()
 )
 
-func parseSqlText(text string) ([]string, error) {
+func refineSqlText(text string) string {
 	index := 0
 	length := len(text)
 	skip := false
@@ -72,13 +75,20 @@ func parseSqlText(text string) ([]string, error) {
 		case '"':
 			skip = !skip
 		case '-':
-			if index+1 < length && text[index+1] == '-' {
-				index += 1
-				lineComment = true
+			if !skip {
+				if index+1 < length && text[index+1] == '-' {
+					index += 1
+					lineComment = true
+				}
 			}
 		case '\n':
+			//if lineComment {
+			//	lineComment = false
+			//}
 			if lineComment {
 				lineComment = false
+			} else {
+				textBuffer = append(textBuffer, ch) // oheurtel : keep the line feed character
 			}
 		default:
 			if skip || lineComment {
@@ -87,7 +97,10 @@ func parseSqlText(text string) ([]string, error) {
 			textBuffer = append(textBuffer, text[index])
 		}
 	}
-	refinedSql := strings.TrimSpace(string(textBuffer))
+	return strings.TrimSpace(string(textBuffer))
+}
+func parseSqlText(text string) ([]string, error) {
+	refinedSql := refineSqlText(text)
 	reg, err := regexp.Compile(`:(\w+)`)
 	if err != nil {
 		return nil, err
@@ -426,18 +439,27 @@ func getLob(col interface{}, conn *Connection) (*Lob, error) {
 	case string:
 		stringVar = val
 	case Clob:
+		if !val.Valid {
+			return nil, nil
+		}
 		stringVar = val.String
 	case NVarChar:
 		stringVar = string(val)
 		charsetForm = 2
 		charsetID = conn.tcpNego.ServernCharset
 	case NClob:
-		stringVar = val.String
 		charsetForm = 2
 		charsetID = conn.tcpNego.ServernCharset
+		if !val.Valid {
+			return nil, nil
+		}
+		stringVar = val.String
 	case []byte:
 		byteVar = val
 	case Blob:
+		if !val.Valid {
+			return nil, nil
+		}
 		byteVar = val.Data
 	}
 	if len(stringVar) > 0 {
@@ -470,12 +492,9 @@ func setBytes(value reflect.Value, input []byte) error {
 		}
 		return setBytes(value.Elem(), input)
 	}
-	switch value.Kind() {
-	case reflect.String:
-		value.SetString(string(input))
-		return nil
-	}
 	switch value.Type() {
+	case tyString:
+		value.SetString(string(input))
 	case tyBytes:
 		value.SetBytes(input)
 	case tyNVarChar:
@@ -491,6 +510,17 @@ func setBytes(value reflect.Value, input []byte) error {
 	case tyNullNVarChar:
 		value.Set(reflect.ValueOf(NullNVarChar{NVarChar(input), true}))
 	default:
+		if temp, ok := value.Interface().(sql.Scanner); ok {
+			if temp != nil && !reflect.ValueOf(temp).IsNil() {
+				return temp.Scan(input)
+			}
+		}
+		if value.CanAddr() {
+			if temp, ok := value.Addr().Interface().(sql.Scanner); ok {
+				err := temp.Scan(input)
+				return err
+			}
+		}
 		return fmt.Errorf("can not assign []byte to type: %v", value.Type().Name())
 	}
 	return nil
@@ -502,12 +532,9 @@ func setTime(value reflect.Value, input time.Time) error {
 		}
 		return setTime(value.Elem(), input)
 	}
-	switch value.Kind() {
-	case reflect.String:
-		value.SetString(input.Format(time.RFC3339))
-		return nil
-	}
 	switch value.Type() {
+	case tyString:
+		value.SetString(input.Format(time.RFC3339))
 	case tyTime:
 		value.Set(reflect.ValueOf(input))
 	case tyTimeStamp:
@@ -523,6 +550,17 @@ func setTime(value reflect.Value, input time.Time) error {
 	case tyNullTimeStampTZ:
 		value.Set(reflect.ValueOf(NullTimeStampTZ{TimeStampTZ(input), true}))
 	default:
+		if temp, ok := value.Interface().(sql.Scanner); ok {
+			if temp != nil && !reflect.ValueOf(temp).IsNil() {
+				return temp.Scan(input)
+			}
+		}
+		if value.CanAddr() {
+			if temp, ok := value.Addr().Interface().(sql.Scanner); ok {
+				err := temp.Scan(input)
+				return err
+			}
+		}
 		return fmt.Errorf("can not assign time to type: %v", value.Type().Name())
 	}
 	return nil
@@ -539,6 +577,16 @@ func setFieldValue(fieldValue reflect.Value, cust *customType, input interface{}
 	if fieldValue.Kind() == reflect.Interface {
 		fieldValue.Set(reflect.ValueOf(input))
 	}
+	//if fieldValue.CanAddr() {
+	//	if scan, ok := fieldValue.Addr().Interface().(sql.Scanner); ok {
+	//		return scan.Scan(input)
+	//	}
+	//} else {
+	//	if scan, ok := fieldValue.Interface().(sql.Scanner); ok {
+	//		return scan.Scan(input)
+	//	}
+	//}
+
 	switch val := input.(type) {
 	case int64:
 		return setNumber(fieldValue, float64(val))
@@ -590,6 +638,17 @@ func setBFile(value reflect.Value, input BFile) error {
 	case tyBFile:
 		value.Set(reflect.ValueOf(input))
 	default:
+		if temp, ok := value.Interface().(sql.Scanner); ok {
+			if temp != nil && !reflect.ValueOf(temp).IsNil() {
+				return temp.Scan(input)
+			}
+		}
+		if value.CanAddr() {
+			if temp, ok := value.Addr().Interface().(sql.Scanner); ok {
+				err := temp.Scan(input)
+				return err
+			}
+		}
 		return fmt.Errorf("can't assign BFILE to type: %v", value.Type().Name())
 	}
 	return nil
@@ -623,18 +682,23 @@ func setUDTObject(value reflect.Value, cust *customType, input []ParameterInfo) 
 		return setUDTObject(value.Elem(), cust, input)
 	}
 	if value.Kind() == reflect.Slice || value.Kind() == reflect.Array {
-		arrayObj := reflect.MakeSlice(reflect.SliceOf(cust.typ), 0, len(input))
-		for _, par := range input {
-			if temp, ok := par.oPrimValue.([]ParameterInfo); ok {
-				tempObj2 := reflect.New(cust.typ)
-				err := setFieldValue(tempObj2.Elem(), par.cusType, temp)
-				if err != nil {
-					return err
-				}
-				arrayObj = reflect.Append(arrayObj, tempObj2.Elem())
-			}
-		}
-		value.Set(arrayObj)
+		return setArray(value, input)
+		//if cust.isRegularArray() {
+		//
+		//} else {
+		//	arrayObj := reflect.MakeSlice(reflect.SliceOf(cust.typ), 0, len(input))
+		//	for _, par := range input {
+		//		if temp, ok := par.oPrimValue.([]ParameterInfo); ok {
+		//			tempObj2 := reflect.New(cust.typ)
+		//			err := setFieldValue(tempObj2.Elem(), par.cusType, temp)
+		//			if err != nil {
+		//				return err
+		//			}
+		//			arrayObj = reflect.Append(arrayObj, tempObj2.Elem())
+		//		}
+		//	}
+		//	value.Set(arrayObj)
+		//}
 	} else {
 		tempObj := reflect.New(cust.typ)
 		for _, par := range input {
@@ -690,16 +754,13 @@ func setLob(value reflect.Value, input Lob) error {
 		return ret, nil
 	}
 	var strConv converters.IStringConverter
-	switch value.Kind() {
-	case reflect.String:
+	switch value.Type() {
+	case tyString:
 		strConv, err = getStrConv()
 		if err != nil {
 			return err
 		}
 		value.SetString(strConv.Decode(lobData))
-		return nil
-	}
-	switch value.Type() {
 	case tyNullString:
 		strConv, err = getStrConv()
 		if err != nil {
@@ -744,6 +805,17 @@ func setLob(value reflect.Value, input Lob) error {
 	case tyBytes:
 		value.Set(reflect.ValueOf(lobData))
 	default:
+		if temp, ok := value.Interface().(sql.Scanner); ok {
+			if temp != nil && !reflect.ValueOf(temp).IsNil() {
+				return temp.Scan(lobData)
+			}
+		}
+		if value.CanAddr() {
+			if temp, ok := value.Addr().Interface().(sql.Scanner); ok {
+				err := temp.Scan(lobData)
+				return err
+			}
+		}
 		return fmt.Errorf("can't assign LOB to type: %v", value.Type().Name())
 	}
 	return nil
@@ -787,19 +859,15 @@ func setString(value reflect.Value, input string) error {
 		}
 		return floatErr
 	}
-	switch value.Kind() {
-	case reflect.String:
-		value.SetString(input)
-		return nil
-	case reflect.Bool:
+	switch value.Type() {
+	case tyBool:
 		if strings.ToLower(input) == "true" {
 			value.SetBool(true)
 		} else {
 			value.SetBool(false)
 		}
-		return nil
-	}
-	switch value.Type() {
+	case tyString:
+		value.SetString(input)
 	case tyNullString:
 		value.Set(reflect.ValueOf(sql.NullString{input, true}))
 	case tyNullByte:
@@ -869,6 +937,17 @@ func setString(value reflect.Value, input string) error {
 	case tyNClob:
 		value.Set(reflect.ValueOf(NClob{String: input, Valid: true}))
 	default:
+		if temp, ok := value.Interface().(sql.Scanner); ok {
+			if temp != nil && !reflect.ValueOf(temp).IsNil() {
+				return temp.Scan(input)
+			}
+		}
+		if value.CanAddr() {
+			if temp, ok := value.Addr().Interface().(sql.Scanner); ok {
+				err := temp.Scan(input)
+				return err
+			}
+		}
 		return fmt.Errorf("can not assign string to type: %v", value.Type().Name())
 	}
 	return nil
@@ -912,15 +991,11 @@ func setNumber(value reflect.Value, input float64) error {
 		value.SetFloat(input)
 		return nil
 	}
-	switch value.Kind() {
-	case reflect.Bool:
-		value.SetBool(input != 0)
-		return nil
-	case reflect.String:
-		value.SetString(fmt.Sprintf("%v", input))
-		return nil
-	}
 	switch value.Type() {
+	case tyBool:
+		value.SetBool(input != 0)
+	case tyString:
+		value.SetString(fmt.Sprintf("%v", input))
 	case tyNullString:
 		value.Set(reflect.ValueOf(sql.NullString{fmt.Sprintf("%v", input), true}))
 	case tyNullByte:
@@ -938,40 +1013,74 @@ func setNumber(value reflect.Value, input float64) error {
 	case tyNullNVarChar:
 		value.Set(reflect.ValueOf(NullNVarChar{NVarChar(fmt.Sprintf("%v", input)), true}))
 	default:
+		if temp, ok := value.Interface().(sql.Scanner); ok {
+			if temp != nil && !reflect.ValueOf(temp).IsNil() {
+				return temp.Scan(input)
+			}
+		}
+		if value.CanAddr() {
+			if temp, ok := value.Addr().Interface().(sql.Scanner); ok {
+				err := temp.Scan(input)
+				return err
+			}
+		}
 		return fmt.Errorf("can not assign number to type: %v", value.Type().Name())
 	}
 	return nil
 }
 
 func isBadConn(err error) bool {
-	return errors.Is(err, io.EOF) || errors.Is(err, syscall.EPIPE)
-}
-
-func collectLocators(pars []ParameterInfo) [][]byte {
-	output := make([][]byte, 0, 10)
-	for _, par := range pars {
-		switch value := par.iPrimValue.(type) {
-		case *Lob:
-			if value != nil && value.sourceLocator != nil {
-				output = append(output, value.sourceLocator)
-			}
-		case *BFile:
-			if value != nil && value.lob.sourceLocator != nil {
-				output = append(output, value.lob.sourceLocator)
-			}
-		case []ParameterInfo:
-			temp := collectLocators(value)
-			output = append(output, temp...)
+	var opError *net.OpError
+	var oraError *network.OracleError
+	switch {
+	case errors.Is(err, io.EOF):
+		return true
+	case errors.Is(err, syscall.EPIPE):
+		return true
+	case errors.As(err, &opError):
+		if opError.Net == "tcp" && opError.Op == "write" {
+			return true
 		}
+	case errors.As(err, &oraError):
+		return oraError.Bad()
 	}
-	return output
+	return false
 }
 
-//func initializePtr(v interface{}) {
-//	rv := reflect.ValueOf(v).Elem()
-//	rv.Set(reflect.New(rv.Type().Elem()))
+//func collectLocators(pars []ParameterInfo) [][]byte {
+//	output := make([][]byte, 0, 10)
+//	for _, par := range pars {
+//		output = append(output, par.collectLocator()...)
+//switch value := par.iPrimValue.(type) {
+//case *Lob:
+//	if value != nil && value.sourceLocator != nil {
+//		output = append(output, value.sourceLocator)
+//	}
+//case *BFile:
+//	if value != nil && value.lob.sourceLocator != nil {
+//		output = append(output, value.lob.sourceLocator)
+//	}
+//case []ParameterInfo:
+//	temp := collectLocators(value)
+//	output = append(output, temp...)
+//}
+//	}
+//	return output
 //}
 
+//	func initializePtr(v interface{}) {
+//		rv := reflect.ValueOf(v).Elem()
+//		rv.Set(reflect.New(rv.Type().Elem()))
+//	}
+func getTOID2(conn *sql.DB, owner, typeName string) ([]byte, error) {
+	var toid []byte
+	err := conn.QueryRow(`SELECT type_oid FROM ALL_TYPES WHERE UPPER(OWNER)=:1 AND UPPER(TYPE_NAME)=:2`,
+		strings.ToUpper(owner), strings.ToUpper(typeName)).Scan(&toid)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = fmt.Errorf("type: %s is not present or wrong type name", typeName)
+	}
+	return toid, err
+}
 func getTOID(conn *Connection, owner, typeName string) ([]byte, error) {
 	sqlText := `SELECT type_oid FROM ALL_TYPES WHERE UPPER(OWNER)=:1 AND UPPER(TYPE_NAME)=:2`
 	stmt := NewStmt(sqlText, conn)
@@ -1015,77 +1124,264 @@ func encodeObject(session *network.Session, objectData []byte, isArray bool) []b
 	fieldsData.Write(objectData)
 	return fieldsData.Bytes()
 }
+func putUDTAttributes(input *customType, pars []ParameterInfo, index int) ([]ParameterInfo, int) {
+	oPrimValue := make([]ParameterInfo, 0, len(input.attribs))
+	for _, attrib := range input.attribs {
+		if attrib.cusType != nil && !attrib.cusType.isArray {
+			var tempValue []ParameterInfo
+			tempValue, index = putUDTAttributes(attrib.cusType, pars, index)
+			attrib.oPrimValue = tempValue
+			oPrimValue = append(oPrimValue, attrib)
+		} else {
+			oPrimValue = append(oPrimValue, pars[index])
+			index++
+		}
+	}
+	return oPrimValue, index
+}
+func getUDTAttributes(input *customType, value reflect.Value) []ParameterInfo {
+	output := make([]ParameterInfo, 0, 10)
+	for _, attrib := range input.attribs {
+		fieldValue := reflect.Value{}
+		if value.IsValid() && value.Kind() == reflect.Struct {
+			if fieldIndex, ok := input.fieldMap[attrib.Name]; ok {
+				fieldValue = value.Field(fieldIndex)
+			}
+		}
+		// if attribute is a nested type and not array
+		if attrib.cusType != nil && !attrib.cusType.isArray {
+			output = append(output, getUDTAttributes(attrib.cusType, fieldValue)...)
+		} else {
+			if isArrayValue(fieldValue) {
+				attrib.MaxNoOfArrayElements = 1
+			}
+			if fieldValue.IsValid() {
+				attrib.Value = fieldValue.Interface()
+			}
 
-func decodeObject(conn *Connection, parent *ParameterInfo) error {
+			output = append(output, attrib)
+		}
+	}
+	return output
+}
+
+func isArrayValue(val interface{}) bool {
+	tyVal := reflect.TypeOf(val)
+	if tyVal == nil {
+		return false
+	}
+	for tyVal.Kind() == reflect.Ptr {
+		tyVal = tyVal.Elem()
+	}
+	if tyVal != tyBytes && (tyVal.Kind() == reflect.Array || tyVal.Kind() == reflect.Slice) {
+		return true
+	}
+	return false
+}
+func decodeObject(conn *Connection, parent *ParameterInfo, temporaryLobs *[][]byte) error {
 	session := conn.session
-	newState := network.SessionState{InBuffer: parent.BValue}
-	session.SaveState(&newState)
-	objectType, err := session.GetByte()
-	if err != nil {
-		return err
-	}
-	ctl, err := session.GetInt(4, true, true)
-	if err != nil {
-		return err
-	}
-	if ctl == 0xFE {
-		_, err = session.GetInt(4, false, true)
+	if parent.parent == nil {
+		newState := network.SessionState{InBuffer: parent.BValue}
+		session.SaveState(&newState)
+		defer session.LoadState()
+		objectType, err := session.GetByte()
 		if err != nil {
 			return err
 		}
-	}
-	switch objectType {
-	case 0x88:
-		_ /*attribsLen*/, err := session.GetInt(2, true, true)
+		ctl, err := session.GetInt(4, true, true)
 		if err != nil {
 			return err
 		}
-
-		itemsLen, err := session.GetInt(2, false, true)
-		if err != nil {
-			return err
-		}
-		pars := make([]ParameterInfo, 0, itemsLen)
-		for x := 0; x < itemsLen; x++ {
-			tempPar := parent.clone()
-			tempPar.Direction = parent.Direction
-			ctlByte, err := session.GetByte()
+		if ctl == 0xFE {
+			_, err = session.GetInt(4, false, true)
 			if err != nil {
 				return err
 			}
-			var objectBufferSize int
-			if ctlByte == 0xFE {
-				objectBufferSize, err = session.GetInt(4, false, true)
+		}
+		switch objectType {
+		case 0x88:
+			_ /*attribsLen*/, err := session.GetInt(2, true, true)
+			if err != nil {
+				return err
+			}
+
+			itemsLen, err := session.GetInt(2, false, true)
+			if err != nil {
+				return err
+			}
+			pars := make([]ParameterInfo, 0, itemsLen)
+			for x := 0; x < itemsLen; x++ {
+				var tempPar = parent.cusType.attribs[0]
+				//if parent.cusType.isRegularArray() {
+				//
+				//} else {
+				//	tempPar = parent.clone()
+				//}
+
+				tempPar.Direction = parent.Direction
+				if tempPar.DataType == XMLType {
+					ctlByte, err := session.GetByte()
+					if err != nil {
+						return err
+					}
+					var objectBufferSize int
+					if ctlByte == 0xFE {
+						objectBufferSize, err = session.GetInt(4, false, true)
+						if err != nil {
+							return err
+						}
+					} else {
+						objectBufferSize = int(ctlByte)
+					}
+					tempPar.BValue, err = session.GetBytes(objectBufferSize)
+					if err != nil {
+						return err
+					}
+					err = decodeObject(conn, &tempPar, temporaryLobs)
+				} else {
+					err = tempPar.decodePrimValue(conn, temporaryLobs, true)
+				}
 				if err != nil {
 					return err
 				}
-			} else {
-				objectBufferSize = int(ctlByte)
+				pars = append(pars, tempPar)
 			}
-			tempPar.BValue, err = session.GetBytes(objectBufferSize)
-			if err != nil {
-				return err
+			parent.oPrimValue = pars
+		case 0x84:
+			//pars := make([]ParameterInfo, 0, len(parent.cusType.attribs))
+			// collect all attributes in one list
+			//pars := getUDTAttributes(parent.cusType, reflect.Value{})
+			pars := make([]ParameterInfo, 0, 10)
+			for _, attrib := range parent.cusType.attribs {
+				attrib.Direction = parent.Direction
+				attrib.parent = parent
+				// check if this an object or array and comming value is nil
+				if attrib.DataType == XMLType {
+					temp, err := session.Peek(1)
+					if err != nil {
+						return err
+
+					}
+					if temp[0] == 0xFD || temp[0] == 0xFF {
+						_, err = session.GetByte()
+						if err != nil {
+							return err
+						}
+					} else {
+						if attrib.cusType.isArray {
+							attrib.parent = nil
+							nb, err := session.GetByte()
+							if err != nil {
+								return err
+							}
+							var size int
+							switch nb {
+							case 0:
+								size = 0
+							case 0xFE:
+								size, err = session.GetInt(4, false, true)
+								if err != nil {
+									return err
+								}
+							default:
+								size = int(nb)
+							}
+							if size > 0 {
+								attrib.BValue, err = session.GetBytes(size)
+								if err != nil {
+									return err
+								}
+							}
+						}
+						err = decodeObject(conn, &attrib, temporaryLobs)
+						if err != nil {
+							return err
+						}
+					}
+				} else {
+					err := attrib.decodePrimValue(conn, temporaryLobs, true)
+					if err != nil {
+						return err
+					}
+				}
+				//err = attrib.decodePrimValue(conn, temporaryLobs, true)
+				//if err != nil {
+				//	return err
+				//}
+				pars = append(pars, attrib)
 			}
-			err = decodeObject(conn, &tempPar)
-			if err != nil {
-				return err
-			}
-			pars = append(pars, tempPar)
+			parent.oPrimValue = pars
+			//for index, _ := range pars {
+			//	pars[index].Direction = parent.Direction
+			//	pars[index].parent = parent
+			//	// if we get 0xFD this means null object
+			//	err = pars[index].decodePrimValue(conn, temporaryLobs, true)
+			//	if err != nil {
+			//		return err
+			//	}
+			//}
+			// fill pars in its place in sub types
+			//parent.oPrimValue, _ = putUDTAttributes(parent.cusType, pars, 0)
 		}
-		parent.oPrimValue = pars
-	case 0x84:
-		pars := make([]ParameterInfo, 0, len(parent.cusType.attribs))
+	} else {
+		pars := make([]ParameterInfo, 0, 10)
 		for _, attrib := range parent.cusType.attribs {
-			tempPar := attrib
-			tempPar.Direction = parent.Direction
-			err = tempPar.decodePrimValue(conn, true)
-			if err != nil {
-				return err
+			attrib.Direction = parent.Direction
+			attrib.parent = parent
+			// check if this an object or array and comming value is nil
+			if attrib.DataType == XMLType {
+				temp, err := session.Peek(1)
+				if err != nil {
+					return err
+
+				}
+				if temp[0] == 0xFD || temp[0] == 0xFF {
+					_, err = session.GetByte()
+					if err != nil {
+						return err
+					}
+				} else {
+					if attrib.cusType.isArray {
+						attrib.parent = nil
+						nb, err := session.GetByte()
+						if err != nil {
+							return err
+						}
+						var size int
+						switch nb {
+						case 0:
+							size = 0
+						case 0xFE:
+							size, err = session.GetInt(4, false, true)
+							if err != nil {
+								return err
+							}
+						default:
+							size = int(nb)
+						}
+						if size > 0 {
+							attrib.BValue, err = session.GetBytes(size)
+							if err != nil {
+								return err
+							}
+						}
+					}
+					err = decodeObject(conn, &attrib, temporaryLobs)
+					if err != nil {
+						return err
+					}
+				}
+			} else {
+				err := attrib.decodePrimValue(conn, temporaryLobs, true)
+				if err != nil {
+					return err
+				}
 			}
-			pars = append(pars, tempPar)
+
+			pars = append(pars, attrib)
 		}
 		parent.oPrimValue = pars
 	}
-	_ = session.LoadState()
+
 	return nil
 }

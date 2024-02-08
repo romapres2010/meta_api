@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/antonmedv/expr/vm"
+	"github.com/expr-lang/expr/vm"
 
 	_err "github.com/romapres2010/meta_api/pkg/common/error"
 	_recover "github.com/romapres2010/meta_api/pkg/common/recover"

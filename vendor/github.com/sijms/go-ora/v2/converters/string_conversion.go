@@ -22,24 +22,23 @@ type StringConverter struct {
 	dBuffer   []int
 	dBuffer2  []int
 	eBuffer   map[int]int
+	leading   map[int]int
 }
 
 func MaxBytePerChar(charsetID int) int {
 	switch charsetID {
-	case 0x33D:
-		return 2
-	case 0x33E:
-		fallthrough
-	case 0x33F:
-		return 3
-	case 0x340:
-		return 2
-	case 0x352:
-		fallthrough
-	case 0x353:
-		fallthrough
+	case 0x33D, 0x348, 0x34D, 0x34E, 0x352, 0x353, 0x35D, 0x361, 0x362, 0x363, 0x364, 0x3E0:
+		return 3 // TLBConv12Byte
+	case 0x340, 0x342, 0x344, 0x346:
+		return 3 // TLBConvSJIS
+	case 0x33E, 0x33F, 0x345:
+		return 4 // TLBConvJAEUC
+	case 0x35C, 0x35F:
+		return 4 // TLBConvZHTEUC
+	case 0x341, 0x343, 0x34A, 0x355, 0x360:
+		return 4 //TLBConvShift
 	case 0x354:
-		return 2
+		return 3 // TLBConvGBK
 	case 870:
 		fallthrough
 	case 871:
@@ -132,6 +131,19 @@ func (conv *StringConverter) Encode(input string) []byte {
 	}
 }
 
+func (conv *StringConverter) toUnicodeChar(ch, leading int) int {
+	index1, index2 := (ch>>8)&0xFF+leading, ch&0xFF
+	char1 := conv.dBuffer[index1]
+	if char1 == 0xFFFF {
+		return conv.dReplace
+	}
+	output := conv.dBuffer2[char1+index2]
+	if output == 0xFFFF {
+		return conv.dReplace
+	}
+	return output
+}
+
 func (conv *StringConverter) Decode(input []byte) string {
 	if len(input) == 0 {
 		return ""
@@ -174,145 +186,152 @@ func (conv *StringConverter) Decode(input []byte) string {
 			index += 2
 		}
 		return string(utf16.Decode(output))
-	case 0x33D:
-		fallthrough
-	case 0x352:
-		fallthrough
-	case 0x353:
+	case 0x341, 0x343, 0x34A, 0x355, 0x360: //TLBConvShift
 		index := 0
 		result := 0
 		output := make([]uint16, 0, len(input))
+		shiftIn := true
 		for index < len(input) {
-			if input[index] > 127 {
+			if input[index] == 15 {
+				shiftIn = true
+				continue
+			} else if input[index] == 14 {
+				shiftIn = false
+				continue
+			}
+			if shiftIn {
+				result = int(input[index])
+				index++
+			} else {
 				if index+1 >= len(input) {
 					return string(input)
 				}
 				result = int(binary.BigEndian.Uint16(input[index:]))
-				index++
-			} else {
-				result = int(input[index])
+				index += 2
 			}
-			index++
-			index1, index2 := (result>>8)&0xFF, result&0xFF
-			char1 := conv.dBuffer[index1]
-			if char1 == 0xFFFF {
-				output = append(output, uint16(conv.dReplace))
-				continue
-			}
-			char := conv.dBuffer2[char1+index2]
-			if char == 0xFFFF {
-				output = append(output, uint16(conv.dReplace))
-				continue
-			}
+			char := conv.toUnicodeChar(result, 0)
 			if uint(char) > 0xFFFF {
 				output = append(output, uint16(char>>16))
 			}
 			output = append(output, uint16(char))
 		}
 		return string(utf16.Decode(output))
-	case 0x354:
+	case 0x35C, 0x35F: // TLBConvZHTEUC
 		index := 0
 		result := 0
 		output := make([]uint16, 0, len(input))
 		for index < len(input) {
-			if input[index] > 128 {
+			leading := 0
+			result = int(input[index])
+			if result > 127 {
 				if index+1 >= len(input) {
 					return string(input)
 				}
 				result = int(binary.BigEndian.Uint16(input[index:]))
+				for key, value := range conv.leading {
+					if result == key {
+						leading = value
+						if index+2 >= len(input) {
+							return string(input)
+						}
+						result = int(binary.BigEndian.Uint32(input[index:]))
+						index += 2
+						break
+					}
+				}
 				index++
-			} else {
-				result = int(input[index])
 			}
 			index++
-			index1, index2 := (result>>8)&0xFF, result&0xFF
-			char1 := conv.dBuffer[index1]
-			if char1 == 0xFFFF {
-				output = append(output, uint16(conv.dReplace))
-				continue
-			}
-			char := conv.dBuffer2[char1+index2]
-			if char == 0xFFFF {
-				output = append(output, uint16(conv.dReplace))
-				continue
-			}
+			char := conv.toUnicodeChar(result, leading)
 			if uint(char) > 0xFFFF {
 				output = append(output, uint16(char>>16))
 			}
 			output = append(output, uint16(char))
 		}
 		return string(utf16.Decode(output))
-	case 0x33E:
-		fallthrough
-	case 0x33F:
+	case 0x33D, 0x348, 0x34D, 0x34E, 0x352, 0x353, 0x35D, 0x361, 0x362, 0x363, 0x364, 0x3E0: // TLBConv12Byte
 		index := 0
-		num6 := 0
-		charWidth := 0
 		result := 0
 		output := make([]uint16, 0, len(input))
 		for index < len(input) {
-			if input[index] == 0x8F {
-				charWidth = 3
-				num6 = 0x100
-				index++
-				if index+2 > len(input) {
+			result = int(input[index])
+			if result > 127 {
+				if index+1 >= len(input) {
 					return string(input)
 				}
 				result = int(binary.BigEndian.Uint16(input[index:]))
-				index--
-			} else if input[index] > 0x7F {
-				charWidth = 2
-				result = int(binary.BigEndian.Uint16(input[index:]))
-			} else {
-				charWidth = 1
-				result = int(input[index])
+				index++
 			}
-			index += charWidth
-			index1 := ((result >> 8) & 0xFF) + num6
-			index2 := result & 0xFF
-			char1 := conv.dBuffer[index1]
-			if char1 == 0xFFFF {
-				output = append(output, uint16(conv.dReplace))
-				continue
-			}
-			char := conv.dBuffer2[char1+index2]
-			if char == 0xFFFF {
-				output = append(output, uint16(conv.dReplace))
-				continue
-			}
+			index++
+			char := conv.toUnicodeChar(result, 0)
 			if uint(char) > 0xFFFF {
 				output = append(output, uint16(char>>16))
 			}
 			output = append(output, uint16(char))
 		}
 		return string(utf16.Decode(output))
-	case 0x340:
+	case 0x354: // TLBConvGBK
 		index := 0
 		result := 0
 		output := make([]uint16, 0, len(input))
 		for index < len(input) {
-			if input[index] > 223 || input[index] > 127 && input[index] < 161 {
+			result = int(input[index])
+			if result > 128 {
 				if index+1 >= len(input) {
 					return string(input)
 				}
 				result = int(binary.BigEndian.Uint16(input[index:]))
 				index++
-			} else {
-				result = int(input[index])
 			}
 			index++
-			index1 := (result >> 8) & 0xFF
-			index2 := result & 0xFF
-			char1 := conv.dBuffer[index1]
-			if char1 == 0xFFFF {
-				output = append(output, uint16(conv.dReplace))
-				continue
+			char := conv.toUnicodeChar(result, 0)
+			if uint(char) > 0xFFFF {
+				output = append(output, uint16(char>>16))
 			}
-			char := conv.dBuffer2[char1+index2]
-			if char == 0xFFFF {
-				output = append(output, uint16(conv.dReplace))
-				continue
+			output = append(output, uint16(char))
+		}
+		return string(utf16.Decode(output))
+	case 0x33E, 0x33F, 0x345: // TLBConvJAEUC
+		index := 0
+		result := 0
+		output := make([]uint16, 0, len(input))
+		for index < len(input) {
+			leading := 0
+			result = int(input[index])
+			if result == 0x8F {
+				leading = 0x100
+				index++
 			}
+			if result > 0x7F {
+				if index+1 >= len(input) {
+					return string(input)
+				}
+				result = int(binary.BigEndian.Uint16(input[index:]))
+				index++
+			}
+			index++
+			char := conv.toUnicodeChar(result, leading)
+			if uint(char) > 0xFFFF {
+				output = append(output, uint16(char>>16))
+			}
+			output = append(output, uint16(char))
+		}
+		return string(utf16.Decode(output))
+	case 0x340, 0x342, 0x344, 0x346: // TLBConvSJIS
+		index := 0
+		result := 0
+		output := make([]uint16, 0, len(input))
+		for index < len(input) {
+			result = int(input[index])
+			if result > 223 || result > 127 && result < 161 {
+				if index+1 >= len(input) {
+					return string(input)
+				}
+				result = int(binary.BigEndian.Uint16(input[index:]))
+				index++
+			}
+			index++
+			char := conv.toUnicodeChar(result, 0)
 			if uint(char) > 0xFFFF {
 				output = append(output, uint16(char>>16))
 			}

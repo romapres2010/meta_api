@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/antonmedv/expr"
+	"github.com/expr-lang/expr"
 	"github.com/google/uuid"
 	"gopkg.in/guregu/null.v4"
 

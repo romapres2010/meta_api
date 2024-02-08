@@ -8,7 +8,7 @@ metadata:
 data:
   APP_CONFIG_FILE: /app/defcfg/app.global.yaml
   APP_HTTP_PORT: "8080"
-  APP_HTTP_LISTEN_SPEC: 0.0.0.0:8080
+  APP_HTTP_LISTEN_SPEC: 0.0.0.0:80801/
   APP_LOG_LEVEL: DEBUG
   APP_LOG_FILE: /app/log/app.log
   APP_PG_HOST: dev-app-db
