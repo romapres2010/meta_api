@@ -15,6 +15,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/sijms/go-ora/v2/lazy_init"
+
 	"github.com/sijms/go-ora/v2/converters"
 	"github.com/sijms/go-ora/v2/network"
 )
@@ -45,6 +47,7 @@ var (
 	tyRefCursor       = reflect.TypeOf((*RefCursor)(nil)).Elem()
 	tyPLBool          = reflect.TypeOf((*PLBool)(nil)).Elem()
 	tyObject          = reflect.TypeOf((*Object)(nil)).Elem()
+	tyNumber          = reflect.TypeOf((*Number)(nil)).Elem()
 )
 
 func refineSqlText(text string) string {
@@ -58,7 +61,6 @@ func refineSqlText(text string) string {
 		switch ch {
 		case '\\':
 			// bypass next character
-			index++
 			continue
 		case '/':
 			if index+1 < length && text[index+1] == '*' {
@@ -99,14 +101,22 @@ func refineSqlText(text string) string {
 	}
 	return strings.TrimSpace(string(textBuffer))
 }
-func parseSqlText(text string) ([]string, error) {
+
+var parameterNameRegexp = lazy_init.NewLazyInit(func() (interface{}, error) {
+	return regexp.Compile(`:(\w+)`)
+})
+
+func parseQueryParametersNames(text string) (names []string, err error) {
 	refinedSql := refineSqlText(text)
-	reg, err := regexp.Compile(`:(\w+)`)
+
+	var parameterNameRegexpAny interface{}
+	parameterNameRegexpAny, err = parameterNameRegexp.GetValue()
 	if err != nil {
 		return nil, err
 	}
-	names := make([]string, 0, 10)
-	matches := reg.FindAllStringSubmatch(refinedSql, -1)
+
+	names = make([]string, 0, 10)
+	matches := parameterNameRegexpAny.(*regexp.Regexp).FindAllStringSubmatch(refinedSql, -1)
 	for _, match := range matches {
 		if len(match) > 1 {
 			names = append(names, match[1])
@@ -184,6 +194,7 @@ func tSigned(input reflect.Type) bool {
 		return false
 	}
 }
+
 func tUnsigned(input reflect.Type) bool {
 	switch input.Kind() {
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
@@ -192,15 +203,19 @@ func tUnsigned(input reflect.Type) bool {
 		return false
 	}
 }
+
 func tInteger(input reflect.Type) bool {
 	return tSigned(input) || tUnsigned(input)
 }
+
 func tFloat(input reflect.Type) bool {
 	return input.Kind() == reflect.Float32 || input.Kind() == reflect.Float64
 }
+
 func tNumber(input reflect.Type) bool {
 	return tInteger(input) || tFloat(input) || input == tyBool
 }
+
 func tNullNumber(input reflect.Type) bool {
 	switch input {
 	case tyNullBool, tyNullByte, tyNullInt16, tyNullInt32, tyNullInt64:
@@ -259,85 +274,49 @@ func getBool(col interface{}) (bool, error) {
 	rValue := reflect.ValueOf(col)
 	return rValue.Bool(), nil
 }
-func getNumber(col interface{}) (interface{}, error) {
-	var err error
-	col, err = getValue(col)
-	if err != nil {
-		return int64(0), err
-	}
-	if col == nil {
-		return int64(0), nil
-	}
-	rType := reflect.TypeOf(col)
-	rValue := reflect.ValueOf(col)
-	if tSigned(rType) {
-		return rValue.Int(), nil
-	}
-	if tUnsigned(rType) {
-		return rValue.Uint(), nil
-	}
-	if f32, ok := col.(float32); ok {
-		return strconv.ParseFloat(fmt.Sprint(f32), 64)
-	}
-	if tFloat(rType) {
-		return rValue.Float(), nil
-	}
-	switch rType.Kind() {
-	case reflect.Bool:
-		if rValue.Bool() {
-			return int64(1), nil
-		} else {
-			return int64(0), nil
-		}
-	case reflect.String:
-		tempFloat, err := strconv.ParseFloat(rValue.String(), 64)
-		if err != nil {
-			return 0, err
-		}
-		return tempFloat, nil
-	default:
-		return 0, errors.New("conversion of unsupported type to number")
-	}
-}
+
+//func getNumber(col interface{}) (*Number, error) {
+//
+//}
 
 // get prim float64 from supported types
-func getFloat(col interface{}) (float64, error) {
-	var err error
-	col, err = getValue(col)
-	if err != nil {
-		return 0, err
-	}
-	if col == nil {
-		return 0, nil
-	}
-	rType := reflect.TypeOf(col)
-	rValue := reflect.ValueOf(col)
-	if tInteger(rType) {
-		return float64(rValue.Int()), nil
-	}
-	if f32, ok := col.(float32); ok {
-		return strconv.ParseFloat(fmt.Sprint(f32), 64)
-	}
-	if tFloat(rType) {
-		return rValue.Float(), nil
-	}
-	switch rType.Kind() {
-	case reflect.Bool:
-		if rValue.Bool() {
-			return 1, nil
-		} else {
-			return 0, nil
-		}
-	case reflect.String:
-		tempFloat, err := strconv.ParseFloat(rValue.String(), 64)
-		if err != nil {
-			return 0, err
-		}
-		return tempFloat, nil
-	default:
-		return 0, errors.New("conversion of unsupported type to float")
-	}
-}
+//func getFloat(col interface{}) (float64, error) {
+//	var err error
+//	col, err = getValue(col)
+//	if err != nil {
+//		return 0, err
+//	}
+//	if col == nil {
+//		return 0, nil
+//	}
+//	rType := reflect.TypeOf(col)
+//	rValue := reflect.ValueOf(col)
+//	if tInteger(rType) {
+//		return float64(rValue.Int()), nil
+//	}
+//	if f32, ok := col.(float32); ok {
+//		return strconv.ParseFloat(fmt.Sprint(f32), 64)
+//	}
+//	if tFloat(rType) {
+//		return rValue.Float(), nil
+//	}
+//	switch rType.Kind() {
+//	case reflect.Bool:
+//		if rValue.Bool() {
+//			return 1, nil
+//		} else {
+//			return 0, nil
+//		}
+//	case reflect.String:
+//		tempFloat, err := strconv.ParseFloat(rValue.String(), 64)
+//		if err != nil {
+//			return 0, err
+//		}
+//		return tempFloat, nil
+//	default:
+//		return 0, errors.New("conversion of unsupported type to float")
+//	}
+//}
 
 // get prim int64 value from supported types
 func getInt(col interface{}) (int64, error) {
@@ -457,9 +436,6 @@ func getLob(col interface{}, conn *Connection) (*Lob, error) {
 	case []byte:
 		byteVar = val
 	case Blob:
-		if !val.Valid {
-			return nil, nil
-		}
 		byteVar = val.Data
 	}
 	if len(stringVar) > 0 {
@@ -500,7 +476,7 @@ func setBytes(value reflect.Value, input []byte) error {
 	case tyNVarChar:
 		value.Set(reflect.ValueOf(NVarChar(input)))
 	case tyBlob:
-		value.Set(reflect.ValueOf(Blob{Data: input, Valid: true}))
+		value.Set(reflect.ValueOf(Blob{Data: input}))
 	case tyClob:
 		value.Set(reflect.ValueOf(Clob{String: string(input), Valid: true}))
 	case tyNClob:
@@ -525,6 +501,7 @@ func setBytes(value reflect.Value, input []byte) error {
 	}
 	return nil
 }
+
 func setTime(value reflect.Value, input time.Time) error {
 	if value.Kind() == reflect.Ptr {
 		if value.IsNil() {
@@ -565,17 +542,19 @@ func setTime(value reflect.Value, input time.Time) error {
 	}
 	return nil
 }
-func setFieldValue(fieldValue reflect.Value, cust *customType, input interface{}) error {
 
-	//input should be one of primitive values
+func setFieldValue(fieldValue reflect.Value, cust *customType, input interface{}) error {
+	// input should be one of primitive values
 	if input == nil {
 		return setNull(fieldValue)
 	}
 	if fieldValue.Kind() == reflect.Ptr && fieldValue.Elem().Kind() == reflect.Interface {
 		fieldValue.Elem().Set(reflect.ValueOf(input))
+		return nil
 	}
 	if fieldValue.Kind() == reflect.Interface {
 		fieldValue.Set(reflect.ValueOf(input))
+		return nil
 	}
 	//if fieldValue.CanAddr() {
 	//	if scan, ok := fieldValue.Addr().Interface().(sql.Scanner); ok {
@@ -588,10 +567,14 @@ func setFieldValue(fieldValue reflect.Value, cust *customType, input interface{}
 	//}
 
 	switch val := input.(type) {
-	case int64:
-		return setNumber(fieldValue, float64(val))
-	case float64:
-		return setNumber(fieldValue, val)
+	case int64, float64:
+		num, err := NewNumber(val)
+		if err != nil {
+			return err
+		}
+		return setNumber(fieldValue, num)
+	// case float64:
+	//	return setNumber(fieldValue, val)
 	case string:
 		return setString(fieldValue, val)
 	case time.Time:
@@ -619,14 +602,16 @@ func setFieldValue(fieldValue reflect.Value, cust *customType, input interface{}
 		return fmt.Errorf("unsupported primitive type: %s", fieldValue.Type().Name())
 	}
 }
+
 func setNull(value reflect.Value) error {
 	if value.Kind() == reflect.Ptr && value.IsNil() {
 		return nil
 	}
 	value.Set(reflect.Zero(value.Type()))
-	//value.SetZero()
+	// value.SetZero()
 	return nil
 }
+
 func setBFile(value reflect.Value, input BFile) error {
 	if value.Kind() == reflect.Ptr {
 		if value.IsNil() {
@@ -653,6 +638,7 @@ func setBFile(value reflect.Value, input BFile) error {
 	}
 	return nil
 }
+
 func setArray(value reflect.Value, input []ParameterInfo) error {
 	if value.Kind() == reflect.Ptr {
 		if value.IsNil() {
@@ -702,7 +688,6 @@ func setUDTObject(value reflect.Value, cust *customType, input []ParameterInfo) 
 	} else {
 		tempObj := reflect.New(cust.typ)
 		for _, par := range input {
-
 			if fieldIndex, ok := cust.fieldMap[par.Name]; ok {
 				err := setFieldValue(tempObj.Elem().Field(fieldIndex), par.cusType, par.oPrimValue)
 				if err != nil {
@@ -787,7 +772,8 @@ func setLob(value reflect.Value, input Lob) error {
 		value.Set(reflect.ValueOf(Clob{
 			String:  strConv.Decode(lobData),
 			Valid:   true,
-			locator: input.sourceLocator}))
+			locator: input.sourceLocator,
+		}))
 	case tyNClob:
 		strConv, err = getStrConv()
 		if err != nil {
@@ -796,12 +782,13 @@ func setLob(value reflect.Value, input Lob) error {
 		value.Set(reflect.ValueOf(NClob{
 			String:  strConv.Decode(lobData),
 			Valid:   true,
-			locator: input.sourceLocator}))
+			locator: input.sourceLocator,
+		}))
 	case tyBlob:
 		value.Set(reflect.ValueOf(Blob{
 			Data:    lobData,
-			Valid:   true,
-			locator: input.sourceLocator}))
+			locator: input.sourceLocator,
+		}))
 	case tyBytes:
 		value.Set(reflect.ValueOf(lobData))
 	default:
@@ -860,6 +847,12 @@ func setString(value reflect.Value, input string) error {
 		return floatErr
 	}
 	switch value.Type() {
+	case tyNumber:
+		tempNum, err := NewNumberFromString(input)
+		if err != nil {
+			return err
+		}
+		value.Set(reflect.ValueOf(*tempNum))
 	case tyBool:
 		if strings.ToLower(input) == "true" {
 			value.SetBool(true)
@@ -892,7 +885,7 @@ func setString(value reflect.Value, input string) error {
 		return intErr
 	case tyNullFloat64:
 		if floatErr == nil {
-			value.Set(reflect.ValueOf(sql.NullFloat64{float64(tempInt), true}))
+			value.Set(reflect.ValueOf(sql.NullFloat64{tempFloat, true}))
 		}
 		return floatErr
 	case tyNullBool:
@@ -972,7 +965,7 @@ func setString(value reflect.Value, input string) error {
 //		}
 //	}
 
-func setNumber(value reflect.Value, input float64) error {
+func setNumber(value reflect.Value, input *Number) error {
 	if value.Kind() == reflect.Ptr {
 		if value.IsNil() {
 			value.Set(reflect.New(value.Type().Elem()))
@@ -980,38 +973,82 @@ func setNumber(value reflect.Value, input float64) error {
 		return setNumber(value.Elem(), input)
 	}
 	if tSigned(value.Type()) {
-		value.SetInt(int64(input))
+		temp, err := input.Int64()
+		if err != nil {
+			return err
+		}
+		value.SetInt(temp)
 		return nil
 	}
 	if tUnsigned(value.Type()) {
-		value.SetUint(uint64(input))
+		temp, err := input.Uint64()
+		if err != nil {
+			return err
+		}
+		value.SetUint(temp)
 		return nil
 	}
 	if tFloat(value.Type()) {
-		value.SetFloat(input)
+		temp, err := input.Float64()
+		if err != nil {
+			return err
+		}
+		value.SetFloat(temp)
 		return nil
 	}
 	switch value.Type() {
 	case tyBool:
-		value.SetBool(input != 0)
+		value.SetBool(!input.isZero())
 	case tyString:
-		value.SetString(fmt.Sprintf("%v", input))
+		temp, err := input.String()
+		if err != nil {
+			return err
+		}
+		value.SetString(temp)
 	case tyNullString:
-		value.Set(reflect.ValueOf(sql.NullString{fmt.Sprintf("%v", input), true}))
+		temp, err := input.String()
+		if err != nil {
+			return err
+		}
+		value.Set(reflect.ValueOf(sql.NullString{temp, true}))
 	case tyNullByte:
-		value.Set(reflect.ValueOf(sql.NullByte{uint8(input), true}))
+		temp, err := input.Int64()
+		if err != nil {
+			return err
+		}
+		value.Set(reflect.ValueOf(sql.NullByte{uint8(temp), true}))
 	case tyNullInt16:
-		value.Set(reflect.ValueOf(sql.NullInt16{int16(input), true}))
+		temp, err := input.Int64()
+		if err != nil {
+			return err
+		}
+		value.Set(reflect.ValueOf(sql.NullInt16{int16(temp), true}))
 	case tyNullInt32:
-		value.Set(reflect.ValueOf(sql.NullInt32{int32(input), true}))
+		temp, err := input.Int64()
+		if err != nil {
+			return err
+		}
+		value.Set(reflect.ValueOf(sql.NullInt32{int32(temp), true}))
 	case tyNullInt64:
-		value.Set(reflect.ValueOf(sql.NullInt64{int64(input), true}))
+		temp, err := input.Int64()
+		if err != nil {
+			return err
+		}
+		value.Set(reflect.ValueOf(sql.NullInt64{temp, true}))
 	case tyNullFloat64:
-		value.Set(reflect.ValueOf(sql.NullFloat64{input, true}))
+		temp, err := input.Float64()
+		if err != nil {
+			return err
+		}
+		value.Set(reflect.ValueOf(sql.NullFloat64{temp, true}))
 	case tyNullBool:
-		value.Set(reflect.ValueOf(sql.NullBool{input != 0, true}))
+		value.Set(reflect.ValueOf(sql.NullBool{!input.isZero(), true}))
 	case tyNullNVarChar:
-		value.Set(reflect.ValueOf(NullNVarChar{NVarChar(fmt.Sprintf("%v", input)), true}))
+		temp, err := input.String()
+		if err != nil {
+			return err
+		}
+		value.Set(reflect.ValueOf(NullNVarChar{NVarChar(temp), true}))
 	default:
 		if temp, ok := value.Interface().(sql.Scanner); ok {
 			if temp != nil && !reflect.ValueOf(temp).IsNil() {
@@ -1047,31 +1084,6 @@ func isBadConn(err error) bool {
 	return false
 }
 
-//func collectLocators(pars []ParameterInfo) [][]byte {
-//	output := make([][]byte, 0, 10)
-//	for _, par := range pars {
-//		output = append(output, par.collectLocator()...)
-//switch value := par.iPrimValue.(type) {
-//case *Lob:
-//	if value != nil && value.sourceLocator != nil {
-//		output = append(output, value.sourceLocator)
-//	}
-//case *BFile:
-//	if value != nil && value.lob.sourceLocator != nil {
-//		output = append(output, value.lob.sourceLocator)
-//	}
-//case []ParameterInfo:
-//	temp := collectLocators(value)
-//	output = append(output, temp...)
-//}
-//	}
-//	return output
-//}
-
-//	func initializePtr(v interface{}) {
-//		rv := reflect.ValueOf(v).Elem()
-//		rv.Set(reflect.New(rv.Type().Elem()))
-//	}
 func getTOID2(conn *sql.DB, owner, typeName string) ([]byte, error) {
 	var toid []byte
 	err := conn.QueryRow(`SELECT type_oid FROM ALL_TYPES WHERE UPPER(OWNER)=:1 AND UPPER(TYPE_NAME)=:2`,
@@ -1081,6 +1093,7 @@ func getTOID2(conn *sql.DB, owner, typeName string) ([]byte, error) {
 	}
 	return toid, err
 }
+
 func getTOID(conn *Connection, owner, typeName string) ([]byte, error) {
 	sqlText := `SELECT type_oid FROM ALL_TYPES WHERE UPPER(OWNER)=:1 AND UPPER(TYPE_NAME)=:2`
 	stmt := NewStmt(sqlText, conn)
@@ -1088,8 +1101,10 @@ func getTOID(conn *Connection, owner, typeName string) ([]byte, error) {
 		_ = stmt.Close()
 	}(stmt)
 	var ret []byte
-	rows, err := stmt.Query_([]driver.NamedValue{driver.NamedValue{Value: strings.ToUpper(owner)},
-		driver.NamedValue{Value: strings.ToUpper(typeName)}})
+	rows, err := stmt.Query_([]driver.NamedValue{
+		{Value: strings.ToUpper(owner)},
+		{Value: strings.ToUpper(typeName)},
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -1124,6 +1139,7 @@ func encodeObject(session *network.Session, objectData []byte, isArray bool) []b
 	fieldsData.Write(objectData)
 	return fieldsData.Bytes()
 }
+
 func putUDTAttributes(input *customType, pars []ParameterInfo, index int) ([]ParameterInfo, int) {
 	oPrimValue := make([]ParameterInfo, 0, len(input.attribs))
 	for _, attrib := range input.attribs {
@@ -1139,6 +1155,7 @@ func putUDTAttributes(input *customType, pars []ParameterInfo, index int) ([]Par
 	}
 	return oPrimValue, index
 }
+
 func getUDTAttributes(input *customType, value reflect.Value) []ParameterInfo {
 	output := make([]ParameterInfo, 0, 10)
 	for _, attrib := range input.attribs {
@@ -1178,6 +1195,7 @@ func isArrayValue(val interface{}) bool {
 	}
 	return false
 }
+
 func decodeObject(conn *Connection, parent *ParameterInfo, temporaryLobs *[][]byte) error {
 	session := conn.session
 	if parent.parent == nil {
@@ -1209,9 +1227,15 @@ func decodeObject(conn *Connection, parent *ParameterInfo, temporaryLobs *[][]by
 			if err != nil {
 				return err
 			}
+			if itemsLen == 0xFE {
+				itemsLen, err = session.GetInt(4, false, true)
+				if err != nil {
+					return err
+				}
+			}
 			pars := make([]ParameterInfo, 0, itemsLen)
 			for x := 0; x < itemsLen; x++ {
-				var tempPar = parent.cusType.attribs[0]
+				tempPar := parent.cusType.attribs[0]
 				//if parent.cusType.isRegularArray() {
 				//
 				//} else {
@@ -1248,9 +1272,9 @@ func decodeObject(conn *Connection, parent *ParameterInfo, temporaryLobs *[][]by
 			}
 			parent.oPrimValue = pars
 		case 0x84:
-			//pars := make([]ParameterInfo, 0, len(parent.cusType.attribs))
+			// pars := make([]ParameterInfo, 0, len(parent.cusType.attribs))
 			// collect all attributes in one list
-			//pars := getUDTAttributes(parent.cusType, reflect.Value{})
+			// pars := getUDTAttributes(parent.cusType, reflect.Value{})
 			pars := make([]ParameterInfo, 0, 10)
 			for _, attrib := range parent.cusType.attribs {
 				attrib.Direction = parent.Direction
@@ -1260,7 +1284,6 @@ func decodeObject(conn *Connection, parent *ParameterInfo, temporaryLobs *[][]by
 					temp, err := session.Peek(1)
 					if err != nil {
 						return err
-
 					}
 					if temp[0] == 0xFD || temp[0] == 0xFF {
 						_, err = session.GetByte()
@@ -1270,28 +1293,7 @@ func decodeObject(conn *Connection, parent *ParameterInfo, temporaryLobs *[][]by
 					} else {
 						if attrib.cusType.isArray {
 							attrib.parent = nil
-							nb, err := session.GetByte()
-							if err != nil {
-								return err
-							}
-							var size int
-							switch nb {
-							case 0:
-								size = 0
-							case 0xFE:
-								size, err = session.GetInt(4, false, true)
-								if err != nil {
-									return err
-								}
-							default:
-								size = int(nb)
-							}
-							if size > 0 {
-								attrib.BValue, err = session.GetBytes(size)
-								if err != nil {
-									return err
-								}
-							}
+							attrib.BValue, err = session.GetFixedClr()
 						}
 						err = decodeObject(conn, &attrib, temporaryLobs)
 						if err != nil {
@@ -1333,7 +1335,6 @@ func decodeObject(conn *Connection, parent *ParameterInfo, temporaryLobs *[][]by
 				temp, err := session.Peek(1)
 				if err != nil {
 					return err
-
 				}
 				if temp[0] == 0xFD || temp[0] == 0xFF {
 					_, err = session.GetByte()
@@ -1384,4 +1385,96 @@ func decodeObject(conn *Connection, parent *ParameterInfo, temporaryLobs *[][]by
 	}
 
 	return nil
+}
+
+func parseInputField(structValue reflect.Value, name, _type string, fieldIndex int) (tempPar *ParameterInfo, err error) {
+	tempPar = &ParameterInfo{
+		Name:      name,
+		Direction: Input,
+	}
+	fieldValue := structValue.Field(fieldIndex)
+	for fieldValue.Type().Kind() == reflect.Ptr {
+		if fieldValue.IsNil() {
+			tempPar.Value = nil
+			return
+		}
+		fieldValue = fieldValue.Elem()
+	}
+	if !fieldValue.IsValid() {
+		tempPar.Value = nil
+		return
+	}
+	if fieldValue.CanInterface() && fieldValue.Interface() == nil {
+		tempPar.Value = nil
+		return
+	}
+	typeErr := fmt.Errorf("error passing field %s as type %s", fieldValue.Type().Name(), _type)
+	switch _type {
+	case "number":
+		// var fieldVal float64
+		tempPar.Value, err = NewNumber(fieldValue.Interface()) // getFloat(fieldValue.Interface())
+		if err != nil {
+			err = typeErr
+			return
+		}
+	case "varchar":
+		tempPar.Value = getString(fieldValue.Interface())
+	case "nvarchar":
+		tempPar.Value = NVarChar(getString(fieldValue.Interface()))
+	case "date":
+		tempPar.Value, err = getDate(fieldValue.Interface())
+		if err != nil {
+			err = typeErr
+			return
+		}
+	case "timestamp":
+		var fieldVal time.Time
+		fieldVal, err = getDate(fieldValue.Interface())
+		if err != nil {
+			err = typeErr
+			return
+		}
+		tempPar.Value = TimeStamp(fieldVal)
+	case "timestamptz":
+		var fieldVal time.Time
+		fieldVal, err = getDate(fieldValue.Interface())
+		if err != nil {
+			err = typeErr
+			return
+		}
+		tempPar.Value = TimeStampTZ(fieldVal)
+	case "raw":
+		tempPar.Value, err = getBytes(fieldValue.Interface())
+		if err != nil {
+			err = typeErr
+			return
+		}
+	case "clob":
+		fieldVal := getString(fieldValue.Interface())
+		if len(fieldVal) == 0 {
+			tempPar.Value = Clob{Valid: false}
+		} else {
+			tempPar.Value = Clob{String: fieldVal, Valid: true}
+		}
+	case "nclob":
+		fieldVal := getString(fieldValue.Interface())
+		if len(fieldVal) == 0 {
+			tempPar.Value = NClob{Valid: false}
+		} else {
+			tempPar.Value = NClob{String: fieldVal, Valid: true}
+		}
+	case "blob":
+		var fieldVal []byte
+		fieldVal, err = getBytes(fieldValue.Interface())
+		if err != nil {
+			err = typeErr
+			return
+		}
+		tempPar.Value = Blob{Data: fieldVal}
+	case "":
+		tempPar.Value = fieldValue.Interface()
+	default:
+		err = typeErr
+	}
+	return
 }

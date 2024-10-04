@@ -41,7 +41,7 @@ type Service struct {
 	stopCh chan struct{}      // канал подтверждения об успешном закрытии сервиса
 
 	// TODO - Переделать на индивидуальный кэш для каждой сущности чтобы не блокировать все сразу при добавлении и чтении
-	cache *ristretto.Cache // Сервис кеширования данных
+	cache *ristretto.Cache[string, *CacheEntry] // Сервис кеширования данных
 
 	mx sync.RWMutex
 }
@@ -76,15 +76,21 @@ func New(ctx context.Context, errCh chan<- error, cfg *Config) (*Service, error)
 		service.ctx, service.cancel = context.WithCancel(ctx)
 	}
 
-	ristrettoConfig := ristretto.Config{
+	//ristrettoConfig := ristretto.Config{
+	//	NumCounters:        cfg.NumCounters,        // number of keys to track frequency of (10M)
+	//	MaxCost:            cfg.MaxCost,            // maximum cost of cache (1GB)
+	//	BufferItems:        cfg.BufferItems,        // number of keys per Get buffer
+	//	Metrics:            cfg.Metrics,            // metrics determines whether cache statistics are kept
+	//	IgnoreInternalCost: cfg.IgnoreInternalCost, // number of keys per Get buffer
+	//}
+
+	service.cache, err = ristretto.NewCache(&ristretto.Config[string, *CacheEntry]{
 		NumCounters:        cfg.NumCounters,        // number of keys to track frequency of (10M)
 		MaxCost:            cfg.MaxCost,            // maximum cost of cache (1GB)
 		BufferItems:        cfg.BufferItems,        // number of keys per Get buffer
 		Metrics:            cfg.Metrics,            // metrics determines whether cache statistics are kept
 		IgnoreInternalCost: cfg.IgnoreInternalCost, // number of keys per Get buffer
-	}
-
-	service.cache, err = ristretto.NewCache(&ristrettoConfig)
+	})
 	if err != nil {
 		return nil, err
 	}

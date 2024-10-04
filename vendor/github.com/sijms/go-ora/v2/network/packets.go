@@ -29,15 +29,15 @@ const (
 )
 
 type Packet struct {
-	//sessionCtx SessionContext
+	// sessionCtx SessionContext
 	dataOffset uint16
 	length     uint32
 	packetType PacketType
 	flag       uint8
 	sessionCtx *SessionContext
-	//NSPFSID    int
-	//buffer     []byte
-	//SID        []byte
+	// NSPFSID    int
+	// buffer     []byte
+	// SID        []byte
 }
 
 //const (
@@ -48,14 +48,6 @@ type Packet struct {
 //	NSPFPRB   = 0x10
 //	NSPSID_SZ = 0x10
 //)
-
-//func newPacket(packetData []byte) *Packet {
-//	return &Packet{
-//		length:     uint32(binary.BigEndian.Uint16(packetData)),
-//		packetType: PacketType(packetData[4]),
-//		flag:       packetData[5],
-//	}
-//}
 
 func (pck *Packet) bytes() []byte {
 	output := make([]byte, 8)
@@ -71,6 +63,7 @@ func (pck *Packet) bytes() []byte {
 	output[5] = pck.flag
 	return output
 }
+
 func (pck *Packet) getPacketType() PacketType {
 	return pck.packetType
 }

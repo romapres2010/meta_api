@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"sync"
+
+	"github.com/sijms/go-ora/v2/trace"
 )
 
 type DataPacket struct {
@@ -23,17 +26,18 @@ func (pck *DataPacket) bytes() []byte {
 	return ret.Bytes()
 }
 
-func newDataPacket(initialData []byte, sessionCtx *SessionContext) (*DataPacket, error) {
-	//var outputData []byte = initialData
+func newDataPacket(initialData []byte, sessionCtx *SessionContext, tracer trace.Tracer, mu *sync.Mutex) (*DataPacket, error) {
+	// var outputData []byte = initialData
 	var err error
+	mu.Lock()
+	defer mu.Unlock()
 	if sessionCtx.AdvancedService.HashAlgo != nil {
 		hashData := sessionCtx.AdvancedService.HashAlgo.Compute(initialData)
 		initialData = append(initialData, hashData...)
 	}
 	if sessionCtx.AdvancedService.CryptAlgo != nil {
-		//outputData = make([]byte, len(outputData))
-		//copy(outputData, outputData)
-		tracer := sessionCtx.ConnOption.Tracer
+		// outputData = make([]byte, len(outputData))
+		// copy(outputData, outputData)
 		tracer.LogPacket("Write packet (Decrypted): ", initialData)
 		initialData, err = sessionCtx.AdvancedService.CryptAlgo.Encrypt(initialData)
 		if err != nil {
@@ -58,15 +62,17 @@ func newDataPacket(initialData []byte, sessionCtx *SessionContext) (*DataPacket,
 	}, nil
 }
 
-func newDataPacketFromData(packetData []byte, sessionCtx *SessionContext) (*DataPacket, error) {
+func newDataPacketFromData(packetData []byte, sessionCtx *SessionContext, tracer trace.Tracer, mu *sync.Mutex) (*DataPacket, error) {
+	mu.Lock()
+	defer mu.Unlock()
 	if len(packetData) < 0xA || PacketType(packetData[4]) != DATA {
-		return nil, errors.New("Not data packet")
+		return nil, errors.New("not data packet")
 	}
 	pck := &DataPacket{
 		Packet: Packet{
 			sessionCtx: sessionCtx,
 			dataOffset: 0xA,
-			//length:     binary.BigEndian.Uint16(packetData),
+			// length:     binary.BigEndian.Uint16(packetData),
 			packetType: PacketType(packetData[4]),
 			flag:       packetData[5],
 		},
@@ -78,22 +84,23 @@ func newDataPacketFromData(packetData []byte, sessionCtx *SessionContext) (*Data
 	} else {
 		pck.length = uint32(binary.BigEndian.Uint16(packetData))
 	}
-	var err error
-	if sessionCtx.AdvancedService.CryptAlgo != nil || sessionCtx.AdvancedService.HashAlgo != nil {
-		pck.buffer = pck.buffer[:len(pck.buffer)-1]
-	}
-	if sessionCtx.AdvancedService.CryptAlgo != nil {
-		pck.buffer, err = sessionCtx.AdvancedService.CryptAlgo.Decrypt(pck.buffer)
-		if err != nil {
-			return nil, err
+	if len(pck.buffer) > 1 {
+		var err error
+		if sessionCtx.AdvancedService.CryptAlgo != nil || sessionCtx.AdvancedService.HashAlgo != nil {
+			pck.buffer = pck.buffer[:len(pck.buffer)-1]
 		}
-		tracer := sessionCtx.ConnOption.Tracer
-		tracer.LogPacket("Read packet (Decrypted): ", pck.buffer)
-	}
-	if sessionCtx.AdvancedService.HashAlgo != nil {
-		pck.buffer, err = sessionCtx.AdvancedService.HashAlgo.Validate(pck.buffer)
-		if err != nil {
-			return nil, err
+		if sessionCtx.AdvancedService.CryptAlgo != nil {
+			pck.buffer, err = sessionCtx.AdvancedService.CryptAlgo.Decrypt(pck.buffer)
+			if err != nil {
+				return nil, err
+			}
+			tracer.LogPacket("Read packet (Decrypted): ", pck.buffer)
+		}
+		if sessionCtx.AdvancedService.HashAlgo != nil {
+			pck.buffer, err = sessionCtx.AdvancedService.HashAlgo.Validate(pck.buffer)
+			if err != nil {
+				return nil, err
+			}
 		}
 	}
 	return pck, nil

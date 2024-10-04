@@ -3,8 +3,9 @@ package go_ora
 import (
 	"bytes"
 	"errors"
-	"github.com/sijms/go-ora/v2/converters"
 	"go/types"
+
+	"github.com/sijms/go-ora/v2/converters"
 )
 
 type Clob struct {
@@ -22,7 +23,8 @@ type lobInterface interface {
 type Blob struct {
 	locator []byte
 	Data    []byte
-	Valid   bool
+	// deprecated
+	Valid bool
 }
 
 type Lob struct {
@@ -52,10 +54,10 @@ func (lob *Lob) initialize() {
 	lob.bNullO2U = false
 	lob.sendSize = false
 	lob.size = 0
-	//lob.charsetID = 0
+	// lob.charsetID = 0
 	lob.sourceOffset = 0
 	lob.destOffset = 0
-	//lob.scn = nil
+	// lob.scn = nil
 }
 
 // variableWidthChar if lob has variable width char or not
@@ -73,7 +75,7 @@ func (lob *Lob) getSize() (size int64, err error) {
 	lob.initialize()
 	lob.sendSize = true
 	session := lob.connection.session
-	lob.connection.connOption.Tracer.Print("Read Lob Size")
+	lob.connection.tracer.Print("Read Lob Size")
 	session.ResetBuffer()
 	lob.writeOp(1)
 	err = session.Write()
@@ -85,15 +87,15 @@ func (lob *Lob) getSize() (size int64, err error) {
 		return
 	}
 	size = lob.size
-	lob.connection.connOption.Tracer.Print("Lob Size: ", size)
+	lob.connection.tracer.Print("Lob Size: ", size)
 	return
 }
 
 func (lob *Lob) getDataWithOffsetSize(offset, count int64) (data []byte, err error) {
 	if offset == 0 && count == 0 {
-		lob.connection.connOption.Tracer.Print("Read Lob Data:")
+		lob.connection.tracer.Print("Read Lob Data:")
 	} else {
-		lob.connection.connOption.Tracer.Printf("Read Lob Data Position: %d, Count: %d\n", offset, count)
+		lob.connection.tracer.Printf("Read Lob Data Position: %d, Count: %d\n", offset, count)
 	}
 	lob.initialize()
 	lob.size = count
@@ -121,7 +123,7 @@ func (lob *Lob) getData() (data []byte, err error) {
 }
 
 func (lob *Lob) putData(data []byte) error {
-	lob.connection.connOption.Tracer.Printf("Put Lob Data: %d bytes", len(data))
+	lob.connection.tracer.Printf("Put Lob Data: %d bytes", len(data))
 	lob.initialize()
 	lob.size = int64(len(data))
 	lob.sendSize = true
@@ -139,7 +141,7 @@ func (lob *Lob) putData(data []byte) error {
 
 func (lob *Lob) putString(data string) error {
 	conn := lob.connection
-	conn.connOption.Tracer.Printf("Put Lob String: %d character", int64(len([]rune(data))))
+	conn.tracer.Printf("Put Lob String: %d character", int64(len([]rune(data))))
 	lob.initialize()
 	var strConv converters.IStringConverter
 	if lob.variableWidthChar() {
@@ -192,7 +194,7 @@ func (lob *Lob) freeTemporary() error {
 }
 
 func (lob *Lob) createTemporaryBLOB() error {
-	lob.connection.connOption.Tracer.Print("Create Temporary BLob:")
+	lob.connection.tracer.Print("Create Temporary BLob:")
 	lob.sourceLocator = make([]byte, 0x28)
 	lob.sourceLocator[1] = 0x54
 	lob.sourceLen = len(lob.sourceLocator)
@@ -214,7 +216,7 @@ func (lob *Lob) createTemporaryBLOB() error {
 }
 
 func (lob *Lob) createTemporaryClob(charset, charsetForm int) error {
-	lob.connection.connOption.Tracer.Print("Create Temporary CLob")
+	lob.connection.tracer.Print("Create Temporary CLob")
 	lob.sourceLocator = make([]byte, 0x28)
 	lob.sourceLocator[1] = 0x54
 	lob.sourceLen = len(lob.sourceLocator)
@@ -242,7 +244,7 @@ func (lob *Lob) createTemporaryClob(charset, charsetForm int) error {
 }
 
 func (lob *Lob) open(mode, opID int) error {
-	lob.connection.connOption.Tracer.Printf("Open Lob: Mode= %d   Operation ID= %d", mode, opID)
+	lob.connection.tracer.Printf("Open Lob: Mode= %d   Operation ID= %d", mode, opID)
 	if lob.isTemporary() {
 		if lob.sourceLocator[7]&8 == 8 {
 			return errors.New("TTC Error")
@@ -266,7 +268,7 @@ func (lob *Lob) open(mode, opID int) error {
 }
 
 func (lob *Lob) close(opID int) error {
-	lob.connection.connOption.Tracer.Print("Close Lob: ")
+	lob.connection.tracer.Print("Close Lob: ")
 	//if lob.isTemporary() {
 	//	if lob.sourceLocator[7]&8 == 8 {
 	//		return errors.New("TTC Error")
@@ -440,7 +442,7 @@ func (lob *Lob) read() error {
 			//	session.RestoreIndex()
 			//}
 		default:
-			err = lob.connection.readResponse(msg)
+			err = lob.connection.readMsg(msg)
 			if err != nil {
 				return err
 			}
@@ -457,7 +459,7 @@ func (lob *Lob) read() error {
 			if msg == 9 {
 				loop = false
 			}
-			//return errors.New(fmt.Sprintf("TTC error: received code %d during LOB reading", msg))
+			// return errors.New(fmt.Sprintf("TTC error: received code %d during LOB reading", msg))
 		}
 	}
 	//if session.IsBreak() {
@@ -569,7 +571,7 @@ func (lob *Lob) readData() error {
 }
 
 func (lob *Lob) GetLobId(locator []byte) []byte {
-	//BitConverter.ToString(lobLocator, 10, 10);
+	// BitConverter.ToString(lobLocator, 10, 10);
 	return locator[10 : 10+10]
 }
 
@@ -633,9 +635,9 @@ func (val *Clob) Scan(value interface{}) error {
 }
 
 func (val *Blob) Scan(value interface{}) error {
-	val.Valid = true
+	// val.Valid = true
 	if value == nil {
-		val.Valid = false
+		// val.Valid = false
 		val.Data = nil
 		return nil
 	}
@@ -648,7 +650,6 @@ func (val *Blob) Scan(value interface{}) error {
 		val.Data = temp
 	case types.Nil:
 		val.Data = nil
-		val.Valid = false
 	default:
 		return errors.New("go-ora: Blob column type require Blob or []byte values")
 	}
@@ -685,9 +686,11 @@ func (val *NClob) Scan(value interface{}) error {
 func (val Blob) getLocator() []byte {
 	return val.locator
 }
+
 func (val Clob) getLocator() []byte {
 	return val.locator
 }
+
 func (val NClob) getLocator() []byte {
 	return val.locator
 }

@@ -9,6 +9,9 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/sijms/go-ora/v2/advanced_nego"
+	"github.com/sijms/go-ora/v2/configurations"
+
 	"github.com/sijms/go-ora/v2/converters"
 )
 
@@ -19,17 +22,16 @@ type OracleDriver struct {
 	mu            sync.Mutex
 	sStrConv      converters.IStringConverter
 	nStrConv      converters.IStringConverter
-	//serverCharset  int
-	//serverNCharset int
-	//Conn      *Connection
-	//Server    string
-	//Port      int
-	//Instance  string
-	//Service   string
-	//DBName    string
-	UserId string
-	//SessionId int
-	//SerialNum int
+	UserId        string
+	connOption    *configurations.ConnectionConfig
+	// Server    string
+	// Port      int
+	// Instance  string
+	// Service   string
+	// DBName    string
+
+	// SessionId int
+	// SerialNum int
 }
 
 var oracleDriver = &OracleDriver{
@@ -67,12 +69,16 @@ func (driver *OracleDriver) init(conn *Connection) error {
 		if driver.nStrConv == nil {
 			driver.nStrConv = conn.nStrConv.Clone()
 		}
+		if driver.connOption == nil {
+			driver.connOption = new(configurations.ConnectionConfig)
+			*driver.connOption = *conn.connOption
+		}
 		driver.dataCollected = true
 	}
 	// update session parameters
 	var err error
 	for key, value := range driver.sessionParam {
-		_, err = conn.Exec(fmt.Sprintf("alter session set %s='%s'", key, value))
+		_, err = conn.Exec(fmt.Sprintf("alter session set %s=%s", key, value))
 		if err != nil {
 			return err
 		}
@@ -89,6 +95,7 @@ func SetStringConverter(db GetDriverInterface, charset, nCharset converters.IStr
 		driver.nStrConv = nCharset
 	}
 }
+
 func DelSessionParam(db *sql.DB, key string) {
 	if drv, ok := db.Driver().(*OracleDriver); ok {
 		drv.mu.Lock()
@@ -96,8 +103,9 @@ func DelSessionParam(db *sql.DB, key string) {
 		delete(drv.sessionParam, key)
 	}
 }
+
 func AddSessionParam(db *sql.DB, key, value string) error {
-	_, err := db.Exec(fmt.Sprintf("alter session set %s='%s'", key, value))
+	_, err := db.Exec(fmt.Sprintf("alter session set %s=%s", key, value))
 	if err != nil {
 		return err
 	}
@@ -235,7 +243,7 @@ func RegisterTypeWithOwner(conn *sql.DB, owner, typeName, arrayTypeName string, 
 	cust := customType{
 		owner: owner,
 		name:  typeName,
-		//arrayTypeName: arrayTypeName,
+		// arrayTypeName: arrayTypeName,
 		typ: typ,
 	}
 	arrayCust := customType{owner: owner, name: arrayTypeName, isArray: true}
@@ -260,7 +268,7 @@ func RegisterTypeWithOwner(conn *sql.DB, owner, typeName, arrayTypeName string, 
 		arrayParam.DataType = DATE
 	case "TIMESTAMP WITH LOCAL TIME ZONE":
 		arrayParam.DataType = TimeStampLTZ_DTY
-	//case "TIMESTAMP WITH TIME ZONE":
+	// case "TIMESTAMP WITH TIME ZONE":
 	//	arrayParam.DataType = TimeStampTZ_DTY
 	//	arrayParam.MaxLen = converters.MAX_LEN_TIMESTAMP
 	case "RAW":
@@ -413,4 +421,24 @@ func RegisterTypeWithOwner(conn *sql.DB, owner, typeName, arrayTypeName string, 
 	}
 
 	return nil
+}
+
+func ParseConfig(dsn string) (*configurations.ConnectionConfig, error) {
+	config, err := configurations.ParseConfig(dsn)
+	if err != nil {
+		return nil, err
+	}
+	if len(config.OSPassword) > 0 {
+		SetNTSAuth(&advanced_nego.NTSAuthHash{})
+	}
+	return config, nil
+	//connStr, err := newConnectionStringFromUrl(dsn)
+	//if err != nil {
+	//	return nil, err
+	//}
+	//return &connStr.connOption, nil
+}
+
+func RegisterConnConfig(config *configurations.ConnectionConfig) {
+	oracleDriver.connOption = config
 }

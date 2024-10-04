@@ -73,7 +73,7 @@ func (par *ParameterInfo) setDataType(goType reflect.Type, value driver.Value, c
 				if cust.isArray && len(cust.attribs) > 0 {
 					if par.cusType.name == cust.attribs[0].cusType.name {
 						found = true
-						//par.TypeName = name
+						// par.TypeName = name
 						par.ToID = cust.toid
 						*par.cusType = cust
 						par.Flag = 0x3
@@ -95,6 +95,9 @@ func (par *ParameterInfo) setDataType(goType reflect.Type, value driver.Value, c
 	}
 
 	switch goType {
+	case tyNumber:
+		par.DataType = NUMBER
+		par.MaxLen = converters.MAX_LEN_NUMBER
 	case tyPLBool:
 		par.DataType = Boolean
 		par.MaxLen = converters.MAX_LEN_BOOL
@@ -117,7 +120,7 @@ func (par *ParameterInfo) setDataType(goType reflect.Type, value driver.Value, c
 			par.MaxLen = converters.MAX_LEN_TIMESTAMP
 		}
 	case tyTimeStamp, tyNullTimeStamp:
-		//if par.Flag&0x43 > 0 {
+		// if par.Flag&0x43 > 0 {
 		par.DataType = TIMESTAMP
 		par.MaxLen = converters.MAX_LEN_DATE
 		//} else {
@@ -127,7 +130,7 @@ func (par *ParameterInfo) setDataType(goType reflect.Type, value driver.Value, c
 	case tyTimeStampTZ, tyNullTimeStampTZ:
 		par.DataType = TimeStampTZ_DTY
 		par.MaxLen = converters.MAX_LEN_TIMESTAMP
-	//case tyTime, tyNullTime:
+	// case tyTime, tyNullTime:
 	//	if par.Direction == Input {
 	//		par.DataType = TIMESTAMP
 	//		par.MaxLen = converters.MAX_LEN_TIMESTAMP
@@ -135,7 +138,7 @@ func (par *ParameterInfo) setDataType(goType reflect.Type, value driver.Value, c
 	//		par.DataType = DATE
 	//		par.MaxLen = converters.MAX_LEN_DATE
 	//	}
-	//case tyTimeStamp, tyNullTimeStamp:
+	// case tyTimeStamp, tyNullTimeStamp:
 	//	if par.Direction == Input {
 	//		par.DataType = TIMESTAMP
 	//		par.MaxLen = converters.MAX_LEN_TIMESTAMP
@@ -143,7 +146,7 @@ func (par *ParameterInfo) setDataType(goType reflect.Type, value driver.Value, c
 	//		par.DataType = TIMESTAMP
 	//		par.MaxLen = converters.MAX_LEN_DATE
 	//	}
-	//case tyTimeStampTZ, tyNullTimeStampTZ:
+	// case tyTimeStampTZ, tyNullTimeStampTZ:
 	//	par.DataType = TimeStampTZ_DTY
 	//	par.MaxLen = converters.MAX_LEN_TIMESTAMP
 	case tyBytes:
@@ -198,7 +201,7 @@ func (par *ParameterInfo) setDataType(goType reflect.Type, value driver.Value, c
 					par.cusType = new(customType)
 					*par.cusType = cusTyp
 					par.ToID = cusTyp.toid
-					//par.TypeName = cusTyp.name
+					// par.TypeName = cusTyp.name
 				}
 			}
 			if par.cusType == nil {
@@ -227,7 +230,7 @@ func (par *ParameterInfo) encodeWithType(connection *Connection) error {
 		return nil
 	}
 	// check if array
-	//if par.MaxNoOfArrayElements > 0 && par.cusType == nil {
+	// if par.MaxNoOfArrayElements > 0 && par.cusType == nil {
 	if par.MaxNoOfArrayElements > 0 {
 		if !isArrayValue(val) {
 			return fmt.Errorf("parameter %s require array value", par.Name)
@@ -272,14 +275,18 @@ func (par *ParameterInfo) encodeWithType(connection *Connection) error {
 			return err
 		}
 	case NUMBER:
-		par.iPrimValue, err = getNumber(val)
+		par.iPrimValue, err = NewNumber(val)
 		if err != nil {
 			return err
 		}
 	case NCHAR:
 		tempString := getString(val)
-		par.MaxCharLen = len(tempString)
+		length := len(tempString)
+		par.MaxCharLen = length
 		par.iPrimValue = tempString
+		if length > connection.maxLen.varchar {
+			par.DataType = LongVarChar
+		}
 	case DATE:
 		fallthrough
 	case TIMESTAMP:
@@ -299,6 +306,9 @@ func (par *ParameterInfo) encodeWithType(connection *Connection) error {
 		par.iPrimValue = tempByte
 		if par.MaxLen == 0 {
 			par.MaxLen = 1
+		}
+		if par.MaxLen > connection.maxLen.raw {
+			par.DataType = LongRaw
 		}
 	case OCIClobLocator:
 		fallthrough
@@ -321,7 +331,6 @@ func (par *ParameterInfo) encodeWithType(connection *Connection) error {
 		if value, ok := val.(BFile); ok {
 			if value.Valid {
 				if par.Direction == Input && !value.isInit() {
-
 					return errors.New("BFile should be initialized first")
 				}
 				par.iPrimValue = &value
@@ -379,15 +388,17 @@ func (par *ParameterInfo) encodePrimValue(conn *Connection) error {
 		} else {
 			par.BValue = nil
 		}
-	case float64:
-		par.BValue, err = converters.EncodeDouble(value)
-		if err != nil {
-			return err
-		}
-	case int64:
-		par.BValue = converters.EncodeInt64(value)
-	case uint64:
-		par.BValue = converters.EncodeUint64(value)
+	// case float64:
+	//	par.BValue, err = converters.EncodeDouble(value)
+	//	if err != nil {
+	//		return err
+	//	}
+	// case int64:
+	//	par.BValue = converters.EncodeInt64(value)
+	// case uint64:
+	//	par.BValue = converters.EncodeUint64(value)
+	case *Number:
+		par.BValue = value.data
 	case bool:
 		par.BValue = converters.EncodeBool(value)
 	case string:
@@ -423,7 +434,12 @@ func (par *ParameterInfo) encodePrimValue(conn *Connection) error {
 				arrayBuffer := bytes.Buffer{}
 				if par.DataType == XMLType {
 					arrayBuffer.Write([]byte{1, 3})
-					session.WriteUint(&arrayBuffer, par.MaxNoOfArrayElements, 2, true, false)
+					if par.MaxNoOfArrayElements > 0xFC {
+						session.WriteUint(&arrayBuffer, 0xFE, 2, true, false)
+						session.WriteUint(&arrayBuffer, par.MaxNoOfArrayElements, 4, true, false)
+					} else {
+						session.WriteUint(&arrayBuffer, par.MaxNoOfArrayElements, 2, true, false)
+					}
 				} else {
 					session.WriteUint(&arrayBuffer, par.MaxNoOfArrayElements, 4, true, true)
 				}
@@ -441,7 +457,6 @@ func (par *ParameterInfo) encodePrimValue(conn *Connection) error {
 						} else {
 							session.WriteClr(&arrayBuffer, attrib.BValue)
 						}
-
 					}
 					if par.MaxCharLen < attrib.MaxCharLen {
 						par.MaxCharLen = attrib.MaxCharLen
@@ -474,14 +489,18 @@ func (par *ParameterInfo) encodePrimValue(conn *Connection) error {
 				if attrib.DataType == OCIFileLocator && attrib.MaxLen == 0 {
 					attrib.MaxLen = 4000
 				}
-				if attrib.DataType == XMLType {
+				switch attrib.DataType {
+				case XMLType:
 					if attrib.cusType.isArray {
 						session.WriteFixedClr(&objectBuffer, attrib.BValue)
 					} else {
 						objectBuffer.Write(attrib.BValue)
 					}
-				} else {
-					session.WriteClr(&objectBuffer, attrib.BValue)
+				//case NCHAR, CHAR, LONG, LongVarChar:
+				//	session.WriteFixedClr(&objectBuffer, attrib.BValue)
+				default:
+					session.WriteFixedClr(&objectBuffer, attrib.BValue)
+					//session.WriteClr(&objectBuffer, attrib.BValue)
 				}
 			}
 			if par.parent == nil {
@@ -510,10 +529,9 @@ func (par *ParameterInfo) init() {
 	par.oPrimValue = nil
 }
 
-func (par *ParameterInfo) encodeValue(val driver.Value, size int, connection *Connection) error {
+func (par *ParameterInfo) encodeValue(size int, connection *Connection) error {
 	par.init()
-	par.Value = val
-	err := par.setDataType(reflect.TypeOf(val), val, connection)
+	err := par.setDataType(reflect.TypeOf(par.Value), par.Value, connection)
 	if err != nil {
 		return err
 	}
@@ -529,6 +547,17 @@ func (par *ParameterInfo) encodeValue(val driver.Value, size int, connection *Co
 		return err
 	}
 
+	// check if the data length beyond max length for some types
+	//switch par.DataType {
+	//case NCHAR:
+	//	if len(par.BValue) > connection.maxLen.varchar {
+	//		return fmt.Errorf("passing varchar value with size: %d bigger than max size: %d", len(par.BValue), connection.maxLen.varchar)
+	//	}
+	//case RAW:
+	//	if len(par.BValue) > connection.maxLen.raw {
+	//		return fmt.Errorf("passing raw value with size: %d bigger than max size: %d", len(par.BValue), connection.maxLen.raw)
+	//	}
+	//}
 	if par.DataType == OCIFileLocator {
 		par.MaxLen = size
 		if par.MaxLen == 0 {

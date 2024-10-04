@@ -7,6 +7,7 @@ import (
 	"crypto/rsa"
 	"crypto/tls"
 	"crypto/x509"
+	"database/sql/driver"
 	"encoding/binary"
 	"encoding/pem"
 	"errors"
@@ -14,21 +15,24 @@ import (
 	"net"
 	"reflect"
 	"strings"
+	"sync"
 	"time"
+
+	"github.com/sijms/go-ora/v2/configurations"
 
 	"github.com/sijms/go-ora/v2/trace"
 
 	"github.com/sijms/go-ora/v2/converters"
 )
 
-//var ErrConnectionReset error = errors.New("connection reset")
-
+// var ErrConnectionReset error = errors.New("connection reset")
 var read_buffer_size = 0x4000
 
 type Data interface {
 	Write(session *Session) error
 	Read(session *Session) error
 }
+
 type SessionState struct {
 	summary   *SummaryObject
 	sendPcks  []PacketInterface
@@ -38,24 +42,19 @@ type SessionState struct {
 }
 
 type Session struct {
-	ctx            context.Context
-	oldCtx         context.Context
+	mu             sync.Mutex
 	conn           net.Conn
 	sslConn        *tls.Conn
 	reader         *bufio.Reader
 	remainingBytes int
 	lastPacket     bytes.Buffer
-	//connOption        ConnectionOption
-	Context           *SessionContext
-	sendPcks          []PacketInterface
-	inBuffer          []byte
-	outBuffer         bytes.Buffer
-	index             int
-	breakIndex        int
-	isFinalPacketRead bool
-	//key               []byte
-	//salt              []byte
-	//verifierType      int
+	Context        *SessionContext
+	sendPcks       []PacketInterface
+	inBuffer       []byte
+	outBuffer      bytes.Buffer
+	index          int
+	breakIndex     int
+	//doneContext       []chan struct{}
 	TimeZone          []byte
 	TTCVersion        uint8
 	HasEOSCapability  bool
@@ -67,57 +66,61 @@ type Session struct {
 	UseBigScn         bool
 	ClrChunkSize      int
 	breakConn         bool
-	resetConn         bool
-	SSL               struct {
+	Connected         bool
+	// resetConn         bool
+	SSL struct {
 		CertificateRequest []*x509.CertificateRequest
 		PrivateKeys        []*rsa.PrivateKey
 		Certificates       []*x509.Certificate
 		roots              *x509.CertPool
 		tlsCertificates    []tls.Certificate
 	}
-	//certificates      []*x509.Certificate
+	tracer trace.Tracer
 }
 
 func NewSessionWithInputBufferForDebug(input []byte) *Session {
-	options := &ConnectionOption{
-		AdvNegoSeviceInfo: AdvNegoSeviceInfo{AuthService: nil},
-		SessionInfo: SessionInfo{
+	options := &configurations.ConnectionConfig{
+		AdvNegoServiceInfo: configurations.AdvNegoServiceInfo{AuthService: nil},
+		SessionInfo: configurations.SessionInfo{
 			SessionDataUnitSize:   0xFFFF,
 			TransportDataUnitSize: 0xFFFF,
 		},
-		Tracer: trace.NilTracer(),
 	}
 	return &Session{
-		ctx:        context.Background(),
+		// ctx:        context.Background(),
 		conn:       nil,
 		inBuffer:   input,
 		index:      0,
 		lastPacket: bytes.Buffer{},
-		//connOption:      *connOption,
+		// connOption:      *connOption,
 		Context:         NewSessionContext(options),
 		Summary:         nil,
 		UseBigClrChunks: false,
 		ClrChunkSize:    0x40,
+		tracer:          trace.NilTracer(),
 	}
 }
-func NewSession(connOption *ConnectionOption) *Session {
 
+func NewSession(config *configurations.ConnectionConfig, tracer trace.Tracer) *Session {
 	return &Session{
-		ctx:             context.Background(),
+		// ctx:             context.Background(),
 		conn:            nil,
 		inBuffer:        nil,
 		index:           0,
-		Context:         NewSessionContext(connOption),
+		Context:         NewSessionContext(config),
 		Summary:         nil,
 		UseBigClrChunks: false,
 		ClrChunkSize:    0x40,
 		lastPacket:      bytes.Buffer{},
+		tracer:          tracer,
 	}
 }
 
 // SaveState save current session state and accept new state
-// if new state is nil the session will be resetted
+// if new state is nil the session will be reset
 func (session *Session) SaveState(newState *SessionState) {
+	session.mu.Lock()
+	defer session.mu.Unlock()
 	session.states = append(session.states, SessionState{
 		summary:   session.Summary,
 		sendPcks:  session.sendPcks,
@@ -164,9 +167,12 @@ func (session *Session) LoadState() (oldState *SessionState) {
 }
 
 func (session *Session) resetWrite() {
+	session.mu.Lock()
 	session.sendPcks = nil
 	session.outBuffer.Reset()
+	session.mu.Unlock()
 }
+
 func (session *Session) resetRead() {
 	session.inBuffer = nil
 	session.index = 0
@@ -179,44 +185,108 @@ func (session *Session) ResetBuffer() {
 	session.resetRead()
 }
 
-func (session *Session) StartContext(ctx context.Context) {
-	session.oldCtx = session.ctx
-	session.ctx = ctx
+func (session *Session) SetConnected() {
+	session.mu.Lock()
+	defer session.mu.Unlock()
+	session.Connected = true
 }
-func (session *Session) EndContext() {
-	session.ctx = session.oldCtx
+
+func (session *Session) StartContext(ctx context.Context) chan struct{} {
+	//session.oldCtx = session.ctx
+	//session.ctx = ctx
+	done := make(chan struct{})
+	//session.doneContext = append(session.doneContext, done)
+	go func(idone chan struct{}, mu *sync.Mutex) {
+		var err error
+		mu.Lock()
+		tracer := session.tracer
+		mu.Unlock()
+		select {
+		case <-idone:
+			return
+		case <-ctx.Done():
+			select {
+			case <-done:
+				return
+			default:
+				session.mu.Lock()
+				connected := session.Connected
+				session.mu.Unlock()
+				if connected {
+					if err = session.BreakConnection(); err != nil {
+						tracer.Print("Connection Break Error: ", err)
+					}
+				} else {
+					err = session.WriteFinalPacket()
+					if err != nil {
+						tracer.Print("Write Final Packet With Error: ", err)
+					}
+					session.Disconnect()
+				}
+			}
+		}
+	}(done, &session.mu)
+	return done
+}
+
+func (session *Session) EndContext(done chan struct{}) {
+	if done != nil {
+		close(done)
+	}
+	//index := len(session.doneContext) - 1
+	//if index >= 0 {
+	//	done := session.doneContext[index]
+	//	if done != nil {
+	//		close(done)
+	//		done = nil
+	//	}
+	//}
+	//if index == 0 {
+	//	session.doneContext = nil
+	//} else {
+	//	session.doneContext = session.doneContext[:index]
+	//}
+	//if session.doneContext != nil {
+	//	close(session.doneContext)
+	//	session.doneContext = nil
+	//}
+	//session.ctx = session.oldCtx
 }
 
 func (session *Session) initRead() error {
 	var err error
-	var timeout = time.Time{}
-	if session.Context.ConnOption.Timeout > 0 {
-		timeout = time.Now().Add(session.Context.ConnOption.Timeout)
+	timeout := time.Time{}
+	if session.Context.connConfig.Timeout > 0 {
+		timeout = time.Now().Add(session.Context.connConfig.Timeout)
 	}
-	if deadline, ok := session.ctx.Deadline(); ok && !session.IsBreak() {
-		timeout = deadline
-	}
+	//if deadline, ok := session.ctx.Deadline(); ok && !session.IsBreak() {
+	//	timeout = deadline
+	//}
 	if session.sslConn != nil {
 		err = session.sslConn.SetReadDeadline(timeout)
-	} else {
+	} else if session.conn != nil {
 		err = session.conn.SetReadDeadline(timeout)
+	} else {
+		return errors.New("attempt to set timeout on closed connection")
 	}
 	return err
 }
 
 func (session *Session) initWrite() error {
 	var err error
-	var timeout = time.Time{}
-	if session.Context.ConnOption.Timeout > 0 {
-		timeout = time.Now().Add(session.Context.ConnOption.Timeout)
+	timeout := time.Time{}
+	if session.Context.connConfig.Timeout > 0 {
+		timeout = time.Now().Add(session.Context.connConfig.Timeout)
 	}
-	if deadline, ok := session.ctx.Deadline(); ok && !session.IsBreak() {
-		timeout = deadline
-	}
+	//if deadline, ok := session.ctx.Deadline(); ok && !session.IsBreak() {
+	//	timeout = deadline
+	//}
 	if session.sslConn != nil {
 		err = session.sslConn.SetWriteDeadline(timeout)
-	} else {
+	} else if session.conn != nil {
 		err = session.conn.SetWriteDeadline(timeout)
+	} else {
+		return errors.New("attempt to set timeout on closed connection")
 	}
 	return err
 }
@@ -265,7 +335,7 @@ func (session *Session) LoadSSLData(certs, keys, certRequests [][]byte) error {
 // negotiate it is a step in SSL communication in which tcp connection is
 // used to create sslConn object
 func (session *Session) negotiate() {
-	connOption := session.Context.ConnOption
+	connOption := session.Context.connConfig
 	if session.SSL.roots == nil && len(session.SSL.Certificates) > 0 {
 		session.SSL.roots = x509.NewCertPool()
 		for _, cert := range session.SSL.Certificates {
@@ -289,7 +359,9 @@ func (session *Session) negotiate() {
 }
 
 func (session *Session) ResetBreak() {
+	session.mu.Lock()
 	session.breakConn = false
+	session.mu.Unlock()
 }
 
 // IsBreak tell if the connection break elicit
@@ -367,36 +439,36 @@ func (session *Session) RestoreIndex() bool {
 	return false
 }
 
-// BreakConnection elicit connetion break to cancel the current operation
-func (session *Session) BreakConnection() (PacketInterface, error) {
-	tracer := session.Context.ConnOption.Tracer
-	tracer.Print("Break Connection")
-	session.breakConn = true
-	session.resetConn = false
+// BreakConnection elicit connection break to cancel the current operation
+func (session *Session) BreakConnection() error {
+	session.tracer.Print("Break Connection")
 	var err error
+	//first discard remaining bytes
+	//if session.remainingBytes > 0 {
+	//	_, err = session.readPacket()
+	//	if err != nil {
+	//		return nil, err
+	//	}
+	//}
 
 	done := false
-
-	// first discard remaining bytes
-	if session.remainingBytes > 0 {
-		_, err = session.readPacket()
-		if err != nil {
-			return nil, err
-		}
-	}
 	if session.Context.NegotiatedOptions&0x400 > 0 {
 		done, err = sendOOB(session.conn)
 		if err != nil {
-			return nil, err
+			return err
 		}
 	}
 	if !done {
 		err = session.writePacket(newMarkerPacket(marker_type_interrupt, session.Context))
 		if err != nil {
-			return nil, err
+			return err
 		}
 	}
-	return session.readPacket()
+	session.mu.Lock()
+	session.breakConn = true
+	session.mu.Unlock()
+	return nil
+	//return session.readPacket()
 	//session.ResetBuffer()
 	//if done {
 	//	err = session.writePacket(newMarkerPacket(2, session.Context))
@@ -427,27 +499,26 @@ func (session *Session) BreakConnection() (PacketInterface, error) {
 // then send connect packet to the server and
 // receive either accept, redirect or refuse packet
 func (session *Session) Connect(ctx context.Context) error {
-	session.StartContext(ctx)
-	defer session.EndContext()
-	connOption := session.Context.ConnOption
+	connOption := session.Context.connConfig
+	session.ResetBuffer()
 	session.Disconnect()
-	connOption.Tracer.Print("Connect")
+	session.tracer.Print("Connect")
 	var err error
-	var connected = false
-	var host *ServerAddr
-	var loop = true
+	connected := false
+	var host *configurations.ServerAddr
+	loop := true
 	dialer := connOption.Dialer
 	if dialer == nil {
 		dialer = &net.Dialer{}
-		if session.Context.ConnOption.Timeout > 0 {
+		if session.Context.connConfig.Timeout > 0 {
 			dialer = &net.Dialer{
-				Timeout: session.Context.ConnOption.Timeout,
+				Timeout: session.Context.connConfig.Timeout,
 			}
 		} else {
 			dialer = &net.Dialer{}
 		}
 	}
-	//connOption.serverIndex = 0
+	// connOption.serverIndex = 0
 	for loop {
 		host = connOption.GetActiveServer(false)
 		if host == nil {
@@ -456,40 +527,40 @@ func (session *Session) Connect(ctx context.Context) error {
 			}
 			return errors.New("no available servers to connect to")
 		}
-		addr := host.networkAddr()
-		if len(session.Context.ConnOption.UnixAddress) > 0 {
-			session.conn, err = dialer.DialContext(ctx, "unix", session.Context.ConnOption.UnixAddress)
+		addr := host.NetworkAddr()
+		if len(session.Context.connConfig.UnixAddress) > 0 {
+			session.conn, err = dialer.DialContext(ctx, "unix", session.Context.connConfig.UnixAddress)
 		} else {
 			session.conn, err = dialer.DialContext(ctx, "tcp", addr)
 		}
 
 		if err != nil {
-			connOption.Tracer.Printf("using: %s ..... [FAILED]", addr)
+			session.tracer.Printf("using: %s ..... [FAILED]", addr)
 			host = connOption.GetActiveServer(true)
 			if host == nil {
 				break
 			}
 			continue
 		}
-		connOption.Tracer.Printf("using: %s ..... [SUCCEED]", addr)
+		session.tracer.Printf("using: %s ..... [SUCCEED]", addr)
 		connected = true
 		loop = false
 	}
 	if !connected {
 		return err
 	}
-	err = connOption.updateSSL(host)
+	err = connOption.UpdateSSL(host)
 	if err != nil {
 		return err
 	}
 	if connOption.SSL {
-		connOption.Tracer.Print("Using SSL/TLS")
+		session.tracer.Print("Using SSL/TLS")
 		session.negotiate()
 		session.reader = bufio.NewReaderSize(session.sslConn, read_buffer_size)
 	} else {
 		session.reader = bufio.NewReaderSize(session.conn, read_buffer_size)
 	}
-	connOption.Tracer.Print("Open :", connOption.ConnectionData())
+	session.tracer.Print("Open :", connOption.ConnectionData())
 	connectPacket := newConnectPacket(session.Context)
 	err = session.writePacket(connectPacket)
 	if err != nil {
@@ -508,22 +579,20 @@ func (session *Session) Connect(ctx context.Context) error {
 	}
 
 	if acceptPacket, ok := pck.(*AcceptPacket); ok {
+		session.mu.Lock()
 		*session.Context = *acceptPacket.sessionCtx
 		session.Context.handshakeComplete = true
-		connOption.Tracer.Print("Handshake Complete")
+		session.mu.Unlock()
+		session.tracer.Print("Handshake Complete")
 		return nil
 	}
 	if redirectPacket, ok := pck.(*RedirectPacket); ok {
-		connOption.Tracer.Print("Redirect")
-		//connOption.connData = redirectPacket.reconnectData
-		servers, err := extractServers(redirectPacket.redirectAddr)
+		session.tracer.Print("Redirect")
+		err = session.Context.connConfig.UpdateDatabaseInfoForRedirect(redirectPacket.redirectAddr, redirectPacket.reconnectData)
 		if err != nil {
 			return err
 		}
-		for _, srv := range servers {
-			connOption.AddServer(srv)
-		}
-		host = connOption.GetActiveServer(true)
+		session.Context.connConfig.ResetServerIndex()
 		return session.Connect(ctx)
 	}
 	if refusePacket, ok := pck.(*RefusePacket); ok {
@@ -534,7 +603,7 @@ func (session *Session) Connect(ctx context.Context) error {
 			addr = host.Addr
 			port = host.Port
 		}
-		connOption.Tracer.Printf("connection to %s:%d refused with error: %s", addr, port, refusePacket.Err.Error())
+		session.tracer.Printf("connection to %s:%d refused with error: %s", addr, port, refusePacket.Err.Error())
 		host = connOption.GetActiveServer(true)
 		if host == nil {
 			session.Disconnect()
@@ -546,7 +615,7 @@ func (session *Session) Connect(ctx context.Context) error {
 }
 
 func (session *Session) WriteFinalPacket() error {
-	data, err := newDataPacket(nil, session.Context)
+	data, err := newDataPacket(nil, session.Context, session.tracer, &session.mu)
 	if err != nil {
 		return err
 	}
@@ -556,7 +625,9 @@ func (session *Session) WriteFinalPacket() error {
 
 // Disconnect close the network and release resources
 func (session *Session) Disconnect() {
-	session.ResetBuffer()
+	session.mu.Lock()
+	defer session.mu.Unlock()
+	// session.ResetBuffer()
 	if session.sslConn != nil {
 		_ = session.sslConn.Close()
 		session.sslConn = nil
@@ -576,12 +647,12 @@ func (session *Session) Write() error {
 	size := session.outBuffer.Len()
 	if size == 0 {
 		// send empty data packet
-		pck, err := newDataPacket(nil, session.Context)
+		pck, err := newDataPacket(nil, session.Context, session.tracer, &session.mu)
 		if err != nil {
 			return err
 		}
 		return session.writePacket(pck)
-		//return errors.New("the output buffer is empty")
+		// return errors.New("the output buffer is empty")
 	}
 
 	segmentLen := int(session.Context.SessionDataUnit - 64)
@@ -590,7 +661,7 @@ func (session *Session) Write() error {
 		segment := make([]byte, segmentLen)
 		for size > segmentLen {
 			copy(segment, outputBytes[offset:offset+segmentLen])
-			pck, err := newDataPacket(segment, session.Context)
+			pck, err := newDataPacket(segment, session.Context, session.tracer, &session.mu)
 			if err != nil {
 				return err
 			}
@@ -604,7 +675,7 @@ func (session *Session) Write() error {
 		}
 	}
 	if size != 0 {
-		pck, err := newDataPacket(outputBytes[offset:], session.Context)
+		pck, err := newDataPacket(outputBytes[offset:], session.Context, session.tracer, &session.mu)
 		if err != nil {
 			return err
 		}
@@ -625,6 +696,18 @@ func (session *Session) processMarker() error {
 	err = session.writePacket(marker)
 	if err != nil {
 		return err
+	}
+	if session.Context.AdvancedService.HashAlgo != nil {
+		err = session.Context.AdvancedService.HashAlgo.Init()
+		if err != nil {
+			return err
+		}
+	}
+	if session.Context.AdvancedService.CryptAlgo != nil {
+		err = session.Context.AdvancedService.CryptAlgo.Reset()
+		if err != nil {
+			return err
+		}
 	}
 	_, err = session.readPacket()
 	if err != nil {
@@ -647,20 +730,8 @@ func (session *Session) processMarker() error {
 	//	}
 	//}
 
-	if session.Context.AdvancedService.HashAlgo != nil {
-		err = session.Context.AdvancedService.HashAlgo.Init()
-		if err != nil {
-			return err
-		}
-	}
-	if session.Context.AdvancedService.CryptAlgo != nil {
-		err = session.Context.AdvancedService.CryptAlgo.Reset()
-		if err != nil {
-			return err
-		}
-	}
 	return nil
-	//breakConn, resetConn := false, false
+	// breakConn, resetConn := false, false
 
 	//switch input.markerType {
 	//case 0:
@@ -711,36 +782,58 @@ func (session *Session) Peek(numBytes int) ([]byte, error) {
 // Read numBytes of data from input buffer if requested data is larger
 // than input buffer session will get the remaining from network stream
 func (session *Session) read(numBytes int) ([]byte, error) {
+	var err error
+	var pck PacketInterface
+
 	requiredLen := numBytes
-	tracer := session.Context.ConnOption.Tracer
+
+	//first discard remaining bytes
+	//if session.remainingBytes > 0 {
+	//	_, err = session.readPacket()
+	//	if err != nil {
+	//		return nil, err
+	//	}
+	//}
 	for session.index+numBytes > len(session.inBuffer) {
-		pck, err := session.readPacket()
+		// if break connection send break message
+		if session.IsBreak() {
+			//_, err = session.BreakConnection()
+			//if err != nil {
+			//	return nil, err
+			//}
+			session.ResetBreak()
+		}
+		pck, err = session.readPacket()
 		if err != nil {
-			if e, ok := err.(net.Error); ok && e.Timeout() {
-				var breakErr error
-				tracer.Print("Read Timeout")
-				pck, breakErr = session.BreakConnection()
-				if breakErr != nil {
-					//return nil, err
-					tracer.Print("Connection Break With Error: ", breakErr)
-					return nil, err
-				}
-			} else {
-				return nil, err
-			}
+			//if e, ok := err.(net.Error); ok && e.Timeout() {
+			//	var breakErr error
+			//	tracer.Print("Read Timeout")
+			//	pck, breakErr = session.BreakConnection()
+			//	if breakErr != nil {
+			//		//return nil, err
+			//		tracer.Print("Connection Break With Error: ", breakErr)
+			//		return nil, err
+			//	}
+			//} else {
+			//	return nil, err
+			//}
+			return nil, err
 		}
 
-		if session.IsBreak() {
-			for pck == nil {
-				pck, err = session.readPacket()
-				if err != nil {
-					return nil, err
-				}
-			}
-		} else {
-			if pck == nil {
-				continue
-			}
+		//if session.IsBreak() {
+		//	for pck == nil {
+		//		pck, err = session.readPacket()
+		//		if err != nil {
+		//			return nil, err
+		//		}
+		//	}
+		//} else {
+		//	if pck == nil {
+		//		continue
+		//	}
+		//}
+		if pck == nil {
+			continue
 		}
 		if _, ok := pck.(*MarkerPacket); ok {
 			session.breakIndex = len(session.inBuffer)
@@ -748,6 +841,9 @@ func (session *Session) read(numBytes int) ([]byte, error) {
 			if err != nil {
 				return nil, err
 			}
+			session.index = session.breakIndex
+			// session.ResetBreak()
+			return nil, ErrConnReset
 		} else {
 			return nil, fmt.Errorf("receive abnormal packet type %d instead of data packet", pck.getPacketType())
 		}
@@ -759,23 +855,23 @@ func (session *Session) read(numBytes int) ([]byte, error) {
 		//		return nil, errors.New("the packet received is not data packet")
 		//	}
 		//}
-		if session.IsBreak() {
-			if session.index+numBytes > len(session.inBuffer) {
-				numBytes = len(session.inBuffer) - session.index
-			}
-			break
-		}
+		//if session.IsBreak() {
+		//	if session.index+numBytes > len(session.inBuffer) {
+		//		numBytes = len(session.inBuffer) - session.index
+		//	}
+		//	break
+		//}
 	}
 	//for session.index+numBytes > len(session.inBuffer) {
 	//	tempPck, err := session.readPacket()
 	//	if err != nil {
 	//		if e, ok := err.(net.Error); ok && e.Timeout() {
-	//			session.Context.ConnOption.Tracer.Print("Read Timeout")
+	//			session.Context.connConfig.Tracer.Print("Read Timeout")
 	//			var breakErr error
 	//			tempPck, breakErr = session.BreakConnection()
 	//			if breakErr != nil {
 	//				//return nil, err
-	//				session.Context.ConnOption.Tracer.Print("Connection Break With Error: ", breakErr)
+	//				session.Context.connConfig.Tracer.Print("Connection Break With Error: ", breakErr)
 	//				return nil, err
 	//			}
 	//		} else {
@@ -798,38 +894,41 @@ func (session *Session) read(numBytes int) ([]byte, error) {
 	ret := session.inBuffer[session.index : session.index+numBytes]
 	session.index += numBytes
 	if len(ret) < requiredLen {
-		return nil, errors.New("buffer underrun during read operation")
+		return nil, errors.New("buffer under-run during read operation")
 	}
 	return ret, nil
 }
 
 // Write a packet to the network stream
 func (session *Session) writePacket(pck PacketInterface) error {
+	session.mu.Lock()
+	defer session.mu.Unlock()
 	session.sendPcks = append(session.sendPcks, pck)
-	tracer := session.Context.ConnOption.Tracer
 	tmp := pck.bytes()
-	tracer.LogPacket("Write packet:", tmp)
-	var err = session.initWrite()
+	session.tracer.LogPacket("Write packet:", tmp)
+	err := session.initWrite()
 	if err != nil {
 		return err
 	}
 	if session.sslConn != nil {
 		_, err = session.sslConn.Write(tmp)
-	} else {
+	} else if session.conn != nil {
 		_, err = session.conn.Write(tmp)
+	} else {
+		return errors.New("attempt to write on closed connection")
 	}
 	return err
 }
 
 // HasError Check if the session has error or not
 func (session *Session) HasError() bool {
-	return session.Summary != nil && session.Summary.RetCode != 0
+	return session.Summary != nil && (session.Summary.RetCode != 0 && session.Summary.RetCode != 1403)
 }
 
 // GetError Return the error in form or OracleError
 func (session *Session) GetError() *OracleError {
 	err := &OracleError{}
-	if session.Summary != nil && session.Summary.RetCode != 0 {
+	if session.HasError() {
 		err.ErrCode = session.Summary.RetCode
 		if session.StrConv != nil {
 			err.ErrMsg = session.StrConv.Decode(session.Summary.ErrorMessage)
@@ -841,12 +940,17 @@ func (session *Session) GetError() *OracleError {
 }
 
 func (session *Session) readAll(size int) error {
+	// session.mu.Lock()
+	// defer session.mu.Unlock()
 	index := 0
 	tempBuffer := make([]byte, size)
 	var err error
 	var temp int
 	session.remainingBytes = size
 	for index < size {
+		if session.conn == nil && session.sslConn == nil {
+			return errors.New("closed connection")
+		}
 		err = session.initRead()
 		if err != nil {
 			return err
@@ -871,7 +975,7 @@ func (session *Session) readAll(size int) error {
 func (session *Session) readPacketData() error {
 	var err error
 	if session.remainingBytes > 0 {
-		if session.lastPacket.Len() < 8 { //means break occur inside head
+		if session.lastPacket.Len() < 8 { // means break occur inside head
 		}
 		err = session.readAll(session.remainingBytes)
 		if err != nil {
@@ -883,7 +987,7 @@ func (session *Session) readPacketData() error {
 	session.lastPacket.Reset()
 	err = session.readAll(8)
 	if err != nil {
-		//if remaining bytes = 8 means no data read so make it 0
+		// if remaining bytes = 8 means no data read so make it 0
 		if session.remainingBytes == 8 {
 			session.remainingBytes = 0
 		}
@@ -891,8 +995,8 @@ func (session *Session) readPacketData() error {
 	}
 	head := session.lastPacket.Bytes()
 	var length uint32
-	//pckType := PacketType(head[4])
-	//flag := head[5]
+	// pckType := PacketType(head[4])
+	// flag := head[5]
 
 	if session.Context.handshakeComplete && session.Context.Version >= 315 {
 		length = binary.BigEndian.Uint32(head)
@@ -904,12 +1008,7 @@ func (session *Session) readPacketData() error {
 	if err != nil {
 		return err
 	}
-	//if pckType == RESEND {
-	//
-	//
-	//}
-	//ret := append(head, body...)
-	session.Context.ConnOption.Tracer.LogPacket("Read packet:", session.lastPacket.Bytes())
+	session.tracer.LogPacket("Read packet:", session.lastPacket.Bytes())
 	return nil
 }
 
@@ -923,32 +1022,59 @@ func (session *Session) readPacket() (PacketInterface, error) {
 	packetData := session.lastPacket.Bytes()
 	pckType := PacketType(packetData[4])
 	flag := packetData[5]
-	session.isFinalPacketRead = flag&0x20 > 0
-	//log.Printf("Response: %#v\n\n", packetData)
+	// session.isFinalPacketRead = flag&0x20 > 0
+	// log.Printf("Response: %#v\n\n", packetData)
 	switch pckType {
 	case RESEND:
-		if session.Context.ConnOption.SSL && flag&8 != 0 {
+		if session.Context.connConfig.SSL && flag&8 != 0 {
 			session.negotiate()
 			session.reader = bufio.NewReaderSize(session.sslConn, read_buffer_size)
 		}
-		for _, pck := range session.sendPcks {
-			//log.Printf("Request: %#v\n\n", pck.bytes())
-			err := session.initWrite()
-			if err != nil {
-				return nil, err
+		resend := func() error {
+			session.mu.Lock()
+			defer session.mu.Unlock()
+			for _, pck := range session.sendPcks {
+				err := session.initWrite()
+				if err != nil {
+					return err
+				}
+				if session.sslConn != nil {
+					_, err = session.sslConn.Write(pck.bytes())
+				} else if session.conn != nil {
+					_, err = session.conn.Write(pck.bytes())
+				} else {
+					err = errors.New("attempt to write on closed connection")
+				}
+				if err != nil {
+					return err
+				}
 			}
-			if session.Context.ConnOption.SSL {
-				_, err = session.sslConn.Write(pck.bytes())
-			} else {
-				_, err = session.conn.Write(pck.bytes())
-			}
-			if err != nil {
-				return nil, err
-			}
+			return nil
+		}
+		//for _, pck := range session.sendPcks {
+		//	//log.Printf("Request: %#v\n\n", pck.bytes())
+		//	err := session.initWrite()
+		//	if err != nil {
+		//		return nil, err
+		//	}
+		//	if session.sslConn != nil {
+		//		_, err = session.sslConn.Write(pck.bytes())
+		//	} else if session.conn != nil {
+		//		_, err = session.conn.Write(pck.bytes())
+		//	} else {
+		//		return nil, errors.New("attempt to write on closed connection")
+		//	}
+		//	if err != nil {
+		//		return nil, err
+		//	}
+		//}
+		err = resend()
+		if err != nil {
+			return nil, err
 		}
 		return session.readPacket()
 	case ACCEPT:
-		return newAcceptPacketFromData(packetData, session.Context.ConnOption), nil
+		return newAcceptPacketFromData(packetData, session.Context.connConfig), nil
 	case REFUSE:
 		return newRefusePacketFromData(packetData), nil
 	case REDIRECT:
@@ -958,7 +1084,7 @@ func (session *Session) readPacket() (PacketInterface, error) {
 		if uint16(pck.length) <= pck.dataOffset {
 			err = session.readPacketData()
 			packetData = session.lastPacket.Bytes()
-			dataPck, err := newDataPacketFromData(packetData, session.Context)
+			dataPck, err := newDataPacketFromData(packetData, session.Context, session.tracer, &session.mu)
 			if err != nil {
 				return nil, err
 			}
@@ -966,7 +1092,7 @@ func (session *Session) readPacket() (PacketInterface, error) {
 		} else {
 			data = string(packetData[10 : 10+dataLen])
 		}
-		//fmt.Println("data returned: ", data)
+		// fmt.Println("data returned: ", data)
 		length := strings.Index(data, "\x00")
 		if pck.flag&2 != 0 && length > 0 {
 			pck.redirectAddr = data[:length]
@@ -976,11 +1102,16 @@ func (session *Session) readPacket() (PacketInterface, error) {
 		}
 		return pck, nil
 	case DATA:
-		dataPck, err := newDataPacketFromData(packetData, session.Context)
+		dataPck, err := newDataPacketFromData(packetData, session.Context, session.tracer, &session.mu)
 		if dataPck != nil {
-			if session.Context.ConnOption.SSL && (dataPck.dataFlag&0x8000 > 0 || dataPck.flag&0x80 > 0) {
+			if session.Context.connConfig.SSL && (dataPck.dataFlag&0x8000 > 0 || dataPck.flag&0x80 > 0) {
 				session.negotiate()
 				session.reader = bufio.NewReaderSize(session.sslConn, read_buffer_size)
+			}
+			if dataPck.dataFlag == 0x40 {
+				// close connection
+				session.Disconnect()
+				err = driver.ErrBadConn
 			}
 			session.inBuffer = append(session.inBuffer, dataPck.buffer...)
 		}
@@ -1211,7 +1342,7 @@ func (session *Session) readPacket() (PacketInterface, error) {
 		//}
 		//fallthrough
 	default:
-		//fmt.Printf("Packet Data: %#v\n", packetData)
+		// fmt.Printf("Packet Data: %#v\n", packetData)
 		return nil, fmt.Errorf("unsupported packet type: %d", pckType)
 	}
 }
@@ -1262,7 +1393,7 @@ func (session *Session) PutUint(number interface{}, size uint8, bigEndian, compr
 	// if the size is one byte no compression occur only one byte written
 	if size == 1 {
 		session.outBuffer.WriteByte(uint8(num))
-		//session.OutBuffer = append(session.OutBuffer, uint8(num))
+		// session.OutBuffer = append(session.OutBuffer, uint8(num))
 		return
 	}
 	if compress {
@@ -1274,12 +1405,12 @@ func (session *Session) PutUint(number interface{}, size uint8, bigEndian, compr
 		}
 		if size == 0 {
 			session.outBuffer.WriteByte(0)
-			//session.OutBuffer = append(session.OutBuffer, 0)
+			// session.OutBuffer = append(session.OutBuffer, 0)
 		} else {
 			session.outBuffer.WriteByte(size)
 			session.outBuffer.Write(temp)
-			//session.OutBuffer = append(session.OutBuffer, size)
-			//session.OutBuffer = append(session.OutBuffer, temp...)
+			// session.OutBuffer = append(session.OutBuffer, size)
+			// session.OutBuffer = append(session.OutBuffer, temp...)
 		}
 	} else {
 		temp := make([]byte, size)
@@ -1303,7 +1434,7 @@ func (session *Session) PutUint(number interface{}, size uint8, bigEndian, compr
 			}
 		}
 		session.outBuffer.Write(temp)
-		//session.OutBuffer = append(session.OutBuffer, temp...)
+		// session.OutBuffer = append(session.OutBuffer, temp...)
 	}
 }
 
@@ -1344,7 +1475,7 @@ func (session *Session) PutInt(number interface{}, size uint8, bigEndian bool, c
 		}
 		if size == 0 {
 			session.outBuffer.WriteByte(0)
-			//session.OutBuffer = append(session.OutBuffer, 0)
+			// session.OutBuffer = append(session.OutBuffer, 0)
 		} else {
 			if num < 0 {
 				num = num * -1
@@ -1473,7 +1604,7 @@ func (session *Session) GetInt64(size int, compress bool, bigEndian bool) (int64
 		ret = int64(binary.BigEndian.Uint64(temp))
 	} else {
 		copy(temp[:size], rb)
-		//temp = append(pck.buffer[pck.index: pck.index + size], temp...)
+		// temp = append(pck.buffer[pck.index: pck.index + size], temp...)
 		ret = int64(binary.LittleEndian.Uint64(temp))
 	}
 	if negFlag {
@@ -1526,6 +1657,9 @@ func (session *Session) GetClr() (output []byte, err error) {
 	var tempBuffer bytes.Buffer
 	if chunkSize == 0xFE {
 		for chunkSize > 0 {
+			//if session.IsBreak() {
+			//	break
+			//}
 			if session.UseBigClrChunks {
 				chunkSize, err = session.GetInt(4, true, true)
 			} else {
@@ -1739,6 +1873,25 @@ func (session *Session) WriteInt(buffer *bytes.Buffer, number interface{}, size 
 	}
 }
 
+func (session *Session) GetFixedClr() ([]byte, error) {
+	nb, err := session.GetByte()
+	if err != nil {
+		return nil, err
+	}
+	var size int
+	switch nb {
+	case 0, 0xFD, 0xFF:
+		return nil, nil
+	case 0xFE:
+		size, err = session.GetInt(4, false, true)
+		if err != nil {
+			return nil, err
+		}
+	default:
+		size = int(nb)
+	}
+	return session.GetBytes(size)
+}
 func (session *Session) WriteFixedClr(buffer *bytes.Buffer, data []byte) {
 	if len(data) > 0xFC {
 		buffer.WriteByte(0xFE)
@@ -1792,7 +1945,7 @@ func (session *Session) WriteKeyVal(buffer *bytes.Buffer, key []byte, val []byte
 	}
 	if len(val) == 0 {
 		buffer.WriteByte(0)
-		//session.OutBuffer = append(session.OutBuffer, 0)
+		// session.OutBuffer = append(session.OutBuffer, 0)
 	} else {
 		session.WriteUint(buffer, len(val), 4, true, true)
 		session.WriteClr(buffer, val)

@@ -1,8 +1,6 @@
 package cacheristretto
 
 import (
-	"reflect"
-
 	_err "github.com/romapres2010/meta_api/pkg/common/error"
 	_log "github.com/romapres2010/meta_api/pkg/common/logger"
 	_meta "github.com/romapres2010/meta_api/pkg/common/meta"
@@ -90,30 +88,30 @@ func (s *Service) getUnsafe(entity *_meta.Entity, cacheKey string, keepRLock boo
 	if entity != nil && cacheKey != "" {
 		// Найдем структуру по ключу, проверим признак валидности Cache
 		if cacheVal, exists := s.cache.Get(cacheKey); exists {
-			if cacheEntry, ok := cacheVal.(*CacheEntry); ok {
-				if cacheEntry.object != nil {
-					return cacheEntry, true
-					////cacheEntry.object.RLock() // один объект может кешироваться по нескольким ключам
-					//if !cacheEntry.object.CacheInvalid() {
-					//    if keepRLock {
-					//        // Оставить блокировку на чтение - вызывающая функция должна сама решить, когда снять блокировку
-					//        return cacheEntry, true
-					//    } else {
-					//        //cacheEntry.object.RUnlock()
-					//        return cacheEntry, true
-					//    }
-					//} else {
-					//    _log.Info("GET cache entry - entry is Invalid: entityName, key, cacheKey", entity.Name, cacheEntry.key.Name, cacheKey)
-					//    //cacheEntry.object.RUnlock()
-					//    cacheEntry.clear()
-					//    s.cache.Del(cacheKey)
-					//}
-				} else {
-					_ = _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if cacheEntry.object != nil {}", []interface{}{cacheEntry}).PrintfError()
-				}
+			//if cacheEntry, ok := cacheVal.(*CacheEntry); ok {
+			if cacheVal.object != nil {
+				return cacheVal, true
+				////cacheEntry.object.RLock() // один объект может кешироваться по нескольким ключам
+				//if !cacheEntry.object.CacheInvalid() {
+				//    if keepRLock {
+				//        // Оставить блокировку на чтение - вызывающая функция должна сама решить, когда снять блокировку
+				//        return cacheEntry, true
+				//    } else {
+				//        //cacheEntry.object.RUnlock()
+				//        return cacheEntry, true
+				//    }
+				//} else {
+				//    _log.Info("GET cache entry - entry is Invalid: entityName, key, cacheKey", entity.Name, cacheEntry.key.Name, cacheKey)
+				//    //cacheEntry.object.RUnlock()
+				//    cacheEntry.clear()
+				//    s.cache.Del(cacheKey)
+				//}
 			} else {
-				_ = _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if CacheEntry, ok := cacheVal.(CacheEntry); ok {}", []interface{}{reflect.ValueOf(cacheVal).String()}).PrintfError()
+				_ = _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if cacheEntry.object != nil {}", []interface{}{cacheVal}).PrintfError()
 			}
+			//} else {
+			//	_ = _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if CacheEntry, ok := cacheVal.(CacheEntry); ok {}", []interface{}{reflect.ValueOf(cacheVal).String()}).PrintfError()
+			//}
 		}
 	}
 	return nil, false
@@ -123,18 +121,18 @@ func (s *Service) delUnsafe(entity *_meta.Entity, cacheKey string) {
 	if entity != nil && cacheKey != "" {
 		// Найдем структуру по ключу, проверим признак валидности Cache
 		if cacheVal, exists := s.cache.Get(cacheKey); exists {
-			if cacheEntry, ok := cacheVal.(*CacheEntry); ok {
-				if cacheEntry.object != nil {
-					_log.Info("DELETE cache entry - entry as Invalid: entityName, key, cacheKey", entity.Name, cacheEntry.key.Name, cacheKey)
-					cacheEntry.object.SetCacheInvalidUnsafe(true)
-					cacheEntry.clear()
-					s.cache.Del(cacheKey)
-				} else {
-					_ = _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if CacheEntry.object != nil {}", []interface{}{cacheEntry}).PrintfError()
-				}
+			//if cacheEntry, ok := cacheVal.(*CacheEntry); ok {
+			if cacheVal.object != nil {
+				_log.Info("DELETE cache entry - entry as Invalid: entityName, key, cacheKey", entity.Name, cacheVal.key.Name, cacheKey)
+				cacheVal.object.SetCacheInvalidUnsafe(true)
+				cacheVal.clear()
+				s.cache.Del(cacheKey)
 			} else {
-				_ = _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if CacheEntry, ok := cacheVal.(CacheEntry); ok {}", []interface{}{reflect.ValueOf(cacheVal).String()}).PrintfError()
+				_ = _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if CacheEntry.object != nil {}", []interface{}{cacheVal}).PrintfError()
 			}
+			//} else {
+			//	_ = _err.NewTyped(_err.ERR_INCORRECT_CALL_ERROR, _err.ERR_UNDEFINED_ID, "if CacheEntry, ok := cacheVal.(CacheEntry); ok {}", []interface{}{reflect.ValueOf(cacheVal).String()}).PrintfError()
+			//}
 		}
 	}
 }
