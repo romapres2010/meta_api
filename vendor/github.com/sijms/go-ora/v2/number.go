@@ -180,10 +180,15 @@ func (num *Number) decode() (strNum string, exp int, negative bool, err error) {
 
 	if _isPosInf(num.data) || _isNegInf(num.data) {
 		strNum = "Infinity"
+		exp = 0
 		return
 	}
 
 	buf := num.data[1:]
+	if len(buf) == 0 {
+		err = fmt.Errorf("invalid NUMBER")
+		return
+	}
 	if negative && buf[len(buf)-1] == 0x66 {
 		buf = buf[:len(buf)-1]
 	}
