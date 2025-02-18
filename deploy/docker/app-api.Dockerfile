@@ -2,7 +2,7 @@
 ## Build stage
 ##
 
-FROM golang:1.23 AS build
+FROM golang:1.24 AS build
 #FROM golang:1.21.0-windowsservercore-ltsc2022 AS build
 
 # Git commit, время сборки и базовая версия приложения передаются через аргументы docker
