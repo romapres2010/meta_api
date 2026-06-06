@@ -13,9 +13,14 @@ const defaultPort int = 1521
 type DBAPrivilege int
 
 const (
-	NONE    DBAPrivilege = 0
-	SYSDBA  DBAPrivilege = 0x20
-	SYSOPER DBAPrivilege = 0x40
+	NONE      DBAPrivilege = 0
+	SYSDBA    DBAPrivilege = 0x20
+	SYSOPER   DBAPrivilege = 0x40
+	SYSASM    DBAPrivilege = 0x00400000
+	SYSBACKUP DBAPrivilege = 0x01000000
+	SYSDG     DBAPrivilege = 0x02000000
+	SYSKM     DBAPrivilege = 0x04000000
+	SYSRAC    DBAPrivilege = 0x08000000
 )
 
 type AuthType int
@@ -47,11 +52,12 @@ type DatabaseInfo struct {
 	AuthType        AuthType
 	Wallet          *Wallet
 	connStr         string
+	Location        string
 }
 
 func ExtractServers(connStr string) (addresses []ServerAddr, err error) {
 	var connectionAddressRegexp *regexp.Regexp
-	connectionAddressRegexp, err = regexp.Compile(`(?i)\(\s*ADDRESS\s*=\s*(\(\s*(HOST)\s*=\s*([\w.-]+)\s*\)|\(\s*(PORT)\s*=\s*([0-9]+)\s*\)|\(\s*(COMMUNITY)\s*=\s*([\w.-]+)\s*\)|\(\s*(PROTOCOL)\s*=\s*(\w+)\s*\)\s*)+\)`)
+	connectionAddressRegexp, err = regexp.Compile(`(?i)\(\s*ADDRESS\s*=\s*(\(\s*(HOST)\s*=\s*([\w\.\-\:]+)\s*\)\s*|\(\s*(PORT)\s*=\s*([0-9]+)\s*\)\s*|\(\s*(COMMUNITY)\s*=\s*([\w.-]+)\s*\)\s*|\(\s*(PROTOCOL)\s*=\s*(\w+)\s*\)\s*)+\s*\)`)
 	if err != nil {
 		return nil, err
 	}
@@ -190,7 +196,7 @@ func (info *DatabaseInfo) AddServer(server ServerAddr) {
 }
 
 func (serv *ServerAddr) IsEqual(input *ServerAddr) bool {
-	return strings.ToUpper(serv.Addr) == strings.ToUpper(input.Addr) &&
+	return strings.EqualFold(strings.ToUpper(serv.Addr), strings.ToUpper(input.Addr)) &&
 		serv.Port == input.Port
 }
 
@@ -213,12 +219,22 @@ func (info *DatabaseInfo) GetActiveServer(jump bool) *ServerAddr {
 }
 
 func DBAPrivilegeFromString(s string) DBAPrivilege {
-	S := strings.ToUpper(s)
-	if S == "SYSDBA" {
+	switch strings.ToUpper(s) {
+	case "SYSDBA":
 		return SYSDBA
-	}
-	if S == "SYSOPER" {
+	case "SYSOPER":
 		return SYSOPER
+	case "SYSASM":
+		return SYSASM
+	case "SYSBACKUP":
+		return SYSBACKUP
+	case "SYSDG":
+		return SYSDG
+	case "SYSKM":
+		return SYSKM
+	case "SYSRAC":
+		return SYSRAC
+	default:
+		return NONE
 	}
-	return NONE
 }

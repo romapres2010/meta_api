@@ -31,10 +31,10 @@ const (
 type StmtInterface interface {
 	hasMoreRows() bool
 	noOfRowsToFetch() int
-	fetch(dataSet *DataSet) error
+	fetch(resultSet *ResultSet) error
 	hasBLOB() bool
 	hasLONG() bool
-	read(dataSet *DataSet) error
+	read(resultSet *ResultSet) error
 	Close() error
 	CanAutoClose() bool
 }
@@ -57,6 +57,7 @@ type defaultStmt struct {
 	containOutputPars bool
 	autoClose         bool
 	temporaryLobs     [][]byte
+	multiSet          []RefCursor
 }
 
 func (stmt *defaultStmt) CanAutoClose() bool {
@@ -109,18 +110,18 @@ func (stmt *defaultStmt) basicWrite(exeOp int, parse, define bool) error {
 		// session.PutUint(0, 4, true, true)
 		// session.PutUint(0, 4, true, true)
 	}
-	//switch (longFetchSize)
-	//{
-	//case -1:
-	//	this.m_marshallingEngine.MarshalUB4((long) int.MaxValue);
-	//	break;
-	//case 0:
-	//	this.m_marshallingEngine.MarshalUB4(1L);
-	//	break;
-	//default:
-	//	this.m_marshallingEngine.MarshalUB4((long) longFetchSize);
-	//	break;
-	//}
+	// switch (longFetchSize)
+	// {
+	// case -1:
+	// 	this.m_marshallingEngine.MarshalUB4((long) int.MaxValue);
+	// 	break;
+	// case 0:
+	// 	this.m_marshallingEngine.MarshalUB4(1L);
+	// 	break;
+	// default:
+	// 	this.m_marshallingEngine.MarshalUB4((long) longFetchSize);
+	// 	break;
+	// }
 	// we use here int.MaxValue
 	if stmt.connection.connOption.Lob == configurations.INLINE {
 		session.PutInt(0x3FFFFFFF, 4, true, true)
@@ -237,19 +238,19 @@ func (stmt *defaultStmt) writeDefine() error {
 	session := stmt.connection.session
 	num := 0x7FFFFFFF
 	for index, col := range stmt.columns {
-		//temp := new(ParameterInfo)
-		//*temp = col
+		// temp := new(ParameterInfo)
+		// *temp = col
 		col.oaccollid = 0
 		col.Precision = 0
 		col.Scale = 0
 		col.MaxCharLen = 0
-		if col.DataType == OCIBlobLocator || col.DataType == OCIClobLocator {
+		if col.DataType == OCIBlobLocator || col.DataType == OCIClobLocator || col.DataType == VECTOR {
 			num = 0
 			// temp.ContFlag |= 0x2000000
 			if stmt.connection.connOption.Lob == configurations.INLINE && !col.IsJson {
 				num = 0x3FFFFFFF
 				// col.MaxCharLen = 0
-				if col.DataType == OCIBlobLocator {
+				if col.DataType == OCIBlobLocator || col.DataType == VECTOR {
 					col.DataType = LongRaw
 					// change data type in the original array
 					stmt.columns[index].DataType = LongRaw
@@ -328,12 +329,11 @@ func NewStmt(text string, conn *Connection) *Stmt {
 	if strings.HasPrefix(uCmdText, "SELECT") || strings.HasPrefix(uCmdText, "WITH") {
 		stmt.stmtType = SELECT
 	} else if strings.HasPrefix(uCmdText, "INSERT") ||
-		strings.HasPrefix(uCmdText, "MERGE") {
-		stmt.stmtType = DML
-		stmt.bulkExec = true
-	} else if strings.HasPrefix(uCmdText, "UPDATE") ||
+		strings.HasPrefix(uCmdText, "MERGE") ||
+		strings.HasPrefix(uCmdText, "UPDATE") ||
 		strings.HasPrefix(uCmdText, "DELETE") {
 		stmt.stmtType = DML
+		stmt.bulkExec = true
 	} else if strings.HasPrefix(uCmdText, "DECLARE") || strings.HasPrefix(uCmdText, "BEGIN") {
 		stmt.stmtType = PLSQL
 	} else {
@@ -365,7 +365,7 @@ func (stmt *Stmt) writePars() error {
 		if !par.isLongType() {
 			if par.DataType == REFCURSOR {
 				session.WriteBytes(&buffer, 1, 0)
-			} else if par.Direction == Input && par.isLobType() {
+			} else if (par.Direction == Input || par.Direction == InOut) && par.isLobType() {
 				if len(par.BValue) > 0 {
 					session.WriteUint(&buffer, len(par.BValue), 2, true, true)
 				}
@@ -435,10 +435,10 @@ func (stmt *Stmt) write() error {
 		session.PutUint(count, 2, true, true)
 		session.PutUint(exeOf, 2, true, true)
 		session.PutUint(execFlag, 2, true, true)
-		//err := stmt.writePars()
-		//if err != nil {
-		//	return err
-		//}
+		// err := stmt.writePars()
+		// if err != nil {
+		// 	return err
+		// }
 		var err error
 		if stmt.bulkExec {
 			// take copy of parameter values
@@ -466,25 +466,25 @@ func (stmt *Stmt) write() error {
 				}
 			}
 
-			//for valueIndex, values := range arrayValue {
-			//	stmt.Pars[parIndex].BValue = values[valueIndex]
-			//}
-			// valueIndex := 0; valueIndex < stmt.arrayBindCount; valueIndex++ {
-			// each value represented an array of []byte
-			//}
-			//for valueIndex := 0; valueIndex < stmt.arrayBindCount; valueIndex++ {
-			//	for parIndex, arrayValue := range arrayValues {
-			//		tempVal := reflect.ValueOf(arrayValue)
-			//		err = stmt.Pars[parIndex].encodeValue(tempVal.Index(valueIndex).Interface(), 0, stmt.connection)
-			//		if err != nil {
-			//			return err
-			//		}
-			//	}
-			//	err = stmt.writePars()
-			//	if err != nil {
-			//		return err
-			//	}
-			//}
+			// for valueIndex, values := range arrayValue {
+			// 	stmt.Pars[parIndex].BValue = values[valueIndex]
+			// }
+			//  valueIndex := 0; valueIndex < stmt.arrayBindCount; valueIndex++ {
+			//  each value represented an array of []byte
+			// }
+			// for valueIndex := 0; valueIndex < stmt.arrayBindCount; valueIndex++ {
+			// 	for parIndex, arrayValue := range arrayValues {
+			// 		tempVal := reflect.ValueOf(arrayValue)
+			// 		err = stmt.Pars[parIndex].encodeValue(tempVal.Index(valueIndex).Interface(), 0, stmt.connection)
+			// 		if err != nil {
+			// 			return err
+			// 		}
+			// 	}
+			// 	err = stmt.writePars()
+			// 	if err != nil {
+			// 		return err
+			// 	}
+			// }
 		} else {
 			err = stmt.writePars()
 			if err != nil {
@@ -522,29 +522,29 @@ func (stmt *Stmt) write() error {
 					return err
 				}
 			}
-			//arrayValues := make([]driver.Value, len(stmt.Pars))
-			//for x := 0; x < len(stmt.Pars); x++ {
-			//	if stmt.Pars[x].Flag == 0x80 {
-			//		continue
-			//	}
-			//	arrayValues[x] = stmt.Pars[x].Value
-			//}
-			//for valueIndex := 0; valueIndex < stmt.arrayBindCount; valueIndex++ {
-			//	for parIndex, arrayValue := range arrayValues {
-			//		if stmt.Pars[parIndex].Flag == 0x80 {
-			//			continue
-			//		}
-			//		tempVal := reflect.ValueOf(arrayValue)
-			//		err = stmt.Pars[parIndex].encodeValue(tempVal.Index(valueIndex).Interface(), 0, stmt.connection)
-			//		if err != nil {
-			//			return err
-			//		}
-			//	}
-			//	err = stmt.writePars()
-			//	if err != nil {
-			//		return err
-			//	}
-			//}
+			// arrayValues := make([]driver.Value, len(stmt.Pars))
+			// for x := 0; x < len(stmt.Pars); x++ {
+			// 	if stmt.Pars[x].Flag == 0x80 {
+			// 		continue
+			// 	}
+			// 	arrayValues[x] = stmt.Pars[x].Value
+			// }
+			// for valueIndex := 0; valueIndex < stmt.arrayBindCount; valueIndex++ {
+			// 	for parIndex, arrayValue := range arrayValues {
+			// 		if stmt.Pars[parIndex].Flag == 0x80 {
+			// 			continue
+			// 		}
+			// 		tempVal := reflect.ValueOf(arrayValue)
+			// 		err = stmt.Pars[parIndex].encodeValue(tempVal.Index(valueIndex).Interface(), 0, stmt.connection)
+			// 		if err != nil {
+			// 			return err
+			// 		}
+			// 	}
+			// 	err = stmt.writePars()
+			// 	if err != nil {
+			// 		return err
+			// 	}
+			// }
 		} else {
 			err = stmt.writePars()
 			if err != nil {
@@ -598,17 +598,15 @@ func (stmt *Stmt) getExeOption() int {
 }
 
 // fetch get more rows from network stream
-func (stmt *defaultStmt) fetch(dataSet *DataSet) error {
+func (stmt *defaultStmt) fetch(resultSet *ResultSet) error {
 	if stmt._noOfRowsToFetch == 25 {
 		// m_maxRowSize = m_maxRowSize + m_numOfLOBColumns * Math.Max(86, 86 + (int) lobSize) + m_numOfLONGColumns * Math.Max(2, longSize) + m_numOfBFileColumns * 86;
 		maxRowSize := 0
 		for _, col := range stmt.columns {
-			if col.DataType == OCIClobLocator || col.DataType == OCIBlobLocator {
+			if col.isLobType() {
 				maxRowSize += 86
-			} else if col.DataType == LONG || col.DataType == LongRaw || col.DataType == LongVarChar {
+			} else if col.isLongType() {
 				maxRowSize += 2
-			} else if col.DataType == OCIFileLocator {
-				maxRowSize += 86
 			} else {
 				maxRowSize += col.MaxLen
 			}
@@ -620,7 +618,7 @@ func (stmt *defaultStmt) fetch(dataSet *DataSet) error {
 	}
 
 	tracer := stmt.connection.tracer
-	err := stmt._fetch(dataSet)
+	err := stmt._fetch(resultSet)
 	if errors.Is(err, network.ErrConnReset) {
 		err = stmt.connection.read()
 		session := stmt.connection.session
@@ -636,29 +634,29 @@ func (stmt *defaultStmt) fetch(dataSet *DataSet) error {
 		}
 		return err
 	}
-	//for colIndex, col := range dataSet.Cols {
-	//	if col.DataType == REFCURSOR {
-	//		for rowIndex, row := range dataSet.rows {
-	//			if cursor, ok := row[colIndex].(*RefCursor); ok {
-	//				dataSet.rows[rowIndex][colIndex], err = cursor.Query()
-	//				if err != nil {
-	//					return err
-	//				}
-	//			}
-	//		}
-	//	}
-	//}
+	// for colIndex, col := range dataSet.Cols {
+	// 	if col.DataType == REFCURSOR {
+	// 		for rowIndex, row := range dataSet.rows {
+	// 			if cursor, ok := row[colIndex].(*RefCursor); ok {
+	// 				dataSet.rows[rowIndex][colIndex], err = cursor.Query()
+	// 				if err != nil {
+	// 					return err
+	// 				}
+	// 			}
+	// 		}
+	// 	}
+	// }
 	return nil
 }
 
-func (stmt *defaultStmt) _fetch(dataSet *DataSet) error {
+func (stmt *defaultStmt) _fetch(resultSet *ResultSet) error {
 	session := stmt.connection.session
-	//defer func() {
-	//	err := stmt.freeTemporaryLobs()
-	//	if err != nil {
-	//		stmt.connection.tracer.Printf("Error free temporary lobs: %v", err)
-	//	}
-	//}()
+	// defer func() {
+	// 	err := stmt.freeTemporaryLobs()
+	// 	if err != nil {
+	// 		stmt.connection.tracer.Printf("Error free temporary lobs: %v", err)
+	// 	}
+	// }()
 	session.ResetBuffer()
 	session.PutBytes(3, 5, 0)
 	session.PutInt(stmt.cursorID, 2, true, true)
@@ -667,18 +665,18 @@ func (stmt *defaultStmt) _fetch(dataSet *DataSet) error {
 	if err != nil {
 		return err
 	}
-	err = stmt.read(dataSet)
+	err = stmt.read(resultSet)
 	if err != nil {
 		return err
 	}
 	//if stmt.connection.connOption.Lob > configurations.INLINE {
 	//
 	//}
-	return stmt.decodePrim(dataSet)
+	return stmt.decodePrim(resultSet)
 	// return nil
 }
 
-func (stmt *defaultStmt) queryLobPrefetch(exeOp int, dataSet *DataSet) error {
+func (stmt *defaultStmt) queryLobPrefetch(exeOp int, resultSet *ResultSet) error {
 	if stmt._noOfRowsToFetch == 25 {
 		// m_maxRowSize = m_maxRowSize + m_numOfLOBColumns * Math.Max(86, 86 + (int) lobSize) + m_numOfLONGColumns * Math.Max(2, longSize) + m_numOfBFileColumns * 86;
 		maxRowSize := 0
@@ -701,25 +699,25 @@ func (stmt *defaultStmt) queryLobPrefetch(exeOp int, dataSet *DataSet) error {
 	if err != nil {
 		return err
 	}
-	//err = stmt.writePars()
-	//if err != nil {
-	//	return err
-	//}
+	// err = stmt.writePars()
+	// if err != nil {
+	// 	return err
+	// }
 	err = stmt.connection.session.Write()
 	if err != nil {
 		return err
 	}
-	return stmt.read(dataSet)
+	return stmt.read(resultSet)
 }
 
 // read this is common read for stmt it read much information related to
 // columns, dataset information, output parameter information, rows values
 // and at the end summary object about this operation
-func (stmt *defaultStmt) read(dataSet *DataSet) (err error) {
+func (stmt *defaultStmt) read(resultSet *ResultSet) (err error) {
 	loop := true
 	after7 := false
-	dataSet.parent = stmt
-	dataSet.cols = &stmt.columns
+	resultSet.parent = stmt
+	resultSet.cols = &stmt.columns
 	session := stmt.connection.session
 	defer func() {
 		if session.Summary != nil {
@@ -729,38 +727,6 @@ func (stmt *defaultStmt) read(dataSet *DataSet) (err error) {
 			}
 		}
 	}()
-	//defer func() {
-	//	if _, ok := recover().(*network.ErrConnReset); ok {
-	//		loop = true
-	//		var msg uint8
-	//		for loop {
-	//			msg, err = session.GetByte()
-	//			if err != nil {
-	//				return
-	//			}
-	//			err = stmt.connection.readMsg(msg)
-	//			if err != nil {
-	//				return
-	//			}
-	//			if msg == 4 {
-	//				stmt.cursorID = stmt.connection.session.Summary.CursorID
-	//				if stmt.connection.session.HasError() {
-	//					if stmt.connection.session.Summary.RetCode == 1403 {
-	//						stmt._hasMoreRows = false
-	//						stmt.connection.session.Summary = nil
-	//					} else {
-	//						err = stmt.connection.session.GetError()
-	//						return
-	//					}
-	//
-	//				}
-	//				loop = false
-	//			} else if msg == 9 {
-	//				loop = false
-	//			}
-	//		}
-	//	}
-	//}()
 	for loop {
 		msg, err := session.GetByte()
 		if err != nil {
@@ -768,8 +734,8 @@ func (stmt *defaultStmt) read(dataSet *DataSet) (err error) {
 		}
 		switch msg {
 		case 6:
-			//_, err = session.GetByte()
-			err = dataSet.load(session)
+			// _, err = session.GetByte()
+			err = resultSet.load(session)
 			if err != nil {
 				return err
 			}
@@ -841,13 +807,7 @@ func (stmt *defaultStmt) read(dataSet *DataSet) (err error) {
 						}
 					}
 				} else {
-					// see if it is re-executed
-					//if len(dataSet.Cols) == 0 && len(stmt.columns) > 0 {
-					//
-					//}
-					//dataSet.Cols = make([]ParameterInfo, len(stmt.columns))
-					//copy(dataSet.Cols, stmt.columns)
-					newRow := make(Row, dataSet.columnCount)
+					newRow := make(Row, resultSet.columnCount)
 					for index, col := range stmt.columns {
 						if col.getDataFromServer {
 							err = stmt.calculateColumnValue(&col, false)
@@ -868,8 +828,7 @@ func (stmt *defaultStmt) read(dataSet *DataSet) (err error) {
 						}
 						newRow[index] = col.oPrimValue
 					}
-					// copy(newRow, dataSet.currentRow)
-					dataSet.rows = append(dataSet.rows, newRow)
+					resultSet.rows = append(resultSet.rows, newRow)
 				}
 			}
 		case 8:
@@ -937,12 +896,12 @@ func (stmt *defaultStmt) read(dataSet *DataSet) (err error) {
 				}
 			}
 		case 11:
-			err = dataSet.load(session)
+			err = resultSet.load(session)
 			if err != nil {
 				return err
 			}
 			// dataSet.BindDirections = make([]byte, dataSet.columnCount)
-			for x := 0; x < dataSet.columnCount; x++ {
+			for x := 0; x < resultSet.columnCount; x++ {
 				direction, err := session.GetByte()
 				switch direction {
 				case 32:
@@ -967,19 +926,19 @@ func (stmt *defaultStmt) read(dataSet *DataSet) (err error) {
 			if err != nil {
 				return err
 			}
-			dataSet.maxRowSize, err = session.GetInt(4, true, true)
+			resultSet.maxRowSize, err = session.GetInt(4, true, true)
 			if err != nil {
 				return err
 			}
-			dataSet.columnCount, err = session.GetInt(4, true, true)
+			resultSet.columnCount, err = session.GetInt(4, true, true)
 			if err != nil {
 				return err
 			}
-			if dataSet.columnCount > 0 {
+			if resultSet.columnCount > 0 {
 				_, err = session.GetByte() // session.GetInt(1, false, false)
 			}
-			stmt.columns = make([]ParameterInfo, dataSet.columnCount)
-			for x := 0; x < dataSet.columnCount; x++ {
+			stmt.columns = make([]ParameterInfo, resultSet.columnCount)
+			for x := 0; x < resultSet.columnCount; x++ {
 				err = stmt.columns[x].load(stmt.connection)
 				if err != nil {
 					return err
@@ -1016,8 +975,8 @@ func (stmt *defaultStmt) read(dataSet *DataSet) (err error) {
 			if err != nil {
 				return err
 			}
-			bitVectorLen := dataSet.columnCount / 8
-			if dataSet.columnCount%8 > 0 {
+			bitVectorLen := resultSet.columnCount / 8
+			if resultSet.columnCount%8 > 0 {
 				bitVectorLen++
 			}
 			bitVector := make([]byte, bitVectorLen)
@@ -1027,12 +986,13 @@ func (stmt *defaultStmt) read(dataSet *DataSet) (err error) {
 					return err
 				}
 			}
-			dataSet.setBitVector(bitVector)
+			resultSet.setBitVector(bitVector)
 		case 27:
 			count, err := session.GetInt(4, true, true)
 			if err != nil {
 				return err
 			}
+			stmt.multiSet = make([]RefCursor, 0, count)
 			for x := 0; x < count; x++ {
 				// refCursorAccessor.UnmarshalOneRow();
 				// this function is equal to load cursor so each item is a cursor
@@ -1044,21 +1004,30 @@ func (stmt *defaultStmt) read(dataSet *DataSet) (err error) {
 				if err != nil {
 					return err
 				}
+
+				stmt.multiSet = append(stmt.multiSet, cursor)
 				// what we will do with cursor?
 			}
-			//internal List<TTCResultSet> ProcessImplicitResultSet(
-			//ref List<TTCResultSet> implicitRSList)
-			//{
-			//int num = (int) this.m_marshallingEngine.UnmarshalUB4();
-			//TTCRefCursorAccessor refCursorAccessor = new TTCRefCursorAccessor((ColumnDescribeInfo) null, this.m_marshallingEngine);
-			//for (int index = 0; index < num; ++index)
-			//refCursorAccessor.UnmarshalOneRow();
-			//if (implicitRSList != null)
-			//implicitRSList.AddRange((IEnumerable<TTCResultSet>) refCursorAccessor.m_TTCResultSetList);
-			//else
-			//implicitRSList = refCursorAccessor.m_TTCResultSetList;
-			//return implicitRSList;
+			//for _, cursor := range cursors {
+			//	err = cursor.Close()
+			//	if err != nil {
+			//		return err
+			//	}
 			//}
+			//return errors.New("stmt read facing code: 27 (returning multiple ref cursor) still not implemented")
+			// internal List<TTCResultSet> ProcessImplicitResultSet(
+			// ref List<TTCResultSet> implicitRSList)
+			// {
+			// int num = (int) this.m_marshallingEngine.UnmarshalUB4();
+			// TTCRefCursorAccessor refCursorAccessor = new TTCRefCursorAccessor((ColumnDescribeInfo) null, this.m_marshallingEngine);
+			// for (int index = 0; index < num; ++index)
+			// refCursorAccessor.UnmarshalOneRow();
+			// if (implicitRSList != null)
+			// implicitRSList.AddRange((IEnumerable<TTCResultSet>) refCursorAccessor.m_TTCResultSetList);
+			// else
+			// implicitRSList = refCursorAccessor.m_TTCResultSetList;
+			// return implicitRSList;
+			// }
 		default:
 			err = stmt.connection.readMsg(msg)
 			if err != nil {
@@ -1069,16 +1038,16 @@ func (stmt *defaultStmt) read(dataSet *DataSet) (err error) {
 			}
 		}
 	}
-	//if session.IsBreak() {
-	//	err := (&simpleObject{
-	//		connection: stmt.connection,
-	//	}).read()
-	//	if err != nil {
-	//		return err
-	//	}
-	//}
+	// if session.IsBreak() {
+	// 	err := (&simpleObject{
+	// 		connection: stmt.connection,
+	// 	}).read()
+	// 	if err != nil {
+	// 		return err
+	// 	}
+	// }
 	if stmt.connection.tracer.IsOn() {
-		dataSet.Trace(stmt.connection.tracer)
+		resultSet.Trace(stmt.connection.tracer)
 	}
 	// return stmt.readLobs(dataSet)
 	return nil
@@ -1091,9 +1060,9 @@ func (stmt *defaultStmt) freeTemporaryLobs() error {
 	}
 	stmt.connection.tracer.Printf("Free %d Temporary Lobs", len(stmt.temporaryLobs))
 	session := stmt.connection.session
-	//defer func(input *[][]byte) {
-	//	*input = nil
-	//}(&stmt.temporaryLobs)
+	// defer func(input *[][]byte) {
+	// 	*input = nil
+	// }(&stmt.temporaryLobs)
 	freeTemp := func(locators [][]byte) {
 		totalLen := 0
 		for _, locator := range locators {
@@ -1146,31 +1115,31 @@ func (stmt *defaultStmt) requestCustomTypeInfo(typeName string) error {
 	session.PutInt(len(typeName), 4, true, true)
 	// session.PutBytes(0, 0, 0)
 	session.PutClr(stmt.connection.sStrConv.Encode(typeName))
-	//session.PutBytes(0, 0, 0)
-	//if session.TTCVersion >= 4 {
-	//	session.PutBytes(0, 0, 1)
-	//}
-	//if session.TTCVersion >= 5 {
-	//	session.PutBytes(0, 0, 0, 0, 0)
-	//}
-	//if session.TTCVersion >= 7 {
-	//	if stmt.stmtType == DML && stmt.arrayBindCount > 0 {
-	//		session.PutBytes(1)
-	//		session.PutInt(stmt.arrayBindCount, 4, true, true)
-	//		session.PutBytes(1)
-	//	} else {
-	//		session.PutBytes(0, 0, 0)
-	//	}
-	//}
-	//if session.TTCVersion >= 8 {
-	//	session.PutBytes(0, 0, 0, 0, 0)
-	//}
-	//if session.TTCVersion >= 9 {
-	//	session.PutBytes(0, 0)
-	//}
-	//session.PutBytes(0, 0)
-	//session.PutInt(1, 4, true, true)
-	//session.PutBytes(0)
+	// session.PutBytes(0, 0, 0)
+	// if session.TTCVersion >= 4 {
+	// 	session.PutBytes(0, 0, 1)
+	// }
+	// if session.TTCVersion >= 5 {
+	// 	session.PutBytes(0, 0, 0, 0, 0)
+	// }
+	// if session.TTCVersion >= 7 {
+	// 	if stmt.stmtType == DML && stmt.arrayBindCount > 0 {
+	// 		session.PutBytes(1)
+	// 		session.PutInt(stmt.arrayBindCount, 4, true, true)
+	// 		session.PutBytes(1)
+	// 	} else {
+	// 		session.PutBytes(0, 0, 0)
+	// 	}
+	// }
+	// if session.TTCVersion >= 8 {
+	// 	session.PutBytes(0, 0, 0, 0, 0)
+	// }
+	// if session.TTCVersion >= 9 {
+	// 	session.PutBytes(0, 0)
+	// }
+	// session.PutBytes(0, 0)
+	// session.PutInt(1, 4, true, true)
+	// session.PutBytes(0)
 	session.PutBytes(0, 0, 0, 0, 0, 1, 0, 0, 0, 0)
 	session.PutBytes(bytes.Repeat([]byte{0}, 50)...)
 	// session.PutBytes(0)
@@ -1191,9 +1160,9 @@ func (stmt *defaultStmt) requestCustomTypeInfo(typeName string) error {
 
 func (stmt *defaultStmt) calculateColumnValue(col *ParameterInfo, udt bool) error {
 	session := stmt.connection.session
-	//if col.DataType == OCIBlobLocator || col.DataType == OCIClobLocator {
-	//	stmt._hasBLOB = true
-	//}
+	// if col.DataType == OCIBlobLocator || col.DataType == OCIClobLocator {
+	// 	stmt._hasBLOB = true
+	// }
 	if col.DataType == REFCURSOR {
 		cursor := new(RefCursor)
 		cursor.connection = stmt.connection
@@ -1279,7 +1248,7 @@ func (stmt *Stmt) ExecContext(ctx context.Context, args []driver.NamedValue) (dr
 	if errors.Is(err, network.ErrConnReset) {
 		if stmt._hasReturnClause {
 			dataSet := &DataSet{}
-			err = stmt.read(dataSet)
+			err = stmt.read(dataSet.currentResultSet())
 			if !errors.Is(err, network.ErrConnReset) {
 				if isBadConn(err) {
 					stmt.connection.setBad()
@@ -1409,12 +1378,15 @@ func (stmt *Stmt) structPar(parValue driver.Value, parIndex int) (processedPars 
 				fieldType = fieldType.Elem()
 			}
 		}
+
 		// if type mentioned so driver should create a temporary type and then update the current value
 		typeErr := fmt.Errorf("error passing filed %s as type %s", tempType.Field(fieldIndex).Name, _type)
 		switch _type {
 		case "number":
 			var fieldVal *Number
-			if !hasNullValue {
+			if hasNullValue {
+				fieldVal = &Number{}
+			} else {
 				fieldVal, err = NewNumber(fieldValue)
 				if err != nil {
 					err = typeErr
@@ -1624,6 +1596,9 @@ func (stmt *Stmt) _exec(args []driver.NamedValue) (*QueryResult, error) {
 			if err != nil {
 				return nil, err
 			}
+		case *batch:
+			stmt.bulkExec = true
+			args[x].Value = tempOut.array
 		default:
 			processedPars := 0
 			processedPars, err = stmt.structPar(args[x].Value, parIndex)
@@ -1637,116 +1612,93 @@ func (stmt *Stmt) _exec(args []driver.NamedValue) (*QueryResult, error) {
 				structPars = append(structPars, args[x].Value)
 				continue
 			}
-			if stmt.bulkExec {
-				tempType := reflect.TypeOf(args[x].Value)
-				tempVal := reflect.ValueOf(args[x].Value)
-				if args[x].Value != nil && tempType != reflect.TypeOf([]byte{}) && (tempType.Kind() == reflect.Array || tempType.Kind() == reflect.Slice) {
-					// setup array count
-					if stmt.arrayBindCount == 0 {
-						stmt.arrayBindCount = tempVal.Len()
-					} else {
-						if stmt.arrayBindCount > tempVal.Len() {
-							stmt.arrayBindCount = tempVal.Len()
-						}
-					}
-					// see if first item is struct
-					firstItem := tempVal.Index(0)
-					// lobData := make([]*Lob, stmt.arrayBindCount)
-					if firstItem.Kind() == reflect.Struct {
-						fieldCount := firstItem.NumField()
-						structArrayAsNamedPars := make([]driver.NamedValue, 0, fieldCount)
-						for fieldIndex := 0; fieldIndex < fieldCount; fieldIndex++ {
-							name, _type, _, _ := extractTag(firstItem.Type().Field(fieldIndex).Tag.Get("db"))
-							if name != "" {
-								arrayValues := make([]driver.Value, stmt.arrayBindCount)
-								for arrayIndex := 0; arrayIndex < stmt.arrayBindCount; arrayIndex++ {
-									var tempPar *ParameterInfo
-									tempPar, err = parseInputField(tempVal.Index(arrayIndex), name, _type, fieldIndex)
-									if err != nil {
-										return nil, err
-									}
-									arrayValues[arrayIndex] = tempPar.Value
-									//if (tempVal.Index(arrayIndex).Field(fieldIndex).Kind() == reflect.Ptr ||
-									//	tempVal.Index(arrayIndex).Field(fieldIndex).Kind() == reflect.Slice ||
-									//	tempVal.Index(arrayIndex).Field(fieldIndex).Kind() == reflect.Array) && tempVal.Index(arrayIndex).Field(fieldIndex).IsNil() {
-									//	arrayValues[arrayIndex] = nil
-									//} else {
-									//
-									//}
-								}
-								structArrayAsNamedPars = append(structArrayAsNamedPars, driver.NamedValue{Name: name, Value: arrayValues})
-							}
-						}
-						if len(structArrayAsNamedPars) > 0 {
-							return stmt._exec(structArrayAsNamedPars)
-						}
-					}
-
-					//err := param.encodeValue(val, size, stmt.connection)
-					//if err != nil {
-					//	return nil, err
-					//}
-					//return param, err
-					//par, err = stmt.NewParam(args[x].Name, firstItem.Interface(), 0, Input)
-					//if err != nil {
-					//	return nil, err
-					//}
-
-					par = &ParameterInfo{
-						Name:      args[x].Name,
-						Direction: Input,
-					}
-					// calculate maxLen, maxCharLen and DataType
-					// maxLen := par.MaxLen
-					// maxCharLen := par.MaxCharLen
-					// dataType := par.DataType
-					maxLen := 0
-					maxCharLen := 0
-					dataType := TNSType(0)
-					arrayValues := make([][]byte, stmt.arrayBindCount)
-					for y := 0; y < stmt.arrayBindCount; y++ {
-						par.Value = tempVal.Index(y).Interface()
-						err = par.encodeValue(0, stmt.connection)
-						if err != nil {
-							return nil, err
-						}
-						stmt.temporaryLobs = append(stmt.temporaryLobs, par.collectLocators()...)
-						if maxLen < par.MaxLen {
-							maxLen = par.MaxLen
-						}
-						if maxCharLen < par.MaxCharLen {
-							maxCharLen = par.MaxCharLen
-						}
-						// here I can take the binary value and store it into array
-						arrayValues[y] = par.BValue
-						if len(par.BValue) == 0 && par.DataType == NCHAR {
-							continue
-						}
-						dataType = par.DataType
-					}
-					// save arrayValues into primitive
-					par.iPrimValue = arrayValues
-					//_ = par.encodeValue(tempVal.Index(0).Interface(), 0, stmt.connection)
-					par.MaxLen = maxLen
-					par.MaxCharLen = maxCharLen
-					if int(dataType) == 0 {
-						dataType = NCHAR
-					}
-					par.DataType = dataType
+		}
+		if stmt.bulkExec {
+			tempType := reflect.TypeOf(args[x].Value)
+			tempVal := reflect.ValueOf(args[x].Value)
+			if args[x].Value != nil && tempType != reflect.TypeOf([]byte{}) && (tempType.Kind() == reflect.Array || tempType.Kind() == reflect.Slice) {
+				// setup array count
+				if stmt.arrayBindCount == 0 {
+					stmt.arrayBindCount = tempVal.Len()
 				} else {
-					if stmt.arrayBindCount > 0 {
-						return nil, errors.New("to activate bulk insert/merge all parameters should be arrays")
+					if stmt.arrayBindCount > tempVal.Len() {
+						stmt.arrayBindCount = tempVal.Len()
 					}
-					stmt.bulkExec = false
 				}
-			}
-			if par == nil {
-				par, err = stmt.NewParam(args[x].Name, args[x].Value, 0, Input)
-				if err != nil {
-					return nil, err
+				// see if first item is struct
+				firstItem := tempVal.Index(0)
+				// lobData := make([]*Lob, stmt.arrayBindCount)
+				if firstItem.Kind() == reflect.Struct {
+					fieldCount := firstItem.NumField()
+					structArrayAsNamedPars := make([]driver.NamedValue, 0, fieldCount)
+					for fieldIndex := 0; fieldIndex < fieldCount; fieldIndex++ {
+						name, _type, _, _ := extractTag(firstItem.Type().Field(fieldIndex).Tag.Get("db"))
+						if name != "" {
+							arrayValues := make([]driver.Value, stmt.arrayBindCount)
+							for arrayIndex := 0; arrayIndex < stmt.arrayBindCount; arrayIndex++ {
+								var tempPar *ParameterInfo
+								tempPar, err = parseInputField(tempVal.Index(arrayIndex), name, _type, fieldIndex)
+								if err != nil {
+									return nil, err
+								}
+								arrayValues[arrayIndex] = tempPar.Value
+							}
+							structArrayAsNamedPars = append(structArrayAsNamedPars, driver.NamedValue{Name: name, Value: arrayValues})
+						}
+					}
+					if len(structArrayAsNamedPars) > 0 {
+						return stmt._exec(structArrayAsNamedPars)
+					}
 				}
+				par = &ParameterInfo{
+					Name:      args[x].Name,
+					Direction: Input,
+				}
+				maxLen := 0
+				maxCharLen := 0
+				dataType := TNSType(0)
+				arrayValues := make([][]byte, stmt.arrayBindCount)
+				for y := 0; y < stmt.arrayBindCount; y++ {
+					par.Value = tempVal.Index(y).Interface()
+					err = par.encodeValue(0, stmt.connection)
+					if err != nil {
+						return nil, err
+					}
+					stmt.temporaryLobs = append(stmt.temporaryLobs, par.collectLocators()...)
+					if maxLen < par.MaxLen {
+						maxLen = par.MaxLen
+					}
+					if maxCharLen < par.MaxCharLen {
+						maxCharLen = par.MaxCharLen
+					}
+					// here I can take the binary value and store it into array
+					arrayValues[y] = par.BValue
+					if len(par.BValue) == 0 && par.DataType == NCHAR {
+						continue
+					}
+					dataType = par.DataType
+				}
+				// save arrayValues into primitive
+				par.iPrimValue = arrayValues
+				//_ = par.encodeValue(tempVal.Index(0).Interface(), 0, stmt.connection)
+				par.MaxLen = maxLen
+				par.MaxCharLen = maxCharLen
+				if int(dataType) == 0 {
+					dataType = NCHAR
+				}
+				par.DataType = dataType
+			} else {
+				if stmt.arrayBindCount > 0 {
+					return nil, errors.New("to activate bulk insert/merge all parameters should be arrays")
+				}
+				stmt.bulkExec = false
 			}
-
+		}
+		if par == nil {
+			par, err = stmt.NewParam(args[x].Name, args[x].Value, 0, Input)
+			if err != nil {
+				return nil, err
+			}
 		}
 		if len(par.Name) == 0 && useNamedPars {
 			useNamedPars = false
@@ -1769,16 +1721,10 @@ func (stmt *Stmt) _exec(args []driver.NamedValue) (*QueryResult, error) {
 		return nil, err
 	}
 	dataSet := new(DataSet)
-	err = stmt.read(dataSet)
+	err = stmt.read(dataSet.currentResultSet())
 	if err != nil {
 		return nil, err
 	}
-	// need to deal with lobs
-	//err = stmt.readLobs(dataSet)
-	//if err != nil {
-	//	return nil, err
-	//}
-
 	// before release results decode parameters
 	for _, par := range stmt.Pars {
 		if par.Direction != Input && par.DataType != REFCURSOR {
@@ -1829,7 +1775,7 @@ func (stmt *Stmt) useNamedParameters() error {
 		for x := 0; x < len(names); x++ {
 			found := false
 			for _, par := range stmt.Pars {
-				if par.Name == names[x] {
+				if strings.ToLower(par.Name) == strings.ToLower(names[x]) {
 					parCollection = append(parCollection, par)
 					found = true
 					break
@@ -1858,7 +1804,7 @@ func (stmt *Stmt) useNamedParameters() error {
 			}
 			found := false
 			for _, par := range stmt.Pars {
-				if par.Name == names[x] {
+				if strings.ToLower(par.Name) == strings.ToLower(names[x]) {
 					if !repeated {
 						parCollection = append(parCollection, par)
 					}
@@ -1915,7 +1861,10 @@ func (stmt *Stmt) Exec(args []driver.Value) (driver.Result, error) {
 	return result, err
 }
 
-func (stmt *Stmt) CheckNamedValue(_ *driver.NamedValue) error {
+func (stmt *Stmt) CheckNamedValue(nv *driver.NamedValue) error {
+	if _, ok := nv.Value.(driver.Valuer); ok {
+		return driver.ErrSkip
+	}
 	return nil
 }
 
@@ -1947,8 +1896,30 @@ func (stmt *Stmt) NewParam(name string, val driver.Value, size int, direction Pa
 
 func (stmt *Stmt) setParam(pos int, par ParameterInfo) {
 	if pos >= 0 && pos < len(stmt.Pars) {
-		if par.MaxLen > stmt.Pars[pos].MaxLen {
+		originalPar := stmt.Pars[pos]
+		if par.MaxLen > originalPar.MaxLen {
 			stmt.reSendParDef = true
+		}
+		// resend parameter definition when string/[]byte length change from long to short and vice versa
+		switch par.DataType {
+		case NCHAR:
+			if originalPar.DataType == LONG || originalPar.DataType == LongVarChar {
+				stmt.reSendParDef = true
+			}
+		case RAW:
+			if originalPar.DataType == LongRaw {
+				stmt.reSendParDef = true
+			}
+		case LONG:
+			fallthrough
+		case LongVarChar:
+			if originalPar.DataType == NCHAR {
+				stmt.reSendParDef = true
+			}
+		case LongVarRaw:
+			if originalPar.DataType == RAW {
+				stmt.reSendParDef = true
+			}
 		}
 		stmt.Pars[pos] = par
 	} else {
@@ -2019,18 +1990,18 @@ func (stmt *Stmt) QueryContext(ctx context.Context, namedArgs []driver.NamedValu
 	return stmt.Query_(namedArgs)
 }
 
-//func (stmt *Stmt) reset() {
-//	stmt.reSendParDef = false
-//	stmt.parse = true
-//	stmt.execute = true
-//	stmt.define = false
-//	stmt._hasBLOB = false
-//	stmt._hasLONG = false
-//	stmt.bulkExec = false
-//	// stmt.disableCompression = false
-//	stmt.arrayBindCount = 0
-//	stmt.columns = nil
-//}
+// func (stmt *Stmt) reset() {
+// 	stmt.reSendParDef = false
+// 	stmt.parse = true
+// 	stmt.execute = true
+// 	stmt.define = false
+// 	stmt._hasBLOB = false
+// 	stmt._hasLONG = false
+// 	stmt.bulkExec = false
+// 	// stmt.disableCompression = false
+// 	stmt.arrayBindCount = 0
+// 	stmt.columns = nil
+// }
 
 func (stmt *Stmt) _query() (*DataSet, error) {
 	var err error
@@ -2041,9 +2012,21 @@ func (stmt *Stmt) _query() (*DataSet, error) {
 		return nil, err
 	}
 	dataSet = new(DataSet)
-	err = stmt.read(dataSet)
+	err = stmt.read(dataSet.currentResultSet())
 	if err != nil {
 		return nil, err
+	}
+	// deal with multiSet
+	if len(stmt.multiSet) > 0 {
+		for _, cursor := range stmt.multiSet {
+			tempSet, err := cursor.Query()
+			if err != nil {
+				return nil, err
+			}
+			dataSet.resultSets = append(dataSet.resultSets, tempSet.resultSets[0])
+		}
+		// bypass first resultset
+		dataSet.index++
 	}
 	// deal with lobs
 	if stmt.parse && (stmt._hasBLOB || stmt._hasLONG) && stmt.connection.connOption.Lob == configurations.INLINE {
@@ -2051,12 +2034,12 @@ func (stmt *Stmt) _query() (*DataSet, error) {
 		stmt.execute = false
 		stmt.parse = false
 		stmt.reSendParDef = false
-		err = stmt.queryLobPrefetch(stmt.getExeOption(), dataSet)
+		err = stmt.queryLobPrefetch(stmt.getExeOption(), dataSet.currentResultSet())
 		if err != nil {
 			return nil, err
 		}
 	}
-	err = stmt.decodePrim(dataSet)
+	err = stmt.decodePrim(dataSet.currentResultSet())
 	if err != nil {
 		return nil, err
 	}
@@ -2066,31 +2049,38 @@ func (stmt *Stmt) _query() (*DataSet, error) {
 	return dataSet, err
 }
 
-func (stmt *defaultStmt) decodePrim(dataSet *DataSet) error {
+func (stmt *defaultStmt) decodePrim(resultSet *ResultSet) error {
 	var err error
 	// convert from go-ora primitives to sql primitives
-	for rowIndex, row := range dataSet.rows {
+	for rowIndex, row := range resultSet.rows {
 		for colIndex, col := range stmt.columns {
 			if row == nil {
 				continue
 			}
 			switch val := row[colIndex].(type) {
 			case *RefCursor:
-				dataSet.rows[rowIndex][colIndex], err = val.Query()
+				resultSet.rows[rowIndex][colIndex], err = val.Query()
 				if err != nil {
 					return err
 				}
+			case Vector:
+				// read data from lob
+				err = val.load()
+				if err != nil {
+					return err
+				}
+				resultSet.rows[rowIndex][colIndex] = val.Data
 			case Lob:
 				if col.DataType == OCIClobLocator {
-					tempString := sql.NullString{"", false}
+					tempString := sql.NullString{String: "", Valid: false}
 					err = setLob(reflect.ValueOf(&tempString).Elem(), val)
 					if err != nil {
 						return err
 					}
 					if tempString.Valid {
-						dataSet.rows[rowIndex][colIndex] = tempString.String
+						resultSet.rows[rowIndex][colIndex] = tempString.String
 					} else {
-						dataSet.rows[rowIndex][colIndex] = nil
+						resultSet.rows[rowIndex][colIndex] = nil
 					}
 				} else {
 					var tempByte []byte
@@ -2098,7 +2088,7 @@ func (stmt *defaultStmt) decodePrim(dataSet *DataSet) error {
 					if err != nil {
 						return err
 					}
-					dataSet.rows[rowIndex][colIndex] = tempByte
+					resultSet.rows[rowIndex][colIndex] = tempByte
 				}
 			case []ParameterInfo:
 				if col.cusType != nil {
@@ -2107,7 +2097,7 @@ func (stmt *defaultStmt) decodePrim(dataSet *DataSet) error {
 					if err != nil {
 						return err
 					}
-					dataSet.rows[rowIndex][colIndex] = tempObject.Elem().Interface()
+					resultSet.rows[rowIndex][colIndex] = tempObject.Elem().Interface()
 				}
 			}
 		}
@@ -2150,53 +2140,53 @@ fetch = true if hasReturn or PLSQL
 define = false
 */
 
-//func ReadFromExternalBuffer(buffer []byte) error {
-//	connOption := &network.ConnectionOption{
-//		Port:                  0,
-//		TransportConnectTo:    0,
-//		SSLVersion:            "",
-//		WalletDict:            "",
-//		TransportDataUnitSize: 0,
-//		SessionDataUnitSize:   0,
-//		Protocol:              "",
-//		Host:                  "",
-//		UserID:                "",
-//		SID:                   "",
-//		ServiceName:           "",
-//		InstanceName:          "",
-//		DomainName:            "",
-//		DBName:                "",
-//		ClientData:            network.ClientData{},
-//		Tracer:                trace.NilTracer(),
-//		SNOConfig:             nil,
-//	}
-//	conn := &Connection {
-//		State:             Opened,
-//		LogonMode:         0,
-//		SessionProperties: nil,
-//		connOption: connOption,
-//	}
-//	conn.session = &network.Session{
-//		Context:         nil,
-//		Summary:         nil,
-//		UseBigClrChunks: true,
-//		ClrChunkSize:    0x40,
-//	}
-//	conn.strConv = converters.NewStringConverter(871)
-//	conn.session.StrConv = conn.strConv
-//	conn.session.FillInBuffer(buffer)
-//	conn.session.TTCVersion = 11
-//	stmt := &Stmt{
-//		defaultStmt:  defaultStmt{
-//			connection: conn,
-//			scnForSnapshot: make([]int, 2),
-//		},
-//		reSendParDef: false,
-//		parse:        true,
-//		execute:      true,
-//		define:       false,
-//	}
-//	dataSet := new(DataSet)
-//	err := stmt.read(dataSet)
-//	return err
-//}
+// func ReadFromExternalBuffer(buffer []byte) error {
+// 	connOption := &network.ConnectionOption{
+// 		Port:                  0,
+// 		TransportConnectTo:    0,
+// 		SSLVersion:            "",
+// 		WalletDict:            "",
+// 		TransportDataUnitSize: 0,
+// 		SessionDataUnitSize:   0,
+// 		Protocol:              "",
+// 		Host:                  "",
+// 		UserID:                "",
+// 		SID:                   "",
+// 		ServiceName:           "",
+// 		InstanceName:          "",
+// 		DomainName:            "",
+// 		DBName:                "",
+// 		ClientData:            network.ClientData{},
+// 		Tracer:                trace.NilTracer(),
+// 		SNOConfig:             nil,
+// 	}
+// 	conn := &Connection {
+// 		State:             Opened,
+// 		LogonMode:         0,
+// 		SessionProperties: nil,
+// 		connOption: connOption,
+// 	}
+// 	conn.session = &network.Session{
+// 		Context:         nil,
+// 		Summary:         nil,
+// 		UseBigClrChunks: true,
+// 		ClrChunkSize:    0x40,
+// 	}
+// 	conn.strConv = converters.NewStringConverter(871)
+// 	conn.session.StrConv = conn.strConv
+// 	conn.session.FillInBuffer(buffer)
+// 	conn.session.TTCVersion = 11
+// 	stmt := &Stmt{
+// 		defaultStmt:  defaultStmt{
+// 			connection: conn,
+// 			scnForSnapshot: make([]int, 2),
+// 		},
+// 		reSendParDef: false,
+// 		parse:        true,
+// 		execute:      true,
+// 		define:       false,
+// 	}
+// 	dataSet := new(DataSet)
+// 	err := stmt.read(dataSet)
+// 	return err
+// }

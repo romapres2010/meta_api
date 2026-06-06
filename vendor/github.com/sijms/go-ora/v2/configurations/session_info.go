@@ -2,6 +2,7 @@ package configurations
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"net"
 	"strings"
@@ -14,6 +15,7 @@ type DialerContext interface {
 
 type SessionInfo struct {
 	SSLVersion            string
+	ConnectTimeout        time.Duration
 	Timeout               time.Duration
 	EnableOOB             bool
 	UnixAddress           string
@@ -22,6 +24,7 @@ type SessionInfo struct {
 	Protocol              string
 	SSL                   bool
 	SSLVerify             bool
+	TLSConfig             *tls.Config
 	Dialer                DialerContext
 }
 
